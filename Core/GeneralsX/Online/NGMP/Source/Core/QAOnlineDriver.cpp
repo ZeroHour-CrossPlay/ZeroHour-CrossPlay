@@ -102,9 +102,10 @@ void GXQAOnlineUpdate()
 	static const char *mode = std::getenv("GX_QA_ONLINE");
 	if (!mode || !TheShell || !TheGameLogic)
 		return;
-	// Unbuffered, so that the log of a game that is killed or hangs is complete.
-	static const int unbuffered = setvbuf(stderr, nullptr, _IONBF, 0);
-	(void)unbuffered;
+	// Unbuffered stderr writes a redirected log character by character. The network library logs while it holds its
+	// lock, so that alone stalled it for seconds and its connection checks timed out. Every log line flushes itself.
+	static const int buffered = setvbuf(stderr, nullptr, _IOFBF, 1 << 16);
+	(void)buffered;
 	static const Bool host = strcmp(mode, "host") == 0;
 	static const std::string lobbyName = std::getenv("GX_QA_LOBBY") ? std::getenv("GX_QA_LOBBY") : "GXQA test";
 	static const int rounds = qaEnvInt("GX_QA_ROUNDS", 2);
