@@ -326,6 +326,8 @@ void AIPlayer::doAdaptiveEconomy()
 		else if (cashOnHand >= 5000 && m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_WARFACTORY), KINDOFMASK_NONE) == 0)
 			queueRushStructure(KINDOF_FS_WARFACTORY, 1);
 	}
+	if (adaptive && !TheGameLogic->isInSinglePlayerGame())
+		layOutOnlineBuildings(cashOnHand);
 	// Hackers are income that needs no supply pile: China builds their Internet Center once the game settles.
 	if (TheGameLogic->followsAIRules(AI_RULES_RUSH_SETTLES) && adaptive && isMaverickAI() && m_player->getSide().startsWith("China") &&
 	    m_wingRole != WingPocket && !TheGameLogic->isInSinglePlayerGame() && !TheGameLogic->isNoRushEconomyPhase() &&

@@ -842,6 +842,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/AIPlayerBasePlanning.cpp
     Source/GameLogic/AI/AIPlayerMassStrike.cpp
     Source/GameLogic/AI/AIPlayerOil.cpp
+    Source/GameLogic/AI/AIPlayerOnlinePlay.cpp
     Source/GameLogic/AI/AIPlayerRaptorSorties.cpp
     Source/GameLogic/AI/AIPlayerRaptorTargeting.cpp
     Source/GameLogic/AI/AIPlayerRetreats.cpp

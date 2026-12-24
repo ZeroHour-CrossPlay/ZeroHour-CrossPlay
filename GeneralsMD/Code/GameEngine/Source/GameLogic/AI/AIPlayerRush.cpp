@@ -809,11 +809,14 @@ void AIPlayer::trainCounters(UnsignedInt held)
 
 	Int bestScore = 0;
 	const ThingTemplate *best = nullptr;
+	// From the online army rule on, units are weighed by the online players' mix, aircraft included.
+	const Bool onlineArmy = playsOnlineArmy();
 	for (const ThingTemplate *t = TheThingFactory->firstTemplate(); t; t = t->friend_getNextTemplate())
 	{
-		if (!t->isKindOf(KINDOF_CAN_ATTACK) || t->isKindOf(KINDOF_STRUCTURE) || t->isKindOf(KINDOF_AIRCRAFT) ||
+		const Bool aircraft = t->isKindOf(KINDOF_AIRCRAFT);
+		if (!t->isKindOf(KINDOF_CAN_ATTACK) || t->isKindOf(KINDOF_STRUCTURE) || (aircraft && !onlineArmy) ||
 			t->isKindOf(KINDOF_DOZER) || t->isKindOf(KINDOF_HARVESTER) || t->isKindOf(KINDOF_PROJECTILE) ||
-			(!t->isKindOf(KINDOF_VEHICLE) && !t->isKindOf(KINDOF_INFANTRY)) || !m_player->canBuild(t))
+			(!t->isKindOf(KINDOF_VEHICLE) && !t->isKindOf(KINDOF_INFANTRY) && !aircraft) || !m_player->canBuild(t))
 			continue;
 		const Int cost = t->calcCostToBuild(m_player);
 		if (cost <= 0 || cost + reserve > cash)
@@ -831,6 +834,13 @@ void AIPlayer::trainCounters(UnsignedInt held)
 			score += (style == 2 ? 2 : 1);
 		if (cash >= 6500 && t->isKindOf(KINDOF_INFANTRY) && (armorGap || airGap || maverickTemplatePreferredAgainst(t, KINDOF_VEHICLE)))
 			++score;
+		if (onlineArmy)
+		{
+			// Aircraft only where the online players use them; the counters' points for them stay.
+			if (aircraft && onlineArmyGap(t) <= 0.0f)
+				continue;
+			score += onlineArmyPoints(t);
+		}
 		if (score <= 0 || unwantedUnit(t))
 			continue;
 		Object *factory = findMaverickUnitFactory(t);
