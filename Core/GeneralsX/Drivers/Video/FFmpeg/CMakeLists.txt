@@ -9,14 +9,16 @@ if(RTS_BUILD_OPTION_FFMPEG)
         find_package(FFmpeg REQUIRED COMPONENTS AVCODEC AVFORMAT AVUTIL SWSCALE SWRESAMPLE)
         set(_FFMPEG_TARGET_OR_LIBS ${FFMPEG_LIBRARIES})
     elseif(GX_MOBILE)
-        # The module that vcpkg installs with its static FFmpeg.
-        # Name the parts: a Mac ignores case and finds cmake/FindFFmpeg.cmake here, which only
-        # gives avcodec, avformat and avutil by default.
-        find_package(FFMPEG REQUIRED COMPONENTS AVCODEC AVFORMAT AVUTIL SWSCALE SWRESAMPLE)
-        set(_FFMPEG_TARGET_OR_LIBS ${FFMPEG_LIBRARIES})
         if(GX_IOS)
-            list(APPEND _FFMPEG_TARGET_OR_LIBS
+            # A Mac ignores case, so FFMPEG would find cmake/FindFFmpeg.cmake too, which then does not
+            # see the list of parts. Use its exact name.
+            find_package(FFmpeg REQUIRED COMPONENTS AVCODEC AVFORMAT AVUTIL SWSCALE SWRESAMPLE)
+            set(_FFMPEG_TARGET_OR_LIBS ${FFMPEG_LIBRARIES}
                 "-framework VideoToolbox" "-framework CoreMedia" "-framework CoreVideo" "-framework AudioToolbox" "-framework Security")
+        else()
+            # The module that vcpkg installs with its static FFmpeg.
+            find_package(FFMPEG REQUIRED)
+            set(_FFMPEG_TARGET_OR_LIBS ${FFMPEG_LIBRARIES})
         endif()
     else()
         find_package(PkgConfig REQUIRED)
