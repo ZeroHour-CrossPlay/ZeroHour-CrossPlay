@@ -13,6 +13,19 @@ index 5b00711..0e6ab1b 100644
  	elseif(CMAKE_SYSTEM_NAME MATCHES FreeBSD)
  		target_compile_definitions(${TGT} PUBLIC FREEBSD)
  	elseif(CMAKE_SYSTEM_NAME MATCHES OpenBSD)
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 0fd0065..ee24f44 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -329,6 +329,8 @@ macro(set_clientlib_target_properties GNS_TARGET)
+ 		#if(USE_STEAMWEBRTC AND NOT STEAMWEBRTC_USE_STATIC_LIBS)
+ 		#	target_link_libraries(${GNS_TARGET} PRIVATE dl)
+ 		#endif()
++	elseif(CMAKE_SYSTEM_NAME MATCHES "Android|iOS")
++
+ 	elseif(CMAKE_SYSTEM_NAME MATCHES FreeBSD)
+ 
+ 	elseif(CMAKE_SYSTEM_NAME MATCHES OpenBSD)
 diff --git a/src/public/tier0/platform_sockets.h b/src/public/tier0/platform_sockets.h
 index 917bf17..c80ee15 100644
 --- a/src/public/tier0/platform_sockets.h
