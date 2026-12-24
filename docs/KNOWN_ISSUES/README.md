@@ -3,7 +3,7 @@
 **⚠️ ARCHIVED DIRECTORY**
 
 This directory is **DEPRECATED**. All issue tracking is now centralized in **GitHub Issues**:  
-👉 [`github.com/fbraz3/GeneralsX/issues`](https://github.com/fbraz3/GeneralsX/issues/)
+👉 [`github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/issues`](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/issues)
 
 ## Migration Policy
 

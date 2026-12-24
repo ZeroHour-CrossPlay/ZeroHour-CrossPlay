@@ -221,8 +221,9 @@ jobs:
 
           @"
           Copy these files into an existing licensed ${{ matrix.game.name }} installation.
-          GeneralsX Windows 64-bit uses SDL3, MiniAudio, FFmpeg, and embedded d3d8to9 (Windows native
+          ZeroHour CrossPlay for Windows 64-bit uses SDL3, MiniAudio, FFmpeg, and embedded d3d8to9 (Windows native
           Direct3D 9) out of the box, with no Vulkan or DXVK runtime required.
+          Start GeneralsXZH.exe. Help and online play: https://zerohour.tigerware.eu
           "@ | Set-Content artifacts/INSTALL.txt
           Compress-Archive -Path artifacts/* -DestinationPath "${{ matrix.game.artifact_name }}"
           Compress-Archive -Path ci-artifacts/* -DestinationPath "${{ matrix.game.ci_artifact_name }}"

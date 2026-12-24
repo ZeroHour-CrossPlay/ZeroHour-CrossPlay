@@ -222,9 +222,9 @@ cat > "${CONTENTS_DIR}/Info.plist" <<'PLIST'
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>GeneralsXZH</string>
+    <string>ZeroHour CrossPlay</string>
     <key>CFBundleDisplayName</key>
-    <string>GeneralsXZH</string>
+    <string>ZeroHour CrossPlay</string>
     <key>CFBundleIdentifier</key>
     <string>com.generalsx.generalsxzh</string>
     <key>CFBundleVersion</key>
@@ -240,7 +240,7 @@ cat > "${CONTENTS_DIR}/Info.plist" <<'PLIST'
     <key>LSMinimumSystemVersion</key>
     <string>15.0</string>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>GeneralsX uses your local network to find multiplayer games and connect to other players.</string>
+    <string>ZeroHour CrossPlay uses your local network to find multiplayer games and connect to other players.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>

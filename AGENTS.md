@@ -1,7 +1,7 @@
-# GeneralsX: Instructions for AI Coding Agents
+# ZeroHour CrossPlay: Instructions for AI Coding Agents
 
 ## What I Am
-GeneralsX is a cross-platform port of Command & Conquer: Generals Zero Hour for **Linux and macOS**, porting legacy Windows DirectX 8 + Miles Sound code to a modern stack (SDL3 + modular Graphics & Audio drivers + 64-bit). This is a **massive C++ game engine** (~500k LOC) preserving retail gameplay while modernizing the platform layer.
+ZeroHour CrossPlay is an independent fork of GeneralsX (https://github.com/fbraz3/GeneralsX), a cross-platform port of Command & Conquer: Generals Zero Hour for **Windows, Linux and macOS**. Players see the name "ZeroHour CrossPlay"; the internal names (`GeneralsX` in folders, code, comments, file and asset names) stay, because the updater and merges from GeneralsX depend on them. The port brings legacy Windows DirectX 8 + Miles Sound code to a modern stack (SDL3 + modular Graphics & Audio drivers + 64-bit). This is a **massive C++ game engine** (~500k LOC) preserving retail gameplay while modernizing the platform layer.
 
 ## Key Entry Points
 - `GeneralsMD/Code/Main/WinMain.cpp`

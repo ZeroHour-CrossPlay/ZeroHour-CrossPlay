@@ -1,4 +1,4 @@
-name: GeneralsX CI
+name: CI
 
 permissions:
   contents: read

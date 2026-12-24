@@ -2,4 +2,4 @@
 
 ## Reporting a Vulnerability
 
-If you have been informed of or discovered a security vulnerability, exploit or other flaw, please contact a developer of TheSuperHackers to report it privately. Public channels on Discord or the GitHub should be avoided, as the exploit may be taken from a public post and used before it can be patched. The best method is to contact xezon on discord. He can be reached in the [Community Outpost Discord](https://discord.gg/WzxQDZersE).
+If you find a security vulnerability, please report it privately by mail to zerohour-crossplay@tigerware.eu. Please do not post it publicly before it is fixed, because somebody could use it until then.

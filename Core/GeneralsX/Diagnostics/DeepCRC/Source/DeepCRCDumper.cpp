@@ -97,16 +97,16 @@ void writeCRCBuffersToDisk(
 	int totalRamMB = memOk ? (int)(memStatus.ullTotalPhys / (1024 * 1024)) : 0;
 	const char* archName = (sysInfo.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_AMD64) ? "x86_64" :
 	                       (sysInfo.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_ARM64) ? "arm64" : "x86";
-	headerStr.format("GeneralsX: Windows\nArch: %s\nCPU Cores: %u\nRAM: %d MB\n\n",
+	headerStr.format("ZeroHour CrossPlay: Windows\nArch: %s\nCPU Cores: %u\nRAM: %d MB\n\n",
 	                 archName, (unsigned int)sysInfo.dwNumberOfProcessors, totalRamMB);
 #else
 	struct utsname sysInfo;
 	if (uname(&sysInfo) == 0) {
-		headerStr.format("GeneralsX: %s %s (%s)\nArch: %s\nCPU Cores: %d\nRAM: %d MB\n\n",
+		headerStr.format("ZeroHour CrossPlay: %s %s (%s)\nArch: %s\nCPU Cores: %d\nRAM: %d MB\n\n",
 						 sysInfo.sysname, sysInfo.release, sysInfo.version, sysInfo.machine,
 						 GeneralsX::Platform::getLogicalCPUCores(), GeneralsX::Platform::getSystemRAMMB());
 	} else {
-		headerStr = "GeneralsX: Unknown OS/Arch\n\n";
+		headerStr = "ZeroHour CrossPlay: Unknown OS/Arch\n\n";
 	}
 #endif
 

@@ -1,6 +1,6 @@
 # AI Contribution Policy
 
-`GeneralsX` welcomes AI-assisted contributions. Modern AI coding assistants and agentic workflows are regularly used alongside human engineering, code review, and cross-platform testing to accelerate development on this codebase.
+ZeroHour CrossPlay welcomes AI-assisted contributions. Modern AI coding assistants and agentic workflows are regularly used alongside human engineering, code review, and cross-platform testing to accelerate development on this codebase.
 
 Using AI is fine, **as long as the result meets the same engineering bar as hand-written code**: every change must be reviewed, understood, compiled, and validated.
 
@@ -25,7 +25,7 @@ If a significant portion of a pull request was generated or assisted by AI, brie
 
 ## 4. What We Do Not Accept
 
-To protect reviewer time and codebase health, `GeneralsX` maintainers may close pull requests that:
+To protect reviewer time and codebase health, ZeroHour CrossPlay maintainers may close pull requests that:
 
 - **Fail to compile or break CI** without explanation or follow-up.
 - **Dump massive, unvetted changesets** (thousands of lines of speculative refactoring or boilerplate) that the submitter cannot explain or validate.
@@ -33,4 +33,4 @@ To protect reviewer time and codebase health, `GeneralsX` maintainers may close 
 
 ## 5. Enforcement
 
-`GeneralsX` maintainers reserve the right to close pull requests that violate the quality and verification standards above, or to restrict contributors who repeatedly submit broken or unvetted automated spam.
+ZeroHour CrossPlay maintainers reserve the right to close pull requests that violate the quality and verification standards above, or to restrict contributors who repeatedly submit broken or unvetted automated spam.

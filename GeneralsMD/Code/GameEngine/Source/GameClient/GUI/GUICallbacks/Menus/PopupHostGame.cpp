@@ -341,13 +341,14 @@ void PopupHostGameInit( WindowLayout *layout, void *userData )
 	{
 		CustomMatchPreferences pref;
 		AsciiString lastLobbyName = pref.getAsciiString("LastLobbyName", AsciiString::TheEmptyString);
-		if (!lastLobbyName.isEmpty())
+		// The second one is the default name up to 1.6.16
+		if (!lastLobbyName.isEmpty() && lastLobbyName.compare("Generals Online Lobby") != 0)
 		{
 			name.translate(lastLobbyName.str());
 		}
 		else
 		{
-			name.translate("Generals Online Lobby");
+			name.translate("CrossPlay Lobby");
 		}
 	}
 #else
@@ -692,7 +693,7 @@ void createGame()
 	gameName = NGMP::UTF8ToUnicode(title);
 	gameName.trim();
 	if (gameName.isEmpty())
-		gameName = UnicodeString(L"Generals Online Lobby");
+		gameName = UnicodeString(L"CrossPlay Lobby");
 	if (noRushMinutes)
 	{
 		UnicodeString tagged;

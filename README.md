@@ -35,7 +35,7 @@ It is a free, open-source and independent fork of [GeneralsX](https://github.com
 - ⚖️ **They can play without cheats** (experimental): Pick a "no cheats" entry in the player list, and that AI gets no bonus money.
 
 ### Built on GeneralsX
-- 🌐 **Cross-play**: Online lobbies through **GeneralsOnline (NGMP)** and LAN lobbies, across Windows, macOS (Apple Silicon) and Linux (x86_64).
+- 🌐 **Cross-play**: Online lobbies on [our own server](https://zerohour.tigerware.eu) and LAN lobbies, across Windows, macOS (Apple Silicon) and Linux (x86_64).
 - 🌋 **Modern graphics, audio and video**, without the old 32-bit and DirectX 8 parts.
 - 🎯 **The original game**: Campaigns, Generals Challenge and skirmish.
 
@@ -46,7 +46,8 @@ It is a free, open-source and independent fork of [GeneralsX](https://github.com
 ### Download & Play
 * 📦 **[Download the latest release](../../releases/latest)** for Windows (x64), macOS (Apple Silicon) or Linux (x64, Flatpak)
 * 🎮 **[Get the original game on Steam](https://store.steampowered.com/app/2732960/Command__Conquer_Generals_Zero_Hour/)**, its game files are required (The First Decade, the EA App and retail CDs work too)
-* 📖 **[Installation and game data guide](https://github.com/fbraz3/GeneralsX/wiki)** in the GeneralsX wiki, the steps are the same
+* 📖 **[Installation guide](docs/HOWTO/INSTALLATION.md)** for Windows, macOS and Linux
+* 🌐 **[zerohour.tigerware.eu](https://zerohour.tigerware.eu)**, the project page
 * 🐞 **[Report a problem](../../issues)**, with your version from the options menu
 
 ### 🤝 Play Together
@@ -67,20 +68,22 @@ It is a free, open-source and independent fork of [GeneralsX](https://github.com
 - **Online**: The host creates a new game with a password and chooses the save with **Load Game**.
 
 ### 📂 Asset Paths & Launcher Workspaces
-GeneralsX automatically resolves game assets from multiple sources, preferring complete local workspaces (e.g., [GenHub](https://github.com/community-outpost/GenHub) profiles or portable setups) over the system registry. You can also specify asset paths explicitly:
+ZeroHour CrossPlay automatically resolves game assets from multiple sources, preferring complete local workspaces (e.g., [GenHub](https://github.com/community-outpost/GenHub) profiles or portable setups) over the system registry. You can also specify asset paths explicitly:
 * **Command-line**: Pass `-assetPath "<path>"` (and `-generalsAssetPath "<path>"` for base Generals data in Zero Hour).
 * **Environment variables**: Set `CNC_GENERALS_ZH_PATH` and `CNC_GENERALS_PATH`.
 * **Options.ini override**: Add `[Paths]` with `AssetPath = .\` and `GeneralsAssetPath = .\ZH_Generals\`.
-
-See the [Running from a Launcher or Portable Workspace Guide](https://github.com/fbraz3/GeneralsX/wiki/How-to-Install-GeneralsX#running-from-a-launcher-or-portable-workspace) for complete details.
 
 ---
 
 ## 🛠️ Building from Source
 
-GeneralsX uses CMake with predefined presets for supported platforms:
+ZeroHour CrossPlay uses CMake with predefined presets for supported platforms:
 
 ```bash
+# Windows (x64), in a "x64 Native Tools Command Prompt"
+cmake --preset win64
+cmake --build build/win64 --config RelWithDebInfo --target z_generals
+
 # macOS (Apple Silicon)
 cmake --preset macos-vulkan
 cmake --build build/macos-vulkan --target z_generals
@@ -90,7 +93,7 @@ cmake --preset linux64-deploy
 cmake --build build/linux64-deploy --target z_generals
 ```
 
-In Generals and Zero Hour, open **GeneralsX > Gameplay > Simulation Rate** to choose
+In the main menu, open **CrossPlay > Gameplay > Simulation Rate** to choose
 30 or 60 Hz for new single-player games. You can switch between games without
 restarting. The setting is independent of the render cap and skirmish game speed.
 For normal speed, leave `TickRate` at its default of 30 in `Skirmish.ini` or
@@ -114,9 +117,7 @@ The load menus show both rates. The game keeps 30 Hz saves and recordings in
 `Save` and `Replays`, and 60 Hz files in `60HzSave` and `Replays60Hz`.
 See the [replay verification instructions](Tests/Replays/README.md).
 
-For complete prerequisites, Docker workflows, and packaging guides, check the Wiki:
-- 📖 [Building on macOS Guide](https://github.com/fbraz3/GeneralsX/wiki/Building-on-macOS)
-- 📖 [Building on Linux Guide](https://github.com/fbraz3/GeneralsX/wiki/Building-on-Linux)
+Prerequisites and packaging: [Windows](docs/BUILD/WINDOWS.md), [macOS](docs/BUILD/MACOS.md), [Linux](docs/BUILD/LINUX.md).
 
 ---
 

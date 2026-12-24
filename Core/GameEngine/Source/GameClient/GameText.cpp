@@ -1483,7 +1483,7 @@ UnicodeString GameTextManager::fetch( const Char *label, Bool *exists )
 		{
 			if ( exists )
 				*exists = TRUE;
-			static UnicodeString s_gxOptions(L"GENERALSX");
+			static UnicodeString s_gxOptions(L"CROSSPLAY");
 			return s_gxOptions;
 		}
 
@@ -1492,7 +1492,7 @@ UnicodeString GameTextManager::fetch( const Char *label, Bool *exists )
 		{
 			if ( exists )
 				*exists = TRUE;
-			static UnicodeString s_gxTitle(L"GENERALSX OPTIONS");
+			static UnicodeString s_gxTitle(L"CROSSPLAY OPTIONS");
 			return s_gxTitle;
 		}
 

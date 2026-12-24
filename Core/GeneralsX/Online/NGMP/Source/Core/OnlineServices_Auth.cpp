@@ -85,9 +85,9 @@ void NGMP_OnlineServicesManager::beginBrowserLogin() {
         fflush(stderr);
 
         // GeneralsX @bugfix fbraz3 26/11/2026 Show cancelable dialog in local dev mode so Online click never stalls the main menu silently
-        std::string devMsg = "Connecting to local Generals Online server (" + NGMP::GetServerRESTEndpoint() + ")...";
+        std::string devMsg = "Connecting to local ZeroHour CrossPlay server (" + NGMP::GetServerRESTEndpoint() + ")...";
         ClearGSMessageBoxes();
-        GSMessageBoxCancel(UnicodeString(L"Generals Online Login (Dev)"),
+        GSMessageBoxCancel(UnicodeString(L"ZeroHour CrossPlay Login (Dev)"),
                            NGMP::UTF8ToUnicode(devMsg),
                            []() {
                                NGMP_OnlineServicesManager::getInstance().cancelBrowserLogin();
@@ -100,7 +100,7 @@ void NGMP_OnlineServicesManager::beginBrowserLogin() {
             m_waitingBrowserLogin = false;
             ClearGSMessageBoxes();
             GSMessageBoxOk(UnicodeString(L"Connection Error"),
-                           UnicodeString(L"Could not connect to Generals Online server. Please check your network connection."),
+                           UnicodeString(L"Could not connect to the ZeroHour CrossPlay server. Please check your network connection."),
                            nullptr);
             return;
         }
@@ -117,7 +117,7 @@ void NGMP_OnlineServicesManager::beginBrowserLogin() {
 
         // Show cancellable dialog in game
         ClearGSMessageBoxes();
-        GSMessageBoxCancel(UnicodeString(L"Generals Online Login"),
+        GSMessageBoxCancel(UnicodeString(L"ZeroHour CrossPlay Login"),
                            UnicodeString(L"Please continue authentication in your web browser..."),
                            []() {
                                NGMP_OnlineServicesManager::getInstance().cancelBrowserLogin();
@@ -375,7 +375,7 @@ void NGMP_OnlineServicesManager::loginWithRefreshToken(const std::string& refres
     }
 
     ClearGSMessageBoxes();
-    GSMessageBoxCancel(UnicodeString(L"Generals Online Login"),
+    GSMessageBoxCancel(UnicodeString(L"ZeroHour CrossPlay Login"),
                        UnicodeString(L"Logging in with saved session..."),
                        []() {
                            NGMP_OnlineServicesManager::getInstance().cancelBrowserLogin();

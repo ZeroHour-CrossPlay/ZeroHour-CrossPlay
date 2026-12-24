@@ -1,6 +1,6 @@
 name: Bug Report
 description: Report bugs or issues you've encountered while playing the game
-labels: [ "Bug", "⚠️ Triage" ]
+labels: [ "bug" ]
 
 body:
 - type: checkboxes
@@ -10,26 +10,24 @@ body:
     options:
       - label: I have searched for similar issues and confirmed this is not a duplicate
         required: true
-      - label: I am using an official GeneralsX build/release (not a third-party fork — see [Ecosystem & Community Ports](https://github.com/fbraz3/GeneralsX/discussions/436) to report issues on mobile or third-party forks)
+      - label: I am using the latest release of ZeroHour CrossPlay
         required: true
 
-- type: checkboxes
+- type: input
   attributes:
     label: Game Version
-    description: Which version(s) of the game does this bug appear in?
-    options:
-      - label: "Command & Conquer Generals"
-        required: false
-      - label: "Command & Conquer Generals: Zero Hour"
-        required: false
-      - label: "Other (please specify below)"
-        required: false
+    description: The version is shown in the main menu
+    placeholder: "1.6.16"
+  validations:
+    required: true
 
 - type: checkboxes
   attributes:
     label: Operating System
     description: Which operating system(s) does this bug appear on? (Select all that apply)
     options:
+      - label: "Windows"
+        required: false
       - label: "macOS"
         required: false
       - label: "Linux"
