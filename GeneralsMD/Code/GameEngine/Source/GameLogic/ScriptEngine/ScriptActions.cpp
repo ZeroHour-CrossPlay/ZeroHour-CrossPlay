@@ -3502,6 +3502,8 @@ void ScriptActions::doTeamGarrisonNearestBuilding(const AsciiString& teamName)
 	// here's what we do. Find out how many slots each building has open, and tell each unit individually to
 	// garrison a specific building. We won't use the partition solver because we've already done most of the work
 
+	// This runs again every frame while a team in production has an idle member, such as one already inside.
+	const Bool steadyBoarding = TheGameLogic->followsAIRules(AI_RULES_STEADY_BOARDING);
 	for (Object *theBuilding = iter->first(); theBuilding; theBuilding = iter->next()) {
 		ContainModuleInterface *cmi = theBuilding->getContain();
 		if (!cmi) {
@@ -3509,6 +3511,13 @@ void ScriptActions::doTeamGarrisonNearestBuilding(const AsciiString& teamName)
 		}
 
 		Int slotsAvailable = cmi->getContainMax() - cmi->getContainCount();
+		if (steadyBoarding) {
+			for (DLINK_ITERATOR<Object> member = theTeam->iterate_TeamMemberList(); !member.done(); member.advance()) {
+				if (member.cur()->getAI() && member.cur()->getAI()->getEnterTarget() == theBuilding) {
+					--slotsAvailable;
+				}
+			}
+		}
 		for (int i = 0; i < slotsAvailable; ) {
 			Object *obj = diter.cur();
 			if (diter.done() || !obj) {
@@ -3516,7 +3525,9 @@ void ScriptActions::doTeamGarrisonNearestBuilding(const AsciiString& teamName)
 			}
 
 			AIUpdateInterface *ai = obj->getAIUpdateInterface();
-			if (ai && obj->isKindOf(KINDOF_INFANTRY) && !obj->isKindOf(KINDOF_NO_GARRISON)) {
+			const Object *inside = obj->getContainedBy();
+			const Bool settled = steadyBoarding && ((ai && ai->getAIStateType() == AI_ENTER) || (inside && inside->isKindOf(KINDOF_STRUCTURE)));
+			if (!settled && ai && obj->isKindOf(KINDOF_INFANTRY) && !obj->isKindOf(KINDOF_NO_GARRISON)) {
 				ai->aiEnter(theBuilding, CMD_FROM_SCRIPT);
 				++i;
 			}

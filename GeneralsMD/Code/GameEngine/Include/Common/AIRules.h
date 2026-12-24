@@ -278,5 +278,9 @@ enum AIRules
 	// GeneralsX @feature ClaudeCode 23/12/2026 Janis: GLA attack waves ride the tunnel network. Where the enemy base is
 	// far, the AI digs a forward tunnel short of it; wave units near a home tunnel go in there and come out forward.
 	AI_RULES_TUNNEL_WAVES,
-	AI_RULES_CURRENT = AI_RULES_TUNNEL_WAVES
+	// GeneralsX @bugfix ClaudeCode 23/12/2026 Janis: infantry stood still on its way into a vehicle or building. Loading
+	// gave each soldier an order for every vehicle in reach twice a second, and a team's garrison script ran again every
+	// frame once its first member was inside. Each order restarts the path. Whoever is on the way keeps its order now.
+	AI_RULES_STEADY_BOARDING,
+	AI_RULES_CURRENT = AI_RULES_STEADY_BOARDING
 };

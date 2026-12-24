@@ -468,6 +468,11 @@ void AIPlayer::commandTeams(const TacticsScan &scan)
 					if( (ai->isIdle() || nearStaging) && contain->getContainMax() > 0 && contain->getContainCount() < (UnsignedInt)contain->getContainMax() )
 					{
 						UnsignedInt slotsLeft = (UnsignedInt)contain->getContainMax() - contain->getContainCount();
+						const Bool steadyBoarding = TheGameLogic->followsAIRules(AI_RULES_STEADY_BOARDING);
+						// Seats of those already walking here are taken.
+						for( Object *rider = steadyBoarding ? TheGameLogic->getFirstObject() : nullptr; rider && slotsLeft > 0; rider = rider->getNextObject() )
+							if( rider->getControllingPlayer() == m_player && rider->getAI() && !rider->isContained() && !rider->isEffectivelyDead() && rider->getAI()->getEnterTarget() == unit )
+								--slotsLeft;
 						for( Object *ally = TheGameLogic->getFirstObject(); ally && slotsLeft > 0; ally = ally->getNextObject() )
 						{
 							if( ally == unit || ally->isEffectivelyDead() || ally->isContained() || ally->getControllingPlayer() != m_player )
@@ -480,6 +485,10 @@ void AIPlayer::commandTeams(const TacticsScan &scan)
 							    (isOilCapturer(ally->getID()) || activeCaptureTarget(ally) != INVALID_ID)) continue;
 							AIUpdateInterface *infAI = ally->getAI();
 							if( infAI == nullptr || infAI->isAttacking() )
+								continue;
+							// Change over only from a ride that drove away.
+							const Object *ride = steadyBoarding && infAI->getAIStateType() == AI_ENTER ? infAI->getEnterTarget() : nullptr;
+							if( ride != nullptr && (ride == unit || wingDist( *ride->getPosition(), *ally->getPosition() ) <= sqr( 600.0f )) )
 								continue;
 							if( !contain->isValidContainerFor( ally, true ) )
 								continue;
