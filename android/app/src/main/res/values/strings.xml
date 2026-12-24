@@ -1,9 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ZeroHour CrossPlay</string>
-    <string name="setup_text">ZeroHour CrossPlay needs the files of your own copy of Command &amp; Conquer Generals Zero Hour.\n\nOpen this address in the browser of your PC and choose the game folder there:\n\n%1$s\n\nThe PC has to be in the same network. Keep this screen open.\n\nIf the files are already on this device, choose the folder here.</string>
+    <string name="setup_text">ZeroHour CrossPlay needs the files of your own copy of Command &amp; Conquer Generals Zero Hour.\n\nOpen ZeroHour CrossPlay 1.6.18 or newer on your PC, choose the CrossPlay options and \"Copy to phone\", and scan the code with this device\'s camera.\n\nOr open this address in the browser of your PC and choose the game folder there:\n\n%1$s\n\nThe PC has to be in the same network. Keep this screen open.\n\nIf the files are already on this device, choose the folder here.</string>
     <string name="setup_offline_text">ZeroHour CrossPlay needs the files of your own copy of Command &amp; Conquer Generals Zero Hour.\n\nConnect this device to the same Wi-Fi as your PC and open the app again to copy them from there. If the files are already on this device, choose the Zero Hour folder here.</string>
     <string name="receiving">Receiving the game from your PC: %1$d MB\n\nKeep this screen open.</string>
+    <string name="connecting">Connecting to your PC…</string>
+    <string name="downloading">Copying the game from your PC: %1$d of %2$d MB\n\nKeep this screen open.</string>
+    <string name="download_failed">The connection to your PC was lost (%1$s).\n\nKeep the window with the code open on the PC and stay in the same network. It goes on where it stopped. If you closed the window, open it again and scan the new code.</string>
+    <string name="try_again">Try again</string>
+    <string name="already_here">The game is already on this device. Do you want to copy it from your PC again? The files on this device are replaced.</string>
+    <string name="copy_again">Copy again</string>
+    <string name="start_game">Start the game</string>
     <string name="transfer_incomplete">Files of Zero Hour or Generals are missing.</string>
     <string name="setup_base_text">Zero Hour is copied. It also needs the files of the first game, and they were not in that folder.\n\nChoose the folder of Command &amp; Conquer Generals now.</string>
     <string name="choose_zero_hour">Choose the Zero Hour folder</string>

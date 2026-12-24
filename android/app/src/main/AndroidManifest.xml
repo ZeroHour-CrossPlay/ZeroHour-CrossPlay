@@ -16,16 +16,26 @@
         android:theme="@style/AppTheme"
         android:allowBackup="false"
         android:appCategory="game"
+        android:usesCleartextTraffic="true"
         android:enableOnBackInvokedCallback="false">
 
+        <!-- Cleartext: the PC in the own network has no certificate -->
         <activity
             android:name=".SetupActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode|smallestScreenSize|screenLayout">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- The page behind the QR code in the game on the PC -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="zerohour" />
             </intent-filter>
         </activity>
 

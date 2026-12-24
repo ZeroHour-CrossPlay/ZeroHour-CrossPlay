@@ -227,18 +227,20 @@ class TransferServer {
         }
     }
 
-    /** Null for everything that is not a plain path inside one of the two game folders. */
-    private File resolve(String path) {
+    /** False for everything that is not a plain path inside one of the two game folders. */
+    static boolean isGamePath(String path) {
         String[] names = path.split("/", -1);
         if (names.length < 2 || !names[0].equals(ZERO_HOUR) && !names[0].equals(GENERALS))
-            return null;
-        File file = folder;
+            return false;
         for (String name : names) {
             if (name.isEmpty() || name.equals(".") || name.equals("..") || name.endsWith(".part") || name.matches(".*[\\\\:\\x00-\\x1f].*"))
-                return null;
-            file = new File(file, name);
+                return false;
         }
-        return file;
+        return true;
+    }
+
+    private File resolve(String path) {
+        return isGamePath(path) ? new File(folder, path) : null;
     }
 
     private void receive(InputStream in, File target, long length) throws IOException {

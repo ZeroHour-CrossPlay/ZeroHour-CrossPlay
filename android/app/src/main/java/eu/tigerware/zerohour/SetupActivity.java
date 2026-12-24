@@ -41,6 +41,7 @@ public class SetupActivity extends Activity {
     private Button skip;
     private volatile boolean copying;
     private TransferServer server;
+    private PcDownload download;
     private boolean resumed;
     private boolean startWhenResumed;
 
@@ -68,10 +69,81 @@ public class SetupActivity extends Activity {
         scroll.addView(layout);
         setContentView(scroll);
 
+        if (openLink(getIntent()))
+            return;
         if (findFolderWith("INIZH.big") != null)
             startGame();
         else
             askFor(CHOOSE_ZERO_HOUR);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (!copying)
+            openLink(intent);
+    }
+
+    /** The QR code in the game on the PC leads here. */
+    private boolean openLink(Intent intent) {
+        // A screen from the list of recent apps still has the old link.
+        if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0)
+            return false;
+        String address = PcDownload.parse(intent.getData());
+        if (address == null)
+            return false;
+        if (findFolderWith("INIZH.big") == null) {
+            downloadFrom(address);
+            return true;
+        }
+        stopServer();
+        text.setText(R.string.already_here);
+        choose.setText(R.string.copy_again);
+        choose.setOnClickListener(view -> downloadFrom(address));
+        choose.setVisibility(View.VISIBLE);
+        skip.setText(R.string.start_game);
+        skip.setVisibility(View.VISIBLE);
+        return true;
+    }
+
+    private void downloadFrom(String address) {
+        copying = true;
+        stopServer();
+        choose.setVisibility(View.GONE);
+        skip.setVisibility(View.GONE);
+        text.setText(R.string.connecting);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        File folder = new File(getExternalCacheDir(), "transfer");
+        folder.mkdirs();
+        PcDownload current = new PcDownload(address, folder, (done, total) ->
+                show(getString(R.string.downloading, done >> 20, total >> 20)));
+        download = current;
+        new Thread(() -> {
+            String problem;
+            try {
+                current.run();
+                problem = finishTransfer(folder);
+                if (problem == null)
+                    current.reportDone();
+            } catch (PcDownload.NoSpaceException e) {
+                problem = getString(R.string.no_space, e.needed >> 20, e.free >> 20);
+            } catch (IOException e) {
+                problem = getString(R.string.download_failed, e.getMessage());
+            }
+            String message = problem;
+            if (message != null)
+                runOnUiThread(() -> showDownloadProblem(address, message));
+        }, "download").start();
+    }
+
+    private void showDownloadProblem(String address, String message) {
+        copying = false;
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        text.setText(message);
+        choose.setText(R.string.try_again);
+        choose.setOnClickListener(view -> downloadFrom(address));
+        choose.setVisibility(View.VISIBLE);
     }
 
     @Override
@@ -93,6 +165,8 @@ public class SetupActivity extends Activity {
     @Override
     protected void onDestroy() {
         stopServer();
+        if (download != null)
+            download.stop();
         super.onDestroy();
     }
 
@@ -157,6 +231,7 @@ public class SetupActivity extends Activity {
         choose.setText(zeroHour ? R.string.choose_zero_hour : R.string.choose_generals);
         choose.setOnClickListener(view -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), step));
         choose.setVisibility(View.VISIBLE);
+        skip.setText(R.string.start_anyway);
         skip.setVisibility(zeroHour ? View.GONE : View.VISIBLE);
     }
 
