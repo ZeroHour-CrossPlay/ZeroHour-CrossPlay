@@ -104,6 +104,7 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #include "GameClient/GameWindowTransitions.h"
 
 #include "GameLogic/AI.h"
+#include "GameLogic/AISkirmishMapData.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/CaveSystem.h"
 #include "GameLogic/CrateSystem.h"
@@ -1318,14 +1319,17 @@ Bool GameLogic::isNoRushBase(Player *owner, const Coord3D &position) const
 	AsciiString name;
 	ICoord3D point = { REAL_TO_INT(position.x), REAL_TO_INT(position.y), 0 };
 	name.format("InnerPerimeter%d", start + 1);
+	// The No Rush zone is a game rule: areas computed for the AI (AISkirmishMapData) must not move it.
 	const PolygonTrigger *inner = TheTerrainLogic->getTriggerAreaByName(name);
+	if (AISkirmishMapData::isComputed(inner))
+		inner = nullptr;
 	if (inner && inner->pointInTrigger(point))
 		return TRUE;
 
 	// The inner perimeter can be smaller than the starting build area, even on Defcon.
 	name.format("OuterPerimeter%d", start + 1);
 	const PolygonTrigger *outer = TheTerrainLogic->getTriggerAreaByName(name);
-	const Bool inOuter = outer && outer->pointInTrigger(point);
+	const Bool inOuter = outer && !AISkirmishMapData::isComputed(outer) && outer->pointInTrigger(point);
 
 	name.format("Player_%d_Start", start + 1);
 	const auto *waypoint = TheTerrainLogic->getWaypointByName(name);
@@ -1725,6 +1729,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 		if (TheGameEngine->isMultiplayerSession() || isSkirmishOrSkirmishReplay)
 		{
 			// Saves off any player, and resets the sides to 0 players so we can add the skirmish players.
+			AISkirmishMapData::addSkirmishSides();
 			TheSidesList->prepareForMP_or_Skirmish();
 		}
 
@@ -2538,6 +2543,10 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	// final step, run newMap for all players
 	if( loadingSaveGame == FALSE )
 		ThePlayerList->newMap();
+
+	// GeneralsX @feature ClaudeCode 23/12/2026 Skirmish AI data the map lacks; also for saves, which count the areas.
+	AISkirmishMapData::stripForQA();
+	AISkirmishMapData::complete();
 
 	if ( isChallengeCampaign )
 	{

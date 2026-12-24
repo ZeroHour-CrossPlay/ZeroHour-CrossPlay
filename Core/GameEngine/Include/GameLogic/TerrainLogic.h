@@ -121,6 +121,9 @@ public:
 	Bool getBiDirectional() const { return m_biDirectional; }
 
 	void setLocationZ(Real z) { m_location.z = z; }
+	// GeneralsX @feature ClaudeCode 23/12/2026 QA: a map can be played as if it had no AI paths.
+	void setPathLabels(const AsciiString &label1, const AsciiString &label2, const AsciiString &label3)
+		{ m_pathLabel1 = label1; m_pathLabel2 = label2; m_pathLabel3 = label3; }
 };
 
 //-------------------------------------------------------------------------------------------------
@@ -271,6 +274,8 @@ public:
 
 	/// Return the trigger area with the given name
 	virtual PolygonTrigger *getTriggerAreaByName( AsciiString name );
+	// GeneralsX @feature ClaudeCode 23/12/2026 Waypoints the AI computes for a map that lacks them (see AISkirmishMapData).
+	void addComputedWaypoint(Waypoint *way) { way->setNext(m_waypointListHead); m_waypointListHead = way; }
 
 	///Gets the first bridge.  Traverse all bridges using bridge->getNext();
 	virtual Bridge *getFirstBridge() const { return m_bridgeListHead; }

@@ -1062,14 +1062,17 @@ void AIPlayer::guardSupplyCenter( Team *team, Int minSupplies )
 #endif
 		Coord3D location = *warehouse->getPosition();
 		// It's probably a defensive move - position towards the enemy.
-		Region2D bounds;
-		Int enemyNdx = TheScriptEngine->getSkirmishEnemyPlayer()->getPlayerIndex();
-		getPlayerStructureBounds(&bounds, enemyNdx);
+		// GeneralsX @bugfix ClaudeCode 24/12/2026 With no enemy left to pick and no human player (AI-only games), the
+		// enemy was a null pointer here and the game crashed. The team then guards the warehouse itself.
 		Coord3D offset;
 		offset.zero();
-		offset.x = location.x - (bounds.lo.x+bounds.hi.x)*0.5f;
-		offset.y = location.y - (bounds.lo.y+bounds.hi.y)*0.5f;
-		offset.normalize();
+		if (const Player *enemy = TheScriptEngine->getSkirmishEnemyPlayer()) {
+			Region2D bounds;
+			getPlayerStructureBounds(&bounds, enemy->getPlayerIndex());
+			offset.x = location.x - (bounds.lo.x+bounds.hi.x)*0.5f;
+			offset.y = location.y - (bounds.lo.y+bounds.hi.y)*0.5f;
+			offset.normalize();
+		}
 		Real radius = warehouse->getGeometryInfo().getBoundingCircleRadius()*0.8f;
 
 		location.x -= offset.x*radius;
@@ -1248,6 +1251,7 @@ void AIPlayer::onUnitProduced( Object *factory, Object *unit )
 	if (factory == nullptr) {
 		return;
 	}
+	noteArmySpending(unit);
 	if (TheGlobalData->m_aiTrace && unit->isKindOf(KINDOF_DOZER) && TheGameLogic->followsAIRules(AI_RULES_STEADY_ECONOMY))
 		printf("GX_DOZER_READY %u %d %d %s\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), int(unit->getID()),
 		       factory->getTemplate()->getName().str());
@@ -2121,6 +2125,7 @@ Bool AIPlayer::selectTeamToBuild()
 		// GeneralsX @feature Bluejanis 18/12/2026 Stealth GLA masses Quad Cannons: they hold air and infantry alike.
 		const Bool massQuads = TheGameLogic->followsAIRules(AI_RULES_MASS_STRIKES) && m_player->getSide() == "GLAStealthGeneral";
 		const Bool fieldFixes = TheGameLogic->followsAIRules(AI_RULES_FIELD_FIXES);
+		const Bool onlineArmy = playsOnlineArmy();
 		Int bestScore = -99999;
 		std::vector<TeamPrototype *> candArr;
 		std::vector<Int> candScores;
@@ -2175,6 +2180,9 @@ Bool AIPlayer::selectTeamToBuild()
 					score += 15;
 				if (massQuads && strstr(ut->getName().str(), "QuadCannon"))
 					score += 30 * units;
+				// Below its online share a unit is wanted, far above it not (3 per 4 points, 24 at most per unit).
+				if (onlineArmy)
+					score += 3 * onlineArmyPoints(ut) * units;
 				// Janis: late in the match Technicals die without a kill.
 				if (fieldFixes && now >= 7 * 60 * LOGICFRAMES_PER_SECOND && strstr(ut->getName().str(), "Technical"))
 					score -= 40 * units;
@@ -2412,12 +2420,15 @@ void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName, Bo
 		Real radius = 3*PATHFIND_CELL_SIZE_F;
 		if (!tTemplate->isKindOf(KINDOF_CASH_GENERATOR)) {
 			// It's probably a defensive structure - build towards the enemy.
-			Region2D bounds;
-			Int enemyNdx = TheScriptEngine->getSkirmishEnemyPlayer()->getPlayerIndex();
-			getPlayerStructureBounds(&bounds, enemyNdx);
-			offset.x = location.x - (bounds.lo.x+bounds.hi.x)*0.5f;
-			offset.y = location.y - (bounds.lo.y+bounds.hi.y)*0.5f;
-			offset.normalize();
+			// GeneralsX @bugfix ClaudeCode 24/12/2026 No enemy to pick (AI-only games) crashed here; it is built on the
+			// base side of the warehouse then.
+			if (const Player *enemy = TheScriptEngine->getSkirmishEnemyPlayer()) {
+				Region2D bounds;
+				getPlayerStructureBounds(&bounds, enemy->getPlayerIndex());
+				offset.x = location.x - (bounds.lo.x+bounds.hi.x)*0.5f;
+				offset.y = location.y - (bounds.lo.y+bounds.hi.y)*0.5f;
+				offset.normalize();
+			}
 			radius = bestSupplyWarehouse->getGeometryInfo().getBoundingCircleRadius();
 		}
 		location.x -= offset.x*radius;
@@ -3762,6 +3773,7 @@ void AIPlayer::update()
 		handleGarrisons();
 		fixUnreachableGoals();
 		doTechnicalSafety();
+		doAirStrikes();
 		if (m_player->getSide().startsWith("GLA"))
 		{
 			doScudTunnels();
@@ -4071,7 +4083,7 @@ void AIPlayer::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 22;
+	XferVersion currentVersion = 23;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -4445,6 +4457,28 @@ void AIPlayer::xfer( Xfer *xfer )
 		}
 		xfer->xferInt(&m_wavesHeld);
 		xfer->xferUnsignedInt(&m_waveHeldFrame);
+	}
+	if (version >= 23)
+	{
+		xfer->xferReal(&m_armySpend);
+		UnsignedShort spends = UnsignedShort(m_unitSpend.size());
+		xfer->xferUnsignedShort(&spends);
+		if (xfer->getXferMode() == XFER_LOAD)
+			m_unitSpend.resize(spends);
+		for (UnitSpend &spend : m_unitSpend)
+		{
+			xfer->xferAsciiString(&spend.name);
+			xfer->xferReal(&spend.money);
+		}
+		for (AirStrike &strike : m_airStrikes)
+		{
+			for (ObjectID &id : strike.unit)
+				xfer->xferObjectID(&id);
+			xfer->xferObjectID(&strike.target);
+			xfer->xferCoord3D(&strike.turn);
+			xfer->xferUnsignedInt(&strike.deadline);
+		}
+		xfer->xferUnsignedInt(&m_onlineLayoutFrame);
 	}
 }
 

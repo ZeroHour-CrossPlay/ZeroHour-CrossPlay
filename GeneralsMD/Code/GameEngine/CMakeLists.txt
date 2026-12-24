@@ -623,6 +623,7 @@ set(GAMEENGINE_SRC
     Source/Common/RTS/ResourceGatheringManager.cpp
     Source/Common/RTS/Science.cpp
     Source/Common/RTS/ScoreKeeper.cpp
+    Source/Common/MatchTrace.cpp
     Source/Common/RTS/SpecialPower.cpp
     Source/Common/RTS/Team.cpp
     Source/Common/RTS/TunnelTracker.cpp
@@ -841,6 +842,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/AIPlayerBasePlanning.cpp
     Source/GameLogic/AI/AIPlayerMassStrike.cpp
     Source/GameLogic/AI/AIPlayerOil.cpp
+    Source/GameLogic/AI/AIPlayerOnlinePlay.cpp
     Source/GameLogic/AI/AIPlayerRaptorSorties.cpp
     Source/GameLogic/AI/AIPlayerRaptorTargeting.cpp
     Source/GameLogic/AI/AIPlayerRetreats.cpp
@@ -867,6 +869,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/AIPlayerBattlePlans.cpp
     Source/GameLogic/AI/AIPlayerForeignTech.cpp
     Source/GameLogic/AI/AIPlayerUnitTraits.cpp
+    Source/GameLogic/AI/AISkirmishMapData.cpp
     Source/GameLogic/AI/AISkirmishPlayer.cpp
     Source/GameLogic/AI/AIStates.cpp
     Source/GameLogic/AI/AITNGuard.cpp
