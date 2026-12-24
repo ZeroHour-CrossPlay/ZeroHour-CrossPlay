@@ -291,5 +291,10 @@ enum AIRules
 	// idle: the standard skirmish scripts only attach to the map's own "Skirmish..." players. Such a map gets them added,
 	// one per playable faction, when an AI takes part.
 	AI_RULES_STANDARD_SKIRMISH_SIDES,
-	AI_RULES_CURRENT = AI_RULES_STANDARD_SKIRMISH_SIDES
+	// GeneralsX @bugfix ClaudeCode 24/12/2026 China AIs with cheats sold their whole base in the first minute: EA's
+	// "Sell off" script starts a 10 s timer while the AI is under $2000 before its first supply building, and sells
+	// everything when it runs out without looking again. The Supply Center came up as the timer ran out. Every AI now
+	// keeps its base while it can still build, as an AI without cheats already did.
+	AI_RULES_KEEP_BASE,
+	AI_RULES_CURRENT = AI_RULES_KEEP_BASE
 };
