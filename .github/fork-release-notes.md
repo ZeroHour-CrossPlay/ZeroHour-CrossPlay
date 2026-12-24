@@ -6,6 +6,10 @@ All players need this release, otherwise matches with AI players go out of sync.
 
 - After a lost connection, a match that has run for 30 seconds or less is no longer saved.
 - No Rush: AI players no longer send units into a protected base or fire at it with unit abilities (Comanche rocket pods, laser missiles). They set off so that they arrive when No Rush ends.
+- The AI follows the build order and army mix of online players, and uses more aircraft. Its aircraft strike on their own and fly around known anti-air defences.
+- The AI also plays on maps that have no AI waypoints or were made without AI players.
+- AI players with bonus money no longer sell their whole base in the first minute.
+- Matches with only AI players no longer crash when an AI has no enemy left.
 
 Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/blob/main/CHANGELOG.md)
 
