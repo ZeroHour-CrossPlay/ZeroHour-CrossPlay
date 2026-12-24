@@ -1,5 +1,5 @@
 diff --git a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.cpp b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.cpp
-index 6fdf126..5f7f2ed 100644
+index 6fdf126..f7014c0 100644
 --- a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.cpp
 +++ b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.cpp
 @@ -1999,6 +1999,7 @@ void CSteamNetworkingICESession::STUNRequestCallback_AllocateRelay( const RecvST
@@ -46,7 +46,16 @@ index 6fdf126..5f7f2ed 100644
          // Refresh succeeded -- parse the returned LIFETIME and schedule the next one.
          const STUNAttribute *pLifetimeAttr = FindAttributeOfType( info.m_pAttributes, info.m_nAttributes, k_nTURN_Attr_Lifetime );
          if ( pLifetimeAttr != nullptr && pLifetimeAttr->m_nLength == 4 )
-@@ -2147,7 +2170,9 @@ void CSteamNetworkingICESession::Think_TURNMaintenance( SteamNetworkingMicroseco
+@@ -2122,6 +2145,8 @@ void CSteamNetworkingICESession::STUNRequestCallback_RefreshAllocation( const Re
+     pIntf->m_addrTURNServer.Clear();   // clears "discovery done" signal; re-allocation starts next tick
+     pIntf->m_usecRefreshAfter  = 0;
+     pIntf->m_nTURNPermissionRevision = 0;
++    pIntf->m_nNextTURNPermission = 0;
++    pIntf->m_bTURNPermissionTimedOut = false;
+     // Leave m_bRelayFailed = false so Think_DiscoverRelayCandidate retries.
+ }
+ 
+@@ -2147,13 +2172,22 @@ void CSteamNetworkingICESession::Think_TURNMaintenance( SteamNetworkingMicroseco
          const std_vector<CIPAddress> &vecPermitted = bIsIPv4 ? m_vecTURNPermittedIPv4 : m_vecTURNPermittedIPv6;
          int nSessionRevision = bIsIPv4 ? m_nTURNPermissionRevisionIPv4 : m_nTURNPermissionRevisionIPv6;
  
@@ -56,24 +65,76 @@ index 6fdf126..5f7f2ed 100644
 +        if ( pIntf->m_nTURNPermissionRevision >= nSessionRevision && usecNow < pIntf->m_usecPermissionRefreshAfter )
              continue;
  
++        // Ask for one IP per request.  A server that refuses one address (Cloudflare refuses
++        // private and VPN ranges such as 100.64.0.0/10) refuses the whole request, which would
++        // leave the peer's usable addresses without a permission as well.
++        if ( pIntf->m_nNextTURNPermission >= len( vecPermitted ) )
++            pIntf->m_nNextTURNPermission = 0;
++        const int nFirstPeer = pIntf->m_nNextTURNPermission;
++
          // Build one XOR-PEER-ADDRESS attribute per permitted IP.
-@@ -2251,6 +2276,15 @@ void CSteamNetworkingICESession::STUNRequestCallback_CreatePermission( const Rec
-         return;
-     }
+         // STUNAttribute is a non-owning view; back the data in stack buffers.
+         // IPv4 value: 8 bytes (2 uint32s); IPv6 value: 20 bytes (5 uint32s).
+-        const int k_nMaxPeers = 10;
++        const int k_nMaxPeers = 1;
+         STUNAttribute peerAttrs[ k_nMaxPeers ];
+         uint32 peerAttrData[ k_nMaxPeers ][ 5 ];
  
-+    if ( pIntf->BTakeNewNonce( info ) )
-+    {
-+        pIntf->m_nTURNPermissionRevision = 0; // ask again with the new nonce
-+        return;
-+    }
+@@ -2161,10 +2195,9 @@ void CSteamNetworkingICESession::Think_TURNMaintenance( SteamNetworkingMicroseco
+         auto *pRequest = new CSteamNetworkingSocketsSTUNRequest( pIntf.get() );
+ 
+         int nPeerAttrs = 0;
+-        for ( const CIPAddress &addr : vecPermitted )
++        for ( int i = nFirstPeer; i < len( vecPermitted ) && nPeerAttrs < k_nMaxPeers; ++i )
+         {
+-            if ( nPeerAttrs >= k_nMaxPeers )
+-                break;
++            const CIPAddress &addr = vecPermitted[ i ];
+             if ( addr.GetType() == k_EIPTypeV4 )
+             {
+                 // Port is zero; XOR-port = 0 ^ (magic >> 16) = magic >> 16.
+@@ -2206,7 +2239,6 @@ void CSteamNetworkingICESession::Think_TURNMaintenance( SteamNetworkingMicroseco
+             }
+             const std::string &strUsername = m_vecTURNCredentials[ nSrvIdx ].m_strUsername;
+             // Append auth attrs after the peer-address attrs, reusing extra stack space.
+-            // k_nMaxPeers is 10, and we have 10 slots; bump is safe because we stop at k_nMaxPeers earlier.
+             STUNAttribute authAttrs[3];
+             authAttrs[0].m_nType   = k_nSTUN_Attr_UserName;
+             authAttrs[0].m_nLength = (uint32)strUsername.size();
+@@ -2219,7 +2251,7 @@ void CSteamNetworkingICESession::Think_TURNMaintenance( SteamNetworkingMicroseco
+             authAttrs[2].m_pData   = reinterpret_cast<const uint32*>( pIntf->m_strTURNNonce.c_str() );
+ 
+             // Build a combined attrs array: peer addrs first, then auth.
+-            const int k_nMaxAuthAttrs = 13; // k_nMaxPeers + 3
++            const int k_nMaxAuthAttrs = k_nMaxPeers + 3;
+             STUNAttribute allAttrs[ k_nMaxAuthAttrs ];
+             for ( int i = 0; i < nPeerAttrs; ++i ) allAttrs[i] = peerAttrs[i];
+             for ( int i = 0; i < 3; ++i ) allAttrs[nPeerAttrs + i] = authAttrs[i];
+@@ -2245,11 +2277,19 @@ void CSteamNetworkingICESession::STUNRequestCallback_CreatePermission( const Rec
+     pIntf->m_pPendingSTUNRequest = nullptr;
+ 
+     if ( info.m_pHeader == nullptr )
+-    {
+-        // Timed out.  m_nTURNPermissionRevision is still stale, so Think_TURNMaintenance
+-        // will retry on the next Think() sweep.
++        pIntf->m_bTURNPermissionTimedOut = true; // go on with the next IP, and repeat the sweep soon
++    else if ( pIntf->BTakeNewNonce( info ) )
++        return; // ask for the same IP again with the new nonce
++
++    // A refused IP is skipped: the server will not change its mind about it.
++    const bool bIsIPv4 = pIntf->m_boundAddr.GetType() == k_EIPTypeV4;
++    if ( ++pIntf->m_nNextTURNPermission < len( bIsIPv4 ? m_vecTURNPermittedIPv4 : m_vecTURNPermittedIPv6 ) )
+         return;
+-    }
++    pIntf->m_nNextTURNPermission = 0;
 +
 +    // Two minutes leave room for several lost requests before the permissions expire.
-+    pIntf->m_usecPermissionRefreshAfter = info.m_usecNow + 120 * k_nMillion;
-+
++    pIntf->m_usecPermissionRefreshAfter = info.m_usecNow + ( pIntf->m_bTURNPermissionTimedOut ? 10 : 120 ) * k_nMillion;
++    pIntf->m_bTURNPermissionTimedOut = false;
+ 
      // Advance to the revision that was current when we sent this request.
      // If more IPs arrived while the request was in flight, the revision will still be
-     // behind the session's current revision, and we'll send another CreatePermission.
-@@ -2442,22 +2476,26 @@ void CSteamNetworkingICESession::Think_TestPeerConnectivity()
+@@ -2442,22 +2482,26 @@ void CSteamNetworkingICESession::Think_TestPeerConnectivity()
  
      if ( pPairToCheck == nullptr )
      {
@@ -104,7 +165,7 @@ index 6fdf126..5f7f2ed 100644
  				{
  					bFound = true;
  					break;
-@@ -2466,7 +2504,7 @@ void CSteamNetworkingICESession::Think_TestPeerConnectivity()
+@@ -2466,7 +2510,7 @@ void CSteamNetworkingICESession::Think_TestPeerConnectivity()
  			if ( bFound )
  				continue;
  
@@ -114,16 +175,20 @@ index 6fdf126..5f7f2ed 100644
              if ( pPairToCheck == nullptr )
                  pPairToCheck = pCandidatePair;
 diff --git a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.h b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.h
-index 26e9572..8103159 100644
+index 26e9572..2dd0d40 100644
 --- a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.h
 +++ b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.h
-@@ -112,6 +112,13 @@ namespace SteamNetworkingSocketsLib {
+@@ -112,6 +112,17 @@ namespace SteamNetworkingSocketsLib {
          // Set to now + lifetime/2 when an Allocate or Refresh response is received.
          SteamNetworkingMicroseconds m_usecRefreshAfter = 0;
  
 +        // When to renew the TURN permissions.  They expire after 5 minutes (RFC 8656 sec 9),
 +        // and refreshing the allocation does not extend them.
 +        SteamNetworkingMicroseconds m_usecPermissionRefreshAfter = 0;
++
++        // Index of the permitted IP to ask for next; the sweep is complete when it returns to 0.
++        int m_nNextTURNPermission = 0;
++        bool m_bTURNPermissionTimedOut = false;
 +
 +        // If the server rejected our nonce as stale (438), take over the new one and return true.
 +        bool BTakeNewNonce( const RecvSTUNPktInfo_t &info );
