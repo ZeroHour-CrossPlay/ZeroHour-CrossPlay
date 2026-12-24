@@ -16,12 +16,12 @@ BEGIN
         BLOCK "040904b0"
         BEGIN
             VALUE "CompanyName", "@GENERALS_GIT_OVERRIDE_AUTHOR@"
-            VALUE "FileDescription", "GeneralsX for C&C Generals: Zero Hour"
+            VALUE "FileDescription", "ZeroHour CrossPlay for C&C Generals: Zero Hour"
             VALUE "FileVersion", "@GENERALS_GIT_OVERRIDE_RELEASE_VERSION@"
             VALUE "InternalName", "GeneralsXZH"
             VALUE "LegalCopyright", "GPL-3.0-or-later, based on source code released by Electronic Arts Inc."
             VALUE "OriginalFilename", "GeneralsXZH.exe"
-            VALUE "ProductName", "GeneralsX"
+            VALUE "ProductName", "ZeroHour CrossPlay"
             VALUE "ProductVersion", "@GENERALS_GIT_OVERRIDE_RELEASE_NAME@"
         END
     END

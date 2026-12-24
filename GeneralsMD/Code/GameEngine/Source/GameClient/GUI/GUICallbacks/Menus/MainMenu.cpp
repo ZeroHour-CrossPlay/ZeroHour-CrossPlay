@@ -49,7 +49,7 @@ static void showMultiplayerAccessHelp()
 	if (preferences.getBool("MultiplayerAccessHelpShown", FALSE))
 		return;
 
-	if (SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "GeneralsX multiplayer",
+	if (SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "ZeroHour CrossPlay multiplayer",
 		"Choose Allow if macOS asks about incoming connections or local network access.\n\n"
 		"If connections fail, open System Settings > Network > Firewall > Options and allow "
 		"incoming connections for GeneralsXZH. Keep the firewall on.\n\n"
@@ -66,6 +66,8 @@ static void showMultiplayerAccessHelp()
 #include "GameClient/ExtendedMessageBox.h"
 #include "GameClient/MessageBox.h"
 #include "GameClient/Display.h"
+#include "GameClient/DisplayString.h"
+#include "GameClient/DisplayStringManager.h"
 #include "GameClient/WindowLayout.h"
 #include "GameClient/Gadget.h"
 #include "GameClient/GameText.h"
@@ -204,6 +206,7 @@ static GameWindow *getUpdate = nullptr;
 #ifdef SAGE_UPDATE_CHECK
 static GameWindow *updateNotifyButton = nullptr;  // GeneralsX @feature BenderAI 21/04/2026 Dynamically created update notification button
 static UnicodeString s_updateButtonText;          // What the button says now
+static Bool s_updateWhenReady = FALSE;            // The player clicked it before the download was done
 #if defined(SAGE_USE_NGMP)
 // GeneralsX @feature fbraz3 07/10/2026 Online flow update check gating and cancellation handling
 static Bool s_waitingUpdateCheckBeforeOnline = FALSE;
@@ -499,7 +502,7 @@ static void initLabelVersion()
 	if (TheVersion) {
 		creditText = TheVersion->getUnicodeProjectWatermark();
 	} else {
-		creditText.translate("GeneralsX - Multiplatform C&C Generals");
+		creditText.translate("ZeroHour CrossPlay");
 	}
 
 	if (labelVersion)
@@ -1173,6 +1176,74 @@ void ResolutionDialogUpdate()
 }
 */
 
+#ifdef SAGE_UPDATE_CHECK
+// GeneralsX @tweak ClaudeCode 24/12/2026 The update button is a copy of a main menu button at the bottom of the menu column.
+static GameWindow *createUpdateButton()
+{
+	WinInstanceData *look = buttonCredits ? buttonCredits->winGetInstanceData() : nullptr;
+	if (!look || !parentMainMenu || !TheWindowManager)
+		return nullptr;
+
+	WinInstanceData instData;
+	instData.init();
+	instData = *look;
+	instData.m_text = nullptr;
+	instData.m_tooltip = nullptr;
+	instData.m_videoBuffer = nullptr;
+	instData.m_id = 0;
+	instData.m_state = 0;
+	instData.m_decoratedNameString = "MainMenu.wnd:ButtonRunUpdate";
+	instData.m_textLabelString.clear();
+	instData.m_tooltipString.clear();
+
+	ICoord2D size;
+	buttonCredits->winGetSize( &size.x, &size.y );
+
+	// One press is enough: it does not wait for the release over the button.
+	GameWindow *button = TheWindowManager->gogoGadgetPushButton( parentMainMenu,
+		WIN_STATUS_ENABLED | WIN_STATUS_IMAGE | WIN_STATUS_ON_MOUSE_DOWN,
+		0, 0, size.x, size.y, &instData, nullptr, FALSE );
+	if (button && buttonCredits->winGetFont())
+		button->winSetFont( buttonCredits->winGetFont() );
+	return button;
+}
+
+// Widens the button when the text needs it, so the text always stays on one line inside of it.
+static void setUpdateButtonText( GameWindow *button, const UnicodeString &text )
+{
+	GadgetButtonSetText( button, text );
+
+	if (!buttonCredits || !TheDisplay)
+		return;
+	ICoord2D size;
+	buttonCredits->winGetSize( &size.x, &size.y );
+
+	if (DisplayString *measure = TheDisplayStringManager->newDisplayString())
+	{
+		measure->setFont( button->winGetFont() );
+		measure->setText( text );
+		size.x = max( size.x, measure->getWidth() + size.y );
+		TheDisplayStringManager->freeDisplayString( measure );
+	}
+
+	// Lines up with the right edge of the menu buttons, just above the bottom line of the frame.
+	ICoord2D menuPos, menuSize, parentPos;
+	buttonCredits->winGetScreenPosition( &menuPos.x, &menuPos.y );
+	buttonCredits->winGetSize( &menuSize.x, &menuSize.y );
+	parentMainMenu->winGetScreenPosition( &parentPos.x, &parentPos.y );
+	button->winSetSize( size.x, size.y );
+	button->winSetPosition( menuPos.x + menuSize.x - size.x - parentPos.x,
+		TheDisplay->getHeight() - (size.y * 13) / 5 - parentPos.y );
+}
+
+static void runStagedUpdate()
+{
+	s_updateWhenReady = FALSE;
+	ForkUpdater::requestRestart();
+	quitCallback();
+}
+#endif
+
 //-------------------------------------------------------------------------------------------------
 /** Main menu update method */
 //-------------------------------------------------------------------------------------------------
@@ -1221,54 +1292,39 @@ void MainMenuUpdate( WindowLayout *layout, void *userData )
 	// UpdateChecker still runs for the online gate, but upstream releases are not ours to install.
 #ifdef SAGE_UPDATE_CHECK
 	{
+		// Clicked while it was still downloading
+		if (s_updateWhenReady && ForkUpdater::state() == ForkUpdater::STATE_READY)
+		{
+			runStagedUpdate();
+			return;
+		}
+
 		UnicodeString text;
-		const char *tag = ForkUpdater::latestTag();
+		// "1.6.17" out of "1.6.17-crossplay-2026-12-30"
+		AsciiString version(ForkUpdater::latestTag());
+		if (const char *dash = strchr(version.str(), '-'))
+			version.truncateTo((Int)(dash - version.str()));
 		switch (ForkUpdater::state())
 		{
 			case ForkUpdater::STATE_DOWNLOADING:
-				text.format(L"Downloading update %hs: %d%%", tag, ForkUpdater::progressPercent());
+				if (s_updateWhenReady)
+					text.format(L"UPDATING %d%%", ForkUpdater::progressPercent());
+				else
+					text.format(L"UPDATE TO %hs", version.str());
 				break;
 			case ForkUpdater::STATE_READY:
-				text.format(L"Update %hs ready - click to restart", tag);
+				text.format(L"UPDATE TO %hs", version.str());
 				break;
 			case ForkUpdater::STATE_MANUAL:
-				text.format(L"Update %hs available - click to download", tag);
+				text.format(L"DOWNLOAD %hs", version.str());
 				break;
 			default:
 				break;
 		}
 
-		if (updateNotifyButton == nullptr && !text.isEmpty() && TheDisplay && parentMainMenu)
+		if (updateNotifyButton == nullptr && !text.isEmpty() && parentMainMenu)
 		{
-			const Int btnW = 420;
-			const Int btnH = 26;
-			const Int margin = 8;
-			// GeneralsX @feature ClaudeCode 22/11/2026 Relative to the main menu parent, which spans the UI layout rect.
-			const Int x = TheDisplay->getUILayoutWidth()  - btnW - margin;
-			const Int y = TheDisplay->getHeight() - btnH - margin;
-
-			WinInstanceData instData;
-			instData.init();
-			BitSet(instData.m_style, GWS_PUSH_BUTTON | GWS_MOUSE_TRACK);
-			AsciiString labelKey = "GeneralsXUpdateNotify";
-			instData.m_textLabelString = labelKey;
-
-			updateNotifyButton = TheWindowManager->gogoGadgetPushButton(
-				parentMainMenu,
-				WIN_STATUS_ENABLED,
-				x, y, btnW, btnH,
-				&instData, nullptr, TRUE);
-
-			if (updateNotifyButton)
-			{
-				int baseSize = 10;
-				float scaleY = TheDisplay ? ((float)TheDisplay->getHeight() / 600.0f) : 1.0f;
-				int scaledSize = (scaleY > 1.0f) ? (int)(baseSize * scaleY * 0.70f) : baseSize;
-				if (scaledSize < baseSize) scaledSize = baseSize;
-				GameFont* font = TheWindowManager->winFindFont("Arial", scaledSize, FALSE);
-				if (font)
-					updateNotifyButton->winSetFont(font);
-			}
+			updateNotifyButton = createUpdateButton();
 			s_updateButtonText.clear();
 		}
 
@@ -1277,7 +1333,7 @@ void MainMenuUpdate( WindowLayout *layout, void *userData )
 			s_updateButtonText = text;
 			updateNotifyButton->winHide(text.isEmpty());
 			if (!text.isEmpty())
-				GadgetButtonSetText(updateNotifyButton, text);
+				setUpdateButtonText(updateNotifyButton, text);
 		}
 	}
 
@@ -1292,7 +1348,7 @@ void MainMenuUpdate( WindowLayout *layout, void *userData )
 
 			if (UpdateChecker::hasUpdate() && !getenv("GX_QA_ONLINE"))
 			{
-				UnicodeString msg(L"A newer version of GeneralsX is available. You must update before playing online.");
+				UnicodeString msg(L"A newer version of ZeroHour CrossPlay is available. You must update before playing online.");
 				const char* tag = UpdateChecker::getLatestTag();
 				if (tag && tag[0] != '\0')
 				{
@@ -1989,7 +2045,7 @@ WindowMsgHandledType MainMenuSystem( GameWindow *window, UnsignedInt msg,
 				// GeneralsX @feature ClaudeCode 23/12/2026 The two-PC online test driver runs local builds.
 				if (!NGMP::IsDevelopment() && !getenv("GX_QA_ONLINE")) {
 					if (UpdateChecker::hasUpdate()) {
-						UnicodeString msg(L"A newer version of GeneralsX is available. You must update before playing online.");
+						UnicodeString msg(L"A newer version of ZeroHour CrossPlay is available. You must update before playing online.");
 						const char* tag = UpdateChecker::getLatestTag();
 						if (tag && tag[0] != '\0') {
 							char buf[256];
@@ -2097,14 +2153,19 @@ WindowMsgHandledType MainMenuSystem( GameWindow *window, UnsignedInt msg,
 			else if( updateNotifyButton != nullptr && control == updateNotifyButton )
 			{
 				// GeneralsX @feature ClaudeCode 18/12/2026 Restart into a staged update, or open the release page
-				if (ForkUpdater::state() == ForkUpdater::STATE_READY)
+				switch (ForkUpdater::state())
 				{
-					ForkUpdater::requestRestart();
-					quitCallback();
-				}
-				else if (ForkUpdater::state() == ForkUpdater::STATE_MANUAL)
-				{
-					GeneralsX::Platform::openBrowserURL(ForkUpdater::releasesPage());
+					case ForkUpdater::STATE_READY:
+						runStagedUpdate();
+						break;
+					case ForkUpdater::STATE_DOWNLOADING:
+						s_updateWhenReady = TRUE;
+						break;
+					case ForkUpdater::STATE_MANUAL:
+						GeneralsX::Platform::openBrowserURL(ForkUpdater::releasesPage());
+						break;
+					default:
+						break;
 				}
 			}
 #endif

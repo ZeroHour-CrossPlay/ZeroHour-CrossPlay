@@ -423,7 +423,11 @@ void W3DGeneralsXCreditDraw( GameWindow *window, WinInstanceData *instData )
 	if (TheVersion) {
 		ucredit = TheVersion->getUnicodeProjectWatermark();
 	} else {
+		#if RTS_ZEROHOUR
+		ucredit.translate("ZeroHour CrossPlay");
+#else
 		ucredit.translate("GeneralsX - Multiplatform C&C Generals");
+#endif
 	}
 	instData->setText(ucredit);
 

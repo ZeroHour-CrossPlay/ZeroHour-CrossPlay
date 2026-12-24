@@ -3513,7 +3513,7 @@ WindowMsgHandledType WOLGameSetupMenuSystem( GameWindow *window, UnsignedInt msg
 						if (TheNGMPGame && !TheNGMPGame->hasLobbyRulesAgreement())
 						{
 							UnicodeString message;
-							message.format(L"Waiting for the host. Check that everyone uses GeneralsX %ls and the same simulation speed.",
+							message.format(L"Waiting for the host. Check that everyone uses ZeroHour CrossPlay %ls and the same simulation speed.",
 								TheVersion->getUnicodeProductVersion().str());
 							GadgetListBoxAddEntryText(listboxGameSetupChat, message, GameSpyColor[GSCOLOR_DEFAULT], -1, -1);
 							break;

@@ -495,11 +495,18 @@ UnicodeString Version::getUnicodeProjectWatermark() const
 			formattedTag[0] = toupper((unsigned char)formattedTag[0]);
 		}
 
+#if RTS_ZEROHOUR
+		// Only the number: "1.6.17" out of "1.6.17-crossplay-2026-12-30"
+		if (char *project = strstr(formattedTag, "-crossplay-"))
+			*project = '\0';
+		snprintf(versionSuffix, sizeof(versionSuffix), " %s", formattedTag);
+#else
 		snprintf(versionSuffix, sizeof(versionSuffix), " - %s", formattedTag);
+#endif
 	}
 
 #if RTS_ZEROHOUR
-	const char *const project = "ZeroHour CrossPlay - based on GeneralsX";
+	const char *const project = "ZeroHour CrossPlay";
 #else
 	const char *const project = "GeneralsX - Cross Platform C&C Generals";
 #endif
