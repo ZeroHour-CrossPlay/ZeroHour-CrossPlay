@@ -672,23 +672,23 @@ void NetworkMesh::SetTURNCredentials(const std::string& username, const std::str
 			return;
 		}
 
-		// Cloudflare Calls TURN relay: UDP (3478, 53), TCP (3478, 80) and TLS (443)
-		// GeneralsX @feature fbraz3 09/09/2026 Add TCP/TLS fallback to survive strict/symmetric NAT
-		const char* turnList =
-			"turn:turn.cloudflare.com:3478?transport=udp,"
-			"turn:turn.cloudflare.com:53?transport=udp,"
-			"turn:turn.cloudflare.com:3478?transport=tcp,"
-			"turn:turn.cloudflare.com:80?transport=tcp,"
-			"turns:turn.cloudflare.com:443?transport=tcp";
+		// Plain host:port only. The library looks up everything after the first colon as the port, so an
+		// address with "?transport=udp" never resolves and the relay is silently skipped. It also speaks
+		// UDP only, so TCP and TLS entries are useless here.
+		const char* turnList = "turn:turn.cloudflare.com:3478,turn:turn.cloudflare.com:53";
 
-		m_strTurnUsernameString = username + "," + username + "," + username + "," + username + "," + username;
-		m_strTurnTokenString = token + "," + token + "," + token + "," + token + "," + token;
+		// The library pairs servers, users and passwords by position.
+		m_strTurnUsernameString = username + "," + username;
+		m_strTurnTokenString = token + "," + token;
 
 		SteamNetworkingUtils()->SetGlobalConfigValueString(k_ESteamNetworkingConfig_P2P_TURN_ServerList, turnList);
 		SteamNetworkingUtils()->SetGlobalConfigValueString(k_ESteamNetworkingConfig_P2P_TURN_UserList, m_strTurnUsernameString.c_str());
 		SteamNetworkingUtils()->SetGlobalConfigValueString(k_ESteamNetworkingConfig_P2P_TURN_PassList, m_strTurnTokenString.c_str());
 
 		int iceFlags = k_nSteamNetworkingConfig_P2P_Transport_ICE_Enable_All;
+		// For tests: only a relayed connection can come about, as between two players with strict routers.
+		if (std::getenv("GX_QA_RELAY_ONLY"))
+			iceFlags = k_nSteamNetworkingConfig_P2P_Transport_ICE_Enable_Relay;
 		SteamNetworkingUtils()->SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_P2P_Transport_ICE_Enable, iceFlags);
 
 		fprintf(stderr, "[STEAM NETWORKING] SetTURNCredentials applied: STUN=%s, TURN=%s (iceFlags=0x%x, username=%s)\n",

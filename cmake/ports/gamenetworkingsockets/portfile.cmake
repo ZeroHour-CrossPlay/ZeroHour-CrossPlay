@@ -6,6 +6,7 @@ vcpkg_from_github(
     HEAD_REF master
     PATCHES
         gns_ice_thinker_loop.patch
+        gns_ice_relay.patch
 )
 
 vcpkg_check_features(

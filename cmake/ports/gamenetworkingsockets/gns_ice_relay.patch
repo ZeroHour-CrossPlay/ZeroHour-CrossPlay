@@ -1,0 +1,133 @@
+diff --git a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.cpp b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.cpp
+index 6fdf126..5f7f2ed 100644
+--- a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.cpp
++++ b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.cpp
+@@ -1999,6 +1999,7 @@ void CSteamNetworkingICESession::STUNRequestCallback_AllocateRelay( const RecvST
+                 pIntf->m_addrTURNServer = info.m_pRequest->m_remoteAddr;
+                 pIntf->m_addrRelayed = addrRelayed;
+                 pIntf->m_bRelayFailed = false;
++                m_bCandidatePairsNeedUpdate = true; // pair the relay with peer candidates that arrived before it
+ 
+                 // Parse the LIFETIME attribute to schedule the first refresh.
+                 const STUNAttribute *pLifetimeAttr = FindAttributeOfType( info.m_pAttributes, info.m_nAttributes, k_nTURN_Attr_Lifetime );
+@@ -2085,6 +2086,22 @@ void CSteamNetworkingICESession::STUNRequestCallback_AllocateRelay( const RecvST
+     pIntf->QueueAllocateRequest( m_vecTURNServers[nNextTURNServerIdx], &CSteamNetworkingICESession::STUNRequestCallback_AllocateRelay, m_nEncoding );
+ }
+ 
++bool ICESessionInterface::BTakeNewNonce( const RecvSTUNPktInfo_t &info )
++{
++    const STUNAttribute *pErrorAttr = FindAttributeOfType( info.m_pAttributes, info.m_nAttributes, k_nSTUN_Attr_ErrorCode );
++    if ( pErrorAttr == nullptr || pErrorAttr->m_nLength < 4 )
++        return false;
++    const uint8 *pErrBytes = reinterpret_cast<const uint8*>( pErrorAttr->m_pData );
++    const int nErrorCode = pErrBytes[2] * 100 + pErrBytes[3];
++    SpewMsg( "ICE: TURN server %s answered request 0x%x with error %d\n",
++        CUtlNetAdrRender( info.m_pRequest->m_remoteAddr ).String(), info.m_pRequest->m_nMessageType, nErrorCode );
++    const STUNAttribute *pNonceAttr = FindAttributeOfType( info.m_pAttributes, info.m_nAttributes, k_nSTUN_Attr_Nonce );
++    if ( nErrorCode != 438 || pNonceAttr == nullptr )
++        return false;
++    m_strTURNNonce.assign( reinterpret_cast<const char*>( pNonceAttr->m_pData ), pNonceAttr->m_nLength );
++    return true;
++}
++
+ void CSteamNetworkingICESession::STUNRequestCallback_RefreshAllocation( const RecvSTUNPktInfo_t &info )
+ {
+     ICESessionInterface * const pIntf = info.m_pRequest->m_pInterface;
+@@ -2092,6 +2109,12 @@ void CSteamNetworkingICESession::STUNRequestCallback_RefreshAllocation( const Re
+ 
+     if ( info.m_pHeader != nullptr )
+     {
++        if ( pIntf->BTakeNewNonce( info ) )
++        {
++            pIntf->m_usecRefreshAfter = info.m_usecNow; // ask again with the new nonce
++            return;
++        }
++
+         // Refresh succeeded -- parse the returned LIFETIME and schedule the next one.
+         const STUNAttribute *pLifetimeAttr = FindAttributeOfType( info.m_pAttributes, info.m_nAttributes, k_nTURN_Attr_Lifetime );
+         if ( pLifetimeAttr != nullptr && pLifetimeAttr->m_nLength == 4 )
+@@ -2147,7 +2170,9 @@ void CSteamNetworkingICESession::Think_TURNMaintenance( SteamNetworkingMicroseco
+         const std_vector<CIPAddress> &vecPermitted = bIsIPv4 ? m_vecTURNPermittedIPv4 : m_vecTURNPermittedIPv6;
+         int nSessionRevision = bIsIPv4 ? m_nTURNPermissionRevisionIPv4 : m_nTURNPermissionRevisionIPv6;
+ 
+-        if ( pIntf->m_nTURNPermissionRevision >= nSessionRevision || vecPermitted.empty() )
++        if ( vecPermitted.empty() )
++            continue;
++        if ( pIntf->m_nTURNPermissionRevision >= nSessionRevision && usecNow < pIntf->m_usecPermissionRefreshAfter )
+             continue;
+ 
+         // Build one XOR-PEER-ADDRESS attribute per permitted IP.
+@@ -2251,6 +2276,15 @@ void CSteamNetworkingICESession::STUNRequestCallback_CreatePermission( const Rec
+         return;
+     }
+ 
++    if ( pIntf->BTakeNewNonce( info ) )
++    {
++        pIntf->m_nTURNPermissionRevision = 0; // ask again with the new nonce
++        return;
++    }
++
++    // Two minutes leave room for several lost requests before the permissions expire.
++    pIntf->m_usecPermissionRefreshAfter = info.m_usecNow + 120 * k_nMillion;
++
+     // Advance to the revision that was current when we sent this request.
+     // If more IPs arrived while the request was in flight, the revision will still be
+     // behind the session's current revision, and we'll send another CreatePermission.
+@@ -2442,22 +2476,26 @@ void CSteamNetworkingICESession::Think_TestPeerConnectivity()
+ 
+     if ( pPairToCheck == nullptr )
+     {
+-        std_vector< const char * > vecFoundationsUsed;
++        std_vector< const ICECandidatePair * > vecFoundationsUsed;
+         for ( ICECandidatePair *pCandidatePair : m_vecCandidatePairs )
+         {
+ 			const char *pszFoundation = pCandidatePair->m_remoteCandidate.m_sFoundation.c_str();
+             if ( pCandidatePair->m_nState == kICECandidatePairState_InProgress )
+             {
+-                vecFoundationsUsed.push_back( pszFoundation );
++                vecFoundationsUsed.push_back( pCandidatePair );
+                 continue;
+             }
+             if ( pCandidatePair->m_nState != kICECandidatePairState_Frozen )
+                 continue;
+ 
+ 			bool bFound = false;
+-			for ( const char *pszUsed: vecFoundationsUsed )
++			for ( const ICECandidatePair *pUsed: vecFoundationsUsed )
+ 			{
+-				if ( V_stricmp( pszUsed, pszFoundation ) == 0 )
++				// RFC 8445 sec 5.1.2.6: a pair's foundation combines the local and the remote one.
++				// With the remote one alone, a relay pair waits until every direct pair timed out.
++				if ( pUsed->m_localCandidate.m_pInterface == pCandidatePair->m_localCandidate.m_pInterface
++					&& pUsed->m_localCandidate.m_addrTURNServer == pCandidatePair->m_localCandidate.m_addrTURNServer
++					&& V_stricmp( pUsed->m_remoteCandidate.m_sFoundation.c_str(), pszFoundation ) == 0 )
+ 				{
+ 					bFound = true;
+ 					break;
+@@ -2466,7 +2504,7 @@ void CSteamNetworkingICESession::Think_TestPeerConnectivity()
+ 			if ( bFound )
+ 				continue;
+ 
+-            vecFoundationsUsed.push_back( pszFoundation );
++            vecFoundationsUsed.push_back( pCandidatePair );
+             pCandidatePair->m_nState = kICECandidatePairState_Waiting;
+             if ( pPairToCheck == nullptr )
+                 pPairToCheck = pCandidatePair;
+diff --git a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.h b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.h
+index 26e9572..8103159 100644
+--- a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.h
++++ b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_ice_client.h
+@@ -112,6 +112,13 @@ namespace SteamNetworkingSocketsLib {
+         // Set to now + lifetime/2 when an Allocate or Refresh response is received.
+         SteamNetworkingMicroseconds m_usecRefreshAfter = 0;
+ 
++        // When to renew the TURN permissions.  They expire after 5 minutes (RFC 8656 sec 9),
++        // and refreshing the allocation does not extend them.
++        SteamNetworkingMicroseconds m_usecPermissionRefreshAfter = 0;
++
++        // If the server rejected our nonce as stale (438), take over the new one and return true.
++        bool BTakeNewNonce( const RecvSTUNPktInfo_t &info );
++
+         // Revision of the session's permitted-IP list that we last sent CreatePermission for.
+         // When less than the session's m_nTURNPermissionRevision[v4/v6] for our family, a
+         // new CreatePermission sweep is needed.
