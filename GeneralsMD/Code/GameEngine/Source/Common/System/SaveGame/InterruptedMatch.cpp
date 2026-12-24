@@ -35,6 +35,8 @@ namespace
 {
 // If the others play on for this long without the lost player, they do not want to go back to the save.
 constexpr UnsignedInt MAX_SECONDS_AFTER_SAVE = 2 * 60;
+// A match that has only just begun is quicker to start again.
+constexpr UnsignedInt MIN_SECONDS_TO_SAVE = 30;
 constexpr UnsignedInt HOST_REQUEST_INTERVAL = 2000; // ms
 
 Bool s_isSaveQueued = FALSE;
@@ -52,6 +54,8 @@ UnsignedInt s_lastHostRequest = 0;
 void save()
 {
 	if (TheNetwork == nullptr || !TheGameLogic->isInMultiplayerGame())
+		return;
+	if (TheGameLogic->getFrame() <= MIN_SECONDS_TO_SAVE * LOGICFRAMES_PER_SECOND)
 		return;
 
 	// The seed identifies the match. The save with all players must survive when another player is lost later.
