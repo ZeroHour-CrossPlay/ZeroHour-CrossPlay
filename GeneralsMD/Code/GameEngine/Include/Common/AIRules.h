@@ -282,5 +282,14 @@ enum AIRules
 	// gave each soldier an order for every vehicle in reach twice a second, and a team's garrison script ran again every
 	// frame once its first member was inside. Each order restarts the path. Whoever is on the way keeps its order now.
 	AI_RULES_STEADY_BOARDING,
-	AI_RULES_CURRENT = AI_RULES_STEADY_BOARDING
+	// GeneralsX @feature ClaudeCode 23/12/2026 Janis: players need no waypoints, so the AI should not either. A map
+	// without base perimeters, a combat zone or approach paths gets them computed at game start from the start
+	// positions and the ways the ground offers (AISkirmishMapData), so the skirmish scripts launch, guard and defend
+	// there too.
+	AI_RULES_COMPUTED_MAP_DATA,
+	// GeneralsX @feature ClaudeCode 24/12/2026 A map made without AI players (the [NMC] maps among others) left the AI
+	// idle: the standard skirmish scripts only attach to the map's own "Skirmish..." players. Such a map gets them added,
+	// one per playable faction, when an AI takes part.
+	AI_RULES_STANDARD_SKIRMISH_SIDES,
+	AI_RULES_CURRENT = AI_RULES_STANDARD_SKIRMISH_SIDES
 };

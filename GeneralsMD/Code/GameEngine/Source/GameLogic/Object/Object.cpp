@@ -39,6 +39,7 @@
 #include "Common/GameUtility.h"
 #include "Common/ModuleFactory.h"
 #include "Common/Player.h"
+#include "Common/MatchTrace.h"
 #include "GameLogic/AIPlayer.h"
 #include "Common/GlobalData.h"
 #include "Common/PlayerList.h"
@@ -4795,6 +4796,7 @@ void Object::onCapture( Player *oldOwner, Player *newOwner )
 /// Object level events that need to happen upon game death
 void Object::onDie( DamageInfo *damageInfo )
 {
+	MatchTrace::onDie(this, damageInfo);
 
 	checkAndDetonateBoobyTrap(nullptr);// Already dying, so no need to handle death case of explosion
 

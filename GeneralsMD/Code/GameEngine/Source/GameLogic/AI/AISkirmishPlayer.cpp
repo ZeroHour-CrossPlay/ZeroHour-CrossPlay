@@ -728,7 +728,9 @@ Bool AISkirmishPlayer::findBaseEntrance(Player *enemy, Coord3D *entrance, Coord3
 	if (enemyStart == nullptr)
 		return FALSE;
 
-	const Int PATH_DIAMETER = 3;
+	// GeneralsX @bugfix ClaudeCode 23/12/2026 The pathfinder's clear-cell check answers 2 for a width of 3, so a width
+	// of 3 never found a path and the entrance below always fell back. Even widths work.
+	const Int PATH_DIAMETER = TheGameLogic->followsAIRules(AI_RULES_COMPUTED_MAP_DATA) ? 2 : 3;
 	std::vector<Coord3D> points;
 	Path *path = TheAI->pathfinder()->findGroundPath(enemyStart->getLocation(), &m_baseCenter, PATH_DIAMETER, false);
 	// GeneralsX @bugfix ClaudeCode 20/12/2026 Janis: both ends lie under a Command Center, and with no path the

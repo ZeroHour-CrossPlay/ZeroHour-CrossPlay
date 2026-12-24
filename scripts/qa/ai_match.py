@@ -44,15 +44,35 @@ def make_replay(data, frames, map_path=None, map_crc=None, map_size=None, slots=
         options = re.sub(rb"(?<![A-Z])S=[^;]*;", b"S=" + slots.encode() + b";", options)
     options, humans = ai_seats(options)
     local = data.index(b"\0", end + 1)
-    if not humans:
-        data = data[:end + 1] + b"-1" + data[local:]
-    record = data.find(struct.pack("<I", CRC_RECORD), end)
-    if record < 4:
+    # The orders start after the local seat and four numbers: difficulty, game mode, rank points, frame rate.
+    orders = local + 1 + 16
+    # Found by walking the orders: the checksum's type can also turn up inside an earlier order's arguments.
+    checksum = next((record for record in replay_records(data, orders) if record[2] == CRC_RECORD), None)
+    if checksum is None:
         raise ValueError("the replay has no checksum record to copy")
-    body = data[record:record + 15]
-    # Checksums only at the end: the recorded ones belong to the human match.
+    body = data[checksum[0] + 4:checksum[1]]
+    if not humans:
+        data, orders = data[:end + 1] + b"-1" + data[local:], orders - (local - end - 1) + 2
+    # No orders, and checksums only at the end: the recorded ones belong to the human match.
     tail = b"".join(struct.pack("<I", frame) + body for frame in (frames - 10, frames))
-    return data[:start] + options + data[end:record - 4] + tail
+    return data[:start] + options + data[end:orders] + tail
+
+
+# Bytes per argument, by type (MessageStream.h): integer, real, boolean, object, drawable, team, location, pixel,
+# pixel region, timestamp, wide character.
+ARGUMENT_BYTES = [4, 4, 1, 4, 4, 4, 12, 8, 16, 4, 2]
+
+
+def replay_records(data, position):
+    """Yields (start, end, type) of each order in a replay, from the first order on."""
+    while position + 13 <= len(data):
+        kind, types = struct.unpack_from("<4xI4xB", data, position)
+        size, cursor = 0, position + 13
+        for _ in range(types):
+            size += ARGUMENT_BYTES[data[cursor]] * data[cursor + 1]
+            cursor += 2
+        yield position, cursor + size, kind
+        position = cursor + size
 
 
 def ai_seats(options):

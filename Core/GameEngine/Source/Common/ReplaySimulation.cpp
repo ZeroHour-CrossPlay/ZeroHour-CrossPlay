@@ -18,6 +18,7 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "Common/MatchTrace.h"
 #include "Common/ReplaySimulation.h"
 
 #include "Common/CRCDebug.h"
@@ -99,6 +100,7 @@ int ReplaySimulation::simulateReplaysInThisProcess(const std::vector<AsciiString
 		DWORD startTimeMillis = GetTickCount();
 		if (TheRecorder->simulateReplay(filename))
 		{
+			MatchTrace::onReplayStart(filename.str());
 			UnsignedInt totalTimeSec = TheRecorder->getPlaybackFrameCount() / TheRecorder->getPlaybackSimulationRate();
 			while (TheRecorder->isPlaybackInProgress())
 			{
@@ -115,12 +117,14 @@ int ReplaySimulation::simulateReplaysInThisProcess(const std::vector<AsciiString
 					fflush(stdout);
 				}
 				TheGameLogic->UPDATE();
+				MatchTrace::onFrame();
 				if (TheRecorder->sawCRCMismatch())
 				{
 					numErrors++;
 					break;
 				}
 			}
+			MatchTrace::onReplayEnd();
 			// GeneralsX @bugfix fbraz3 28/11/2026 Fail headless replay simulation if no CRC was ever compared (#455).
 			if (!TheRecorder->sawCRCMismatch())
 			{

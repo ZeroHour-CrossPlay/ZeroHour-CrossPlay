@@ -22,6 +22,7 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 #include "MaverickAI.h"
+#include "GameLogic/AISkirmishMapData.h"
 #include "GameLogic/Module/HackInternetAIUpdate.h"
 
 using namespace MaverickAI;
@@ -254,6 +255,9 @@ static Bool isInBaseArea( Int startNdx, const Coord3D *pos )
 	const PolygonTrigger *inner = TheTerrainLogic->getTriggerAreaByName( name );
 	name.format( "%s%d", OUTER_PERIMETER, startNdx + 1 );
 	const PolygonTrigger *outer = TheTerrainLogic->getTriggerAreaByName( name );
+	// Circles computed for the scripts know less than the base level test the callers add.
+	if( AISkirmishMapData::isComputed( inner ) ) inner = nullptr;
+	if( AISkirmishMapData::isComputed( outer ) ) outer = nullptr;
 	if( inner == nullptr && outer == nullptr )
 		return TRUE; // This map does not tell, so the caller can only compare distances.
 

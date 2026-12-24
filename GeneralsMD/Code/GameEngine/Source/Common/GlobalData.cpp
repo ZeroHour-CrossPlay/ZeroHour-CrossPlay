@@ -1527,6 +1527,14 @@ UnsignedInt GlobalData::generateExeCRC()
 AsciiString GlobalData::BuildUserDataPathFromRegistry()
 {
 	AsciiString userDataDir;
+	// GeneralsX @feature Bluejanis 23/12/2026 QA runs keep their own maps and settings out of the player's folder.
+	if (const char *qa = getenv("GX_USER_DATA_DIR"))
+	{
+		userDataDir = qa;
+		if (!userDataDir.endsWith("\\") && !userDataDir.endsWith("/"))
+			userDataDir.concat('/');
+		return userDataDir;
+	}
 
 #ifdef _WIN32
 	// GeneralsX @refactor Bender 01/04/2026 Windows-specific path handling (Registry-based)
