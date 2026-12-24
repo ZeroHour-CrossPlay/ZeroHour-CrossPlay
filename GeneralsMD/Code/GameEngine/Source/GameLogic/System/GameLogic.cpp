@@ -1354,6 +1354,22 @@ Bool GameLogic::isNoRushBase(Player *owner, const Coord3D &position) const
 	return distanceSquared <= radiusSquared;
 }
 
+// GeneralsX @feature ClaudeCode 24/12/2026 QA only: with the online test driver (GX_QA_ONLINE), GX_QA_AUTOPLAY="maverick,rush"
+// lets an AI play for the people in slot 0, 1 and so on. Every PC in the match needs the same value, or it goes out of sync.
+static SlotState qaAutoplayState(const GameSlot *slot, Int index)
+{
+	const SlotState state = slot->getState();
+	const char *spec = getenv("GX_QA_ONLINE") ? getenv("GX_QA_AUTOPLAY") : nullptr;
+	if (!spec || !slot->isHuman() || slot->getPlayerTemplate() == PLAYERTEMPLATE_OBSERVER)
+		return state;
+	for (; index > 0 && spec; --index)
+		if ((spec = strchr(spec, ',')) != nullptr)
+			++spec;
+	if (spec && strncmp(spec, "maverick", 8) == 0)
+		return SLOT_MAVERICK_AI;
+	return spec && strncmp(spec, "rush", 4) == 0 ? SLOT_RUSH_AI : state;
+}
+
 void GameLogic::startNewGame( Bool loadingSaveGame )
 {
 	try
@@ -1598,7 +1614,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 					slot->saveOriginalSetup();
 				}
 			}
-			if (slot->isAI())
+			if (slot->isAI() || qaAutoplayState(slot, i) != slot->getState())
 			{
 				isSkirmishOrSkirmishReplay = TRUE;
 			}
@@ -1734,7 +1750,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 			AsciiString playerName;
 			playerName.format("player%d", i);
 			d.setAsciiString(TheKey_playerName, playerName);
-			d.setBool(TheKey_playerIsHuman, slot->isHuman());
+			d.setBool(TheKey_playerIsHuman, slot->isHuman() && qaAutoplayState(slot, i) == slot->getState());
 			d.setUnicodeString(TheKey_playerDisplayName, slot->getName());
 			const PlayerTemplate* pt;
 			if (slot->getPlayerTemplate() >= 0)
@@ -1824,7 +1840,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 			if (isSkirmishOrSkirmishReplay)
 			{
 				d.setBool(TheKey_playerIsSkirmish, true);
-				switch (slot->getState()) {
+				switch (qaAutoplayState(slot, i)) {
 					case SLOT_EASY_AI : d.setInt(TheKey_skirmishDifficulty, DIFFICULTY_EASY); break;
 					case SLOT_MED_AI : d.setInt(TheKey_skirmishDifficulty, DIFFICULTY_NORMAL); break;
 					case SLOT_BRUTAL_AI : d.setInt(TheKey_skirmishDifficulty, DIFFICULTY_HARD); break;
