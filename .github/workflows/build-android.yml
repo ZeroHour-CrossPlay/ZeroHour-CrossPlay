@@ -32,6 +32,17 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
+      # Before SDL is there: its sample project has a Gradle wrapper that the check of this action does not know.
+      # Nothing here uses that wrapper.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.12'
+
       - name: Setup vcpkg
         uses: lukka/run-vcpkg@v11
         with:
@@ -105,15 +116,6 @@ jobs:
           cp build/android/generalsx.big "$stage/assets/resources/"
           cp assets/generalsx-zh_icon.png "$stage/res/mipmap-xxxhdpi/ic_launcher.png"
           "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "$stage/libs/arm64-v8a/libmain.so" | grep NEEDED
-
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - uses: gradle/actions/setup-gradle@v5
-        with:
-          gradle-version: '8.12'
 
       - name: Build APK
         run: |

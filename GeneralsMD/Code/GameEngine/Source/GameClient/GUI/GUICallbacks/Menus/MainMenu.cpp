@@ -41,6 +41,9 @@
 #include "Common/RandomValue.h"
 #include "Common/OptionPreferences.h"
 #if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+#if defined(TARGET_OS_OSX) && TARGET_OS_OSX
 #include <SDL3/SDL.h>
 
 static void showMultiplayerAccessHelp()
@@ -2036,7 +2039,7 @@ WindowMsgHandledType MainMenuSystem( GameWindow *window, UnsignedInt msg,
 			{
 				if(dontAllowTransitions)
 					break;
-#if defined(__APPLE__)
+#if defined(TARGET_OS_OSX) && TARGET_OS_OSX
 				showMultiplayerAccessHelp();
 #endif
 
@@ -2094,7 +2097,7 @@ WindowMsgHandledType MainMenuSystem( GameWindow *window, UnsignedInt msg,
 			{
 				if(dontAllowTransitions)
 					break;
-#if defined(__APPLE__)
+#if defined(TARGET_OS_OSX) && TARGET_OS_OSX
 				showMultiplayerAccessHelp();
 #endif
 				dontAllowTransitions = TRUE;
