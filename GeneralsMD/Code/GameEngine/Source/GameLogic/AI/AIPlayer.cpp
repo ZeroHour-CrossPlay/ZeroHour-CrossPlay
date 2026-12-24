@@ -1062,14 +1062,17 @@ void AIPlayer::guardSupplyCenter( Team *team, Int minSupplies )
 #endif
 		Coord3D location = *warehouse->getPosition();
 		// It's probably a defensive move - position towards the enemy.
-		Region2D bounds;
-		Int enemyNdx = TheScriptEngine->getSkirmishEnemyPlayer()->getPlayerIndex();
-		getPlayerStructureBounds(&bounds, enemyNdx);
+		// GeneralsX @bugfix ClaudeCode 24/12/2026 With no enemy left to pick and no human player (AI-only games), the
+		// enemy was a null pointer here and the game crashed. The team then guards the warehouse itself.
 		Coord3D offset;
 		offset.zero();
-		offset.x = location.x - (bounds.lo.x+bounds.hi.x)*0.5f;
-		offset.y = location.y - (bounds.lo.y+bounds.hi.y)*0.5f;
-		offset.normalize();
+		if (const Player *enemy = TheScriptEngine->getSkirmishEnemyPlayer()) {
+			Region2D bounds;
+			getPlayerStructureBounds(&bounds, enemy->getPlayerIndex());
+			offset.x = location.x - (bounds.lo.x+bounds.hi.x)*0.5f;
+			offset.y = location.y - (bounds.lo.y+bounds.hi.y)*0.5f;
+			offset.normalize();
+		}
 		Real radius = warehouse->getGeometryInfo().getBoundingCircleRadius()*0.8f;
 
 		location.x -= offset.x*radius;
@@ -2412,12 +2415,15 @@ void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName, Bo
 		Real radius = 3*PATHFIND_CELL_SIZE_F;
 		if (!tTemplate->isKindOf(KINDOF_CASH_GENERATOR)) {
 			// It's probably a defensive structure - build towards the enemy.
-			Region2D bounds;
-			Int enemyNdx = TheScriptEngine->getSkirmishEnemyPlayer()->getPlayerIndex();
-			getPlayerStructureBounds(&bounds, enemyNdx);
-			offset.x = location.x - (bounds.lo.x+bounds.hi.x)*0.5f;
-			offset.y = location.y - (bounds.lo.y+bounds.hi.y)*0.5f;
-			offset.normalize();
+			// GeneralsX @bugfix ClaudeCode 24/12/2026 No enemy to pick (AI-only games) crashed here; it is built on the
+			// base side of the warehouse then.
+			if (const Player *enemy = TheScriptEngine->getSkirmishEnemyPlayer()) {
+				Region2D bounds;
+				getPlayerStructureBounds(&bounds, enemy->getPlayerIndex());
+				offset.x = location.x - (bounds.lo.x+bounds.hi.x)*0.5f;
+				offset.y = location.y - (bounds.lo.y+bounds.hi.y)*0.5f;
+				offset.normalize();
+			}
 			radius = bestSupplyWarehouse->getGeometryInfo().getBoundingCircleRadius();
 		}
 		location.x -= offset.x*radius;
