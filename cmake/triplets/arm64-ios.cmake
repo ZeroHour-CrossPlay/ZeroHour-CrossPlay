@@ -6,3 +6,5 @@ set(VCPKG_CMAKE_SYSTEM_NAME iOS)
 set(VCPKG_OSX_ARCHITECTURES arm64)
 set(VCPKG_OSX_DEPLOYMENT_TARGET "16.3")
 set(VCPKG_BUILD_TYPE release)
+# On an Apple Silicon Mac, configure scripts would take the iOS programs for native ones and try to run them.
+set(VCPKG_MAKE_BUILD_TRIPLET "--host=aarch64-apple-darwin")
