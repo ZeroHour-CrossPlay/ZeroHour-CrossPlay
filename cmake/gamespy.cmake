@@ -18,6 +18,13 @@ if(SAGE_USE_GAMESPY)
     if(ANDROID)
         # Android cannot stop a thread from outside. The game only does that on shutdown.
         target_compile_options(gscommon PRIVATE "-Dpthread_cancel(thread)=0")
+        # Its parts turn this off for a static library, but here they end up in a shared one.
+        foreach(_gs_part IN ITEMS gschat gscommon gscdkey gshttp gsgp gsgstats gsgt2 gsnatneg gspeer
+                gspinger gspt gsqr gsqr2 gssake gssc gsserverbrowsing gsvoice2 gswebservices)
+            if(TARGET ${_gs_part})
+                set_target_properties(${_gs_part} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+            endif()
+        endforeach()
     endif()
 else()
     # GeneralsX @build Codex 04/08/2026 Preserve shared data declarations without linking unsupported browser sockets.
