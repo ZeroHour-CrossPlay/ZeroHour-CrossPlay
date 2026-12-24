@@ -4,7 +4,7 @@ All players need this release, otherwise matches with AI players go out of sync.
 
 ## New in 1.6.18
 
-- Nothing yet.
+- After a lost connection, a match that has run for 30 seconds or less is no longer saved.
 
 Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/blob/main/CHANGELOG.md)
 
