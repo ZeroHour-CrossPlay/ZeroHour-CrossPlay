@@ -2,4 +2,5 @@
 add_library(corei_gx_ui_private INTERFACE)
 target_sources(corei_gx_ui_private INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/GeneralsXMenu.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Source/PhoneTransfer.cpp
 )

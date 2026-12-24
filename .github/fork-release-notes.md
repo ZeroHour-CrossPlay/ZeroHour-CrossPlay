@@ -10,6 +10,8 @@ All players need this release, otherwise matches with AI players go out of sync.
 - The AI also plays on maps that have no AI waypoints or were made without AI players.
 - AI players with bonus money no longer sell their whole base in the first minute.
 - Matches with only AI players no longer crash when an AI has no enemy left.
+- "Copy to phone" in the CrossPlay options: scan the QR code with an Android phone that has the ZeroHour CrossPlay app, and the game files are copied over the local network.
+- The CrossPlay options also open when the game is installed in a folder of its own.
 
 Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/blob/main/CHANGELOG.md)
 

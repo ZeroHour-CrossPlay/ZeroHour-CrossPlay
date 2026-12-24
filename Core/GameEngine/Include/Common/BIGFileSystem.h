@@ -63,6 +63,9 @@ public:
 	}
 
 	virtual void loadMods() override;
+
+	// GeneralsX @feature ClaudeCode 24/12/2026 The folders the game's archives were loaded from, for copying them to a phone.
+	static const std::vector<AsciiString>& getAssetDirectories();
 protected:
 	// GeneralsX @bugfix UnicodeApocalypse 11/09/2026 Opens one BIG file and merges it into the directory tree.
 	// Returns TRUE if opened and added.

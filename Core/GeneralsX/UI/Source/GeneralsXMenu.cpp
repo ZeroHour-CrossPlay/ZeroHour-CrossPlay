@@ -24,11 +24,16 @@
 
 #include "PreRTS.h"
 
+#include "PhoneTransfer.h"
+#include "QrCode.h"
+
 #include "AudioDriver/AudioDriver.h"
 #include "GraphicsDriver/GraphicsDriver.h"
+#include "Common/BIGFileSystem.h"
 #include "Common/GlobalData.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/OptionPreferences.h"
+#include "GameClient/Display.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/GameWindow.h"
@@ -47,7 +52,13 @@
 #include "GameClient/WindowLayout.h"
 #include "GameLogic/GameLogic.h"
 
+#include <memory>
+#include <string>
 #include <vector>
+
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 
 namespace
 {
@@ -130,6 +141,177 @@ static GameWindow *buttonAccept = nullptr;
 static GameWindow *buttonClose = nullptr;
 
 static OptionPreferences *pref = nullptr;
+
+// GeneralsX @feature ClaudeCode 24/12/2026 Copy the game to a phone: the window shows a QR code for the phone's camera
+// and the game hands over its files while the window is open.
+#if RTS_ZEROHOUR && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__) && !(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE)
+#define GX_COPY_TO_PHONE 1
+
+static GameWindow *buttonCopyToPhone = nullptr;
+static GameWindow *phoneWindow = nullptr;
+static GameWindow *phoneText = nullptr;
+static UnicodeString phoneShownText;
+static std::unique_ptr<PhoneTransfer> phoneTransfer;
+static std::unique_ptr<QrCode> phoneCode;
+
+//-------------------------------------------------------------------------------------------------
+// The other three buttons move together to make room for a fourth one that looks the same.
+static void createCopyToPhoneButton()
+{
+	WinInstanceData *look = buttonDefaults ? buttonDefaults->winGetInstanceData() : nullptr;
+	if (!look || !buttonAccept || !buttonClose || buttonCopyToPhone)
+		return;
+
+	ICoord2D first, last, size;
+	buttonDefaults->winGetPosition(&first.x, &first.y);
+	buttonClose->winGetPosition(&last.x, &last.y);
+	buttonDefaults->winGetSize(&size.x, &size.y);
+	const Int space = size.x / 15;
+	const Int left = first.x - size.x / 8;
+	const Int width = (last.x + size.x + size.x / 8 - left - 3 * space) / 4;
+
+	WinInstanceData instData;
+	instData.init();
+	instData = *look;
+	instData.m_text = nullptr;
+	instData.m_tooltip = nullptr;
+	instData.m_videoBuffer = nullptr;
+	instData.m_id = 0;
+	instData.m_state = 0;
+	instData.m_decoratedNameString = "GeneralsXMenu.wnd:ButtonCopyToPhone";
+	instData.m_textLabelString.clear();
+	instData.m_tooltipString.clear();
+	buttonCopyToPhone = TheWindowManager->gogoGadgetPushButton(buttonDefaults->winGetParent(), buttonDefaults->winGetStatus(),
+		left + width + space, first.y, width, size.y, &instData, nullptr, FALSE);
+	if (!buttonCopyToPhone)
+		return;
+	buttonCopyToPhone->winSetFont(buttonDefaults->winGetFont());
+	GadgetButtonSetText(buttonCopyToPhone, L"COPY TO PHONE");
+
+	GameWindow *buttons[] = { buttonDefaults, buttonCopyToPhone, buttonAccept, buttonClose };
+	for (Int i = 0; i < 4; ++i)
+	{
+		buttons[i]->winSetSize(width, size.y);
+		buttons[i]->winSetPosition(left + i * (width + space), first.y);
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+static void drawPhoneCode(GameWindow *window, WinInstanceData *instData)
+{
+	if (!phoneCode || phoneCode->size() == 0)
+		return;
+	ICoord2D pos, size;
+	window->winGetScreenPosition(&pos.x, &pos.y);
+	window->winGetSize(&size.x, &size.y);
+	TheDisplay->drawFillRect(pos.x, pos.y, size.x, size.y, GameMakeColor(255, 255, 255, 255));
+
+	const Int modules = phoneCode->size();
+	const Int scale = size.x / (modules + 8);		// a white border of 4 modules on each side
+	const Int border = (size.x - scale * modules) / 2;
+	for (Int y = 0; y < modules; ++y)
+		for (Int x = 0; x < modules; ++x)
+		{
+			Int run = 0;
+			while (x + run < modules && phoneCode->isDark(x + run, y))
+				++run;
+			if (run > 0)
+				TheDisplay->drawFillRect(pos.x + border + x * scale, pos.y + border + y * scale, run * scale, scale, GameMakeColor(0, 0, 0, 255));
+			x += run;
+		}
+}
+
+//-------------------------------------------------------------------------------------------------
+// The message box closes itself after its button; this ends the transfer.
+static void stopPhoneTransfer()
+{
+	phoneWindow = nullptr;
+	phoneText = nullptr;
+	phoneShownText.clear();
+	phoneTransfer.reset();
+	phoneCode.reset();
+}
+
+//-------------------------------------------------------------------------------------------------
+static void updatePhoneTransfer()
+{
+	if (!phoneTransfer || !phoneText)
+		return;
+	UnicodeString text;
+	switch (phoneTransfer->state())
+	{
+		case PhoneTransfer::STATE_COPYING:
+			text.format(L"Copying the game: %d of %d MB. Keep this window and the app on the phone open.",
+				phoneTransfer->sentMegabytes(), phoneTransfer->totalMegabytes());
+			break;
+		case PhoneTransfer::STATE_DONE:
+			text = L"Done. The game is on your phone.";
+			break;
+		default:
+			text = L"Scan this code with the camera of your Android phone. The ZeroHour CrossPlay app has to be installed, and both devices have to be in the same network. If Windows asks about network access, allow it.";
+			break;
+	}
+	if (text.compare(phoneShownText) != 0)
+	{
+		phoneShownText = text;
+		GadgetStaticTextSetText(phoneText, text);
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+static void openPhoneWindow()
+{
+	std::vector<std::string> folders;
+	for (const AsciiString &folder : BIGFileSystem::getAssetDirectories())
+		folders.push_back(folder.str());
+
+	stopPhoneTransfer();
+	phoneTransfer = std::make_unique<PhoneTransfer>();
+	if (!phoneTransfer->start(folders))
+	{
+		UnicodeString error;
+		error.translate(AsciiString(phoneTransfer->error().c_str()));
+		phoneTransfer.reset();
+		MessageBoxOk(L"Copy to phone", error, nullptr);
+		return;
+	}
+	phoneCode = std::make_unique<QrCode>(phoneTransfer->address());
+
+	phoneWindow = MessageBoxCancel(L"Copy to phone", UnicodeString::TheEmptyString, stopPhoneTransfer);
+	const auto find = [](const char *name) {
+		return TheWindowManager->winGetWindowFromId(phoneWindow, TheNameKeyGenerator->nameToKey(name));
+	};
+	GameWindow *box = phoneWindow ? find("MessageBox.wnd:MessageBoxParent") : nullptr;
+	GameWindow *cancel = box ? find("MessageBox.wnd:ButtonCancel") : nullptr;
+	phoneText = box ? find("MessageBox.wnd:StaticTextMessage") : nullptr;
+	if (!cancel || !phoneText)
+	{
+		stopPhoneTransfer();
+		return;
+	}
+
+	// The box grows by the code, which goes between the text and the button.
+	ICoord2D boxPos, boxSize, textPos, textSize, cancelPos;
+	box->winGetPosition(&boxPos.x, &boxPos.y);
+	box->winGetSize(&boxSize.x, &boxSize.y);
+	phoneText->winGetPosition(&textPos.x, &textPos.y);
+	phoneText->winGetSize(&textSize.x, &textSize.y);
+	cancel->winGetPosition(&cancelPos.x, &cancelPos.y);
+	const Int side = TheDisplay->getHeight() * 2 / 5;
+	const Int space = side / 20;
+	textSize.y = textSize.y * 3 / 5;		// the text needs less room than a message box offers
+	phoneText->winSetSize(textSize.x, textSize.y);
+	const Int grow = textPos.y + textSize.y + side + space - cancelPos.y;
+	box->winSetSize(boxSize.x, boxSize.y + grow);
+	box->winSetPosition(boxPos.x, max(0, boxPos.y - grow / 2));
+	cancel->winSetPosition(cancelPos.x, cancelPos.y + grow);
+	GameWindow *code = TheWindowManager->winCreate(box, WIN_STATUS_ENABLED | WIN_STATUS_NO_INPUT, (boxSize.x - side) / 2, textPos.y + textSize.y,
+		side, side, nullptr, nullptr);
+	if (code)
+		code->winSetDrawFunc(drawPhoneCode);
+	updatePhoneTransfer();
+}
+#endif
 
 //-------------------------------------------------------------------------------------------------
 static void setStaticTextSafe(const char *nameKeyStr, const char *labelKey)
@@ -776,6 +958,10 @@ void GeneralsXMenuInit(WindowLayout *layout, void *userData)
 	setButtonTextSafe("GeneralsXMenu.wnd:ButtonAccept", "GUI:Accept");
 	setButtonTextSafe("GeneralsXMenu.wnd:ButtonClose", "GUI:Cancel");
 
+#ifdef GX_COPY_TO_PHONE
+	createCopyToPhoneButton();
+#endif
+
 	captureTabChildren();
 	selectTab(TAB_CAMERA);
 
@@ -788,6 +974,9 @@ void GeneralsXMenuInit(WindowLayout *layout, void *userData)
 //-------------------------------------------------------------------------------------------------
 void GeneralsXMenuUpdate(WindowLayout *layout, void *userData)
 {
+#ifdef GX_COPY_TO_PHONE
+	updatePhoneTransfer();
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -823,6 +1012,10 @@ void GeneralsXMenuShutdown(WindowLayout *layout, void *userData)
 	labelControlsEmpty = nullptr;
 	comboSimulationRate = nullptr;
 
+#ifdef GX_COPY_TO_PHONE
+	stopPhoneTransfer();
+	buttonCopyToPhone = nullptr;
+#endif
 	buttonDefaults = nullptr;
 	buttonAccept = nullptr;
 	buttonClose = nullptr;
@@ -896,6 +1089,13 @@ WindowMsgHandledType GeneralsXMenuSystem(GameWindow *window, UnsignedInt msg,
 				}
 			}
 
+#ifdef GX_COPY_TO_PHONE
+			if (control == buttonCopyToPhone)
+			{
+				openPhoneWindow();
+				return MSG_HANDLED;
+			}
+#endif
 			if (controlID == buttonCloseID)
 			{
 				TheShell->pop();
