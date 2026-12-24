@@ -15,6 +15,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -39,6 +40,9 @@ public class SetupActivity extends Activity {
     private Button choose;
     private Button skip;
     private volatile boolean copying;
+    private TransferServer server;
+    private boolean resumed;
+    private boolean startWhenResumed;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -70,9 +74,86 @@ public class SetupActivity extends Activity {
             askFor(CHOOSE_ZERO_HOUR);
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        resumed = true;
+        if (startWhenResumed)
+            openGame();
+        else if (server != null && !copying)
+            askFor(CHOOSE_ZERO_HOUR); // The phone may be in another network now.
+    }
+
+    @Override
+    protected void onPause() {
+        resumed = false;
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        stopServer();
+        super.onDestroy();
+    }
+
+    private void stopServer() {
+        if (server != null)
+            server.stop();
+        server = null;
+    }
+
+    private String startServer() {
+        try {
+            if (server == null)
+                server = new TransferServer(readPage(), new File(getExternalCacheDir(), "transfer"), new TransferServer.Listener() {
+                    @Override
+                    public void onProgress(long receivedBytes) {
+                        show(getString(R.string.receiving, receivedBytes >> 20));
+                    }
+
+                    @Override
+                    public String onDone(File folder) {
+                        return finishTransfer(folder);
+                    }
+                });
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            return server.getAddress();
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private byte[] readPage() throws IOException {
+        try (InputStream in = getResources().openRawResource(R.raw.transfer)) {
+            ByteArrayOutputStream page = new ByteArrayOutputStream();
+            byte[] buffer = new byte[1 << 14];
+            for (int count; (count = in.read(buffer)) > 0; )
+                page.write(buffer, 0, count);
+            return page.toByteArray();
+        }
+    }
+
+    private String finishTransfer(File folder) {
+        File zeroHour = new File(folder, TransferServer.ZERO_HOUR);
+        File generals = new File(folder, TransferServer.GENERALS);
+        if (!hasFile(zeroHour, "INIZH.big") || !hasFile(generals, "INI.big"))
+            return getString(R.string.transfer_incomplete);
+        for (File source : new File[] { generals, zeroHour }) {
+            File target = new File(getExternalFilesDir(null), source.getName());
+            delete(target);
+            if (!source.renameTo(target))
+                return getString(R.string.copy_failed, target.getPath());
+        }
+        delete(folder);
+        runOnUiThread(this::startGame);
+        return null;
+    }
+
     private void askFor(int step) {
         boolean zeroHour = step == CHOOSE_ZERO_HOUR;
-        text.setText(zeroHour ? R.string.setup_text : R.string.setup_base_text);
+        String address = zeroHour ? startServer() : null;
+        text.setText(address != null ? getString(R.string.setup_text, address)
+                : getString(zeroHour ? R.string.setup_offline_text : R.string.setup_base_text));
         choose.setText(zeroHour ? R.string.choose_zero_hour : R.string.choose_generals);
         choose.setOnClickListener(view -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), step));
         choose.setVisibility(View.VISIBLE);
@@ -92,10 +173,18 @@ public class SetupActivity extends Activity {
                 return;
             }
             runOnUiThread(() -> {
-                startActivity(new Intent(this, GameActivity.class));
-                finish();
+                // Android refuses to open the game while another app is in front.
+                if (resumed)
+                    openGame();
+                else
+                    startWhenResumed = true;
             });
         }).start();
+    }
+
+    private void openGame() {
+        startActivity(new Intent(this, GameActivity.class));
+        finish();
     }
 
     private static void copyAssets(AssetManager assets, String from, File to) throws IOException {
@@ -146,6 +235,7 @@ public class SetupActivity extends Activity {
             return;
         Uri tree = data.getData();
         copying = true;
+        stopServer();
         choose.setVisibility(View.GONE);
         skip.setVisibility(View.GONE);
         text.setText(R.string.reading);

@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ZeroHour CrossPlay</string>
-    <string name="setup_text">ZeroHour CrossPlay needs the files of your own copy of Command &amp; Conquer Generals Zero Hour.\n\nCopy the Zero Hour folder from your PC to this device (USB cable, SD card or cloud), then choose it here. The app makes its own copy, after that you can delete yours.</string>
+    <string name="setup_text">ZeroHour CrossPlay needs the files of your own copy of Command &amp; Conquer Generals Zero Hour.\n\nOpen this address in the browser of your PC and choose the game folder there:\n\n%1$s\n\nThe PC has to be in the same network. Keep this screen open.\n\nIf the files are already on this device, choose the folder here.</string>
+    <string name="setup_offline_text">ZeroHour CrossPlay needs the files of your own copy of Command &amp; Conquer Generals Zero Hour.\n\nConnect this device to the same Wi-Fi as your PC and open the app again to copy them from there. If the files are already on this device, choose the Zero Hour folder here.</string>
+    <string name="receiving">Receiving the game from your PC: %1$d MB\n\nKeep this screen open.</string>
+    <string name="transfer_incomplete">Files of Zero Hour or Generals are missing.</string>
     <string name="setup_base_text">Zero Hour is copied. It also needs the files of the first game, and they were not in that folder.\n\nChoose the folder of Command &amp; Conquer Generals now.</string>
     <string name="choose_zero_hour">Choose the Zero Hour folder</string>
     <string name="choose_generals">Choose the Generals folder</string>

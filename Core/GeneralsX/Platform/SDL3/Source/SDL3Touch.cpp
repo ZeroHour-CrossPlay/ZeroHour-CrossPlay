@@ -18,7 +18,7 @@
 
 // SDL3Touch.cpp - touch controls
 //
-//   tap                    left click: select, give an order, press a button
+//   tap                    left click: select, give an order, press a button; skips the intro videos
 //   drag                   selection box, sliders
 //   hold                   right click: deselect
 //   tap with two fingers   right click
@@ -38,6 +38,7 @@
 #include "SDL3Platform/SDL3Keyboard.h"
 #include "Common/GlobalData.h"
 #include "GameClient/Display.h"
+#include "GameClient/GameClient.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/View.h"
 #include "GameLogic/GameLogic.h"
@@ -299,7 +300,8 @@ bool handleTouchEvent(SDL3Mouse *mouse, SDL_Window *window, const SDL_Event &eve
 			if (Finger *finger = findFinger(event.tfinger.fingerID))
 				finger->down = false;
 
-			if (s_phase == Phase::Pending && !canceled)
+			const bool skippedIntro = s_phase == Phase::Pending && !canceled && TheGameClient && TheGameClient->skipCurrentIntroStage();
+			if (s_phase == Phase::Pending && !canceled && !skippedIntro)
 				sendClick(mouse, window, SDL_BUTTON_LEFT, s_downX, s_downY);
 			else if (s_phase == Phase::Dragging)
 				sendButton(mouse, window, SDL_BUTTON_LEFT, false, x, y);

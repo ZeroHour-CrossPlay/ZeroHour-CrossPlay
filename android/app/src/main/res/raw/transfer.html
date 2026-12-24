@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZeroHour CrossPlay: copy the game</title>
+<style>
+body{margin:0;background:#10151d;color:#e6e9ee;font:17px/1.5 system-ui,sans-serif}
+main{max-width:620px;margin:0 auto;padding:40px 20px}
+h1{font-size:26px;margin:0 0 8px}
+#drop{margin:24px 0;padding:36px 20px;border:2px dashed #4a5a72;border-radius:10px;text-align:center}
+#drop.over{border-color:#f0b429;background:#1a2230}
+label.pick{display:inline-block;background:#f0b429;color:#10151d;font-weight:600;padding:12px 22px;border-radius:8px;cursor:pointer}
+label.pick:focus-within{outline:3px solid #fff}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+li.ok::marker{content:"\2713  ";color:#6fd08c}
+li.no::marker{content:"\2013  ";color:#9aa5b5}
+progress{width:100%;height:18px;accent-color:#f0b429}
+#text{min-height:3em}
+#text.bad{color:#ff9b8a}
+small{color:#9aa5b5}
+[hidden]{display:none}
+</style>
+<main>
+<h1>Copy Zero Hour to your phone</h1>
+<p>Choose the folder in which Zero Hour is installed. If Generals is in another folder, choose that one afterwards.</p>
+<div id="drop">
+<label class="pick">Choose the game folder<input id="pick" type="file" webkitdirectory multiple></label>
+<p>or drop the folders here</p>
+</div>
+<ul>
+<li id="zh" class="no">Zero Hour</li>
+<li id="gen" class="no">Generals</li>
+</ul>
+<progress id="bar" max="1" value="0" hidden></progress>
+<p id="text" role="status"></p>
+<p><small>The browser may ask whether you want to upload the files. They only go to your phone, inside your own network.
+Usual places are <code>C:\Program Files\EA Games</code> and <code>steamapps\common</code>.</small></p>
+</main>
+<script>
+const base = location.pathname.replace(/\/+$/, '');
+const $ = id => document.getElementById(id);
+const games = {};   // target folder -> Map(path, File)
+let running = false;
+
+function say(text, bad) {
+  $('text').textContent = text;
+  $('text').className = bad ? 'bad' : '';
+}
+
+// The shortest path wins. Some editions have a second INIZH.big in Data\INI, which is not the game's folder.
+function folderWith(files, name) {
+  let best = null;
+  for (const path of files.keys()) {
+    const lower = path.toLowerCase();
+    if (lower !== name && !lower.endsWith('/' + name)) continue;
+    const folder = path.slice(0, path.length - name.length);
+    if (/(^|\/)data\/ini\/$/i.test(folder)) continue;
+    if (best === null || folder.length < best.length) best = folder;
+  }
+  return best;
+}
+
+// The archives and the Data folder. The Windows programs are of no use on a phone.
+function collect(files, folder) {
+  const result = new Map();
+  for (const [path, file] of files) {
+    if (!path.startsWith(folder)) continue;
+    const rest = path.slice(folder.length);
+    if (rest.includes('/') ? /^data\//i.test(rest) && !/\.(exe|dll|bak)$/i.test(rest) : /\.big$/i.test(rest))
+      result.set(rest, file);
+  }
+  return result;
+}
+
+function add(files) {
+  const zeroHour = folderWith(files, 'inizh.big');
+  const generals = folderWith(files, 'ini.big');
+  if (zeroHour !== null) games['Zero Hour'] = collect(files, zeroHour);
+  if (generals !== null) games['Generals'] = collect(files, generals);
+  $('zh').className = games['Zero Hour'] ? 'ok' : 'no';
+  $('gen').className = games['Generals'] ? 'ok' : 'no';
+  if (zeroHour === null && generals === null)
+    say('This folder does not contain the game: INIZH.big or INI.big is missing. Choose the folder with the .big files.', true);
+  else if (!games['Generals'])
+    say('Zero Hour found. It also needs the files of the first game, so please choose the Generals folder too.');
+  else if (!games['Zero Hour'])
+    say('Generals found. Now choose the Zero Hour folder.');
+  else
+    return send();
+}
+
+function put(path, file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('PUT', base + '/file?path=' + encodeURIComponent(path));
+    request.upload.onprogress = event => onProgress(event.loaded);
+    request.onload = () => request.status === 200 ? resolve() : reject(new Error(request.responseText));
+    request.onerror = () => reject(new Error('No connection to the phone. Keep the app open and the screen on.'));
+    request.send(file);
+  });
+}
+
+async function send() {
+  if (running) return;
+  running = true;
+  $('drop').hidden = true;
+  $('bar').hidden = false;
+  try {
+    const state = await (await fetch(base + '/state')).json();
+    const queue = [];
+    let total = 0, done = 0;
+    for (const game in games)
+      for (const [path, file] of games[game]) {
+        const target = game + '/' + path;
+        total += file.size;
+        if (state.files[target] === file.size) done += file.size;
+        else queue.push([target, file]);
+      }
+    if (total - done > state.free)
+      throw new Error('The phone needs ' + mb(total - done) + ' MB of free space but only has ' + mb(state.free) + ' MB.');
+
+    const active = new Map();
+    const started = performance.now(), before = done;
+    const show = () => {
+      let now = done;
+      for (const loaded of active.values()) now += loaded;
+      $('bar').value = total ? now / total : 1;
+      const seconds = (performance.now() - started) / 1000, speed = (now - before) / seconds;
+      const left = seconds > 5 && speed > 0 ? ', about ' + Math.max(1, Math.round((total - now) / speed / 60)) + ' min left' : '';
+      say(mb(now) + ' of ' + mb(total) + ' MB' + left + '. Keep the app open on the phone.');
+    };
+    const worker = async () => {
+      while (queue.length) {
+        const [path, file] = queue.shift();
+        for (let attempt = 1; ; ++attempt) {
+          try {
+            await put(path, file, loaded => { active.set(path, Math.min(loaded, file.size)); show(); });
+            break;
+          } catch (error) {
+            active.delete(path);
+            if (attempt === 5) { queue.length = 0; throw error; }
+            await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+          }
+        }
+        active.delete(path);
+        done += file.size;
+        show();
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    const answer = await fetch(base + '/done', { method: 'POST' });
+    if (!answer.ok) throw new Error(await answer.text());
+    $('bar').value = 1;
+    say('Done. Zero Hour starts on your phone now. You can close this page.');
+  } catch (error) {
+    $('drop').hidden = false;
+    say(error.message + ' Choose the folder again to go on where it stopped.', true);
+  }
+  running = false;
+}
+
+const mb = bytes => Math.round(bytes / 1048576).toLocaleString('en');
+
+$('pick').onchange = event => {
+  const files = new Map();
+  for (const file of event.target.files) files.set(file.webkitRelativePath || file.name, file);
+  event.target.value = '';
+  if (files.size) add(files);
+};
+
+async function readEntry(entry, prefix, files) {
+  if (entry.isFile) {
+    files.set(prefix + entry.name, await new Promise((resolve, reject) => entry.file(resolve, reject)));
+    return;
+  }
+  const reader = entry.createReader();
+  for (;;) {
+    const children = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+    if (!children.length) return;
+    for (const child of children) await readEntry(child, prefix + entry.name + '/', files);
+  }
+}
+addEventListener('dragover', event => { event.preventDefault(); $('drop').classList.add('over'); });
+addEventListener('dragleave', () => $('drop').classList.remove('over'));
+addEventListener('drop', async event => {
+  event.preventDefault();
+  $('drop').classList.remove('over');
+  if (running) return;
+  const entries = [...event.dataTransfer.items].map(item => item.webkitGetAsEntry()).filter(Boolean);
+  const files = new Map();
+  say('Reading the folder…');
+  try {
+    for (const entry of entries) await readEntry(entry, '', files);
+    add(files);
+  } catch (error) {
+    say('The folder could not be read. Please use the button instead.', true);
+  }
+});
+addEventListener('beforeunload', event => { if (running) event.preventDefault(); });
+</script>
+</html>
