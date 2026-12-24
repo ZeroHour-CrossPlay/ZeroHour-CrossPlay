@@ -3583,6 +3583,25 @@ void AIPlayer::update()
 	if (TheGlobalData->m_aiTrace && TheGameLogic->getFrame() == 10)
 		printf("GX_TRACE_SCHEMA %u %d 1 %d\n", TheGameLogic->getFrame(),
 		       m_player->getPlayerIndex(), int(TheGlobalData->m_aiTraceDamage));
+	// Every 5 seconds of No Rush: our units inside a base they may not touch, and where they are heading.
+	if (TheGlobalData->m_aiTrace && TheGameLogic->isNoRushActive() && TheGameLogic->getFrame() % (5 * LOGICFRAMES_PER_SECOND) == 0)
+	{
+		for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+		{
+			AIUpdateInterface *ai = o->getControllingPlayer() == m_player && !o->isContained() && !o->isKindOf(KINDOF_PROJECTILE) ? o->getAI() : nullptr;
+			const Player *owner = ai ? TheGameLogic->noRushBaseAt(m_player, *o->getPosition()) : nullptr;
+			const Coord3D *goal = ai && ai->isMoving() ? ai->getGoalPosition() : nullptr;
+			const Player *goalOwner = goal ? TheGameLogic->noRushBaseAt(m_player, *goal) : nullptr;
+			if (!owner && !goalOwner)
+				continue;
+			const Object *victim = ai->getCurrentVictim();
+			printf("GX_NORUSH_INTRUDER %u %d %d %s %.0f %.0f base %d goal %.0f %.0f base %d victim %s source %d team %s %s\n", TheGameLogic->getFrame(),
+			       m_player->getPlayerIndex(), int(o->getID()), o->getTemplate()->getName().str(), o->getPosition()->x, o->getPosition()->y,
+			       owner ? owner->getPlayerIndex() : -1, goal ? goal->x : 0.0f, goal ? goal->y : 0.0f, goalOwner ? goalOwner->getPlayerIndex() : -1,
+			       victim ? victim->getTemplate()->getName().str() : "-", int(ai->getLastCommandSource()),
+			       o->getTeam() ? o->getTeam()->getName().str() : "-", m_strategy ? m_strategy : "-");
+		}
+	}
 	// Every 30 seconds: unspent money, power and what the AI is doing.
 	if (TheGlobalData->m_aiTrace && TheGameLogic->getFrame() % (30 * LOGICFRAMES_PER_SECOND) == 0)
 	{
@@ -3758,6 +3777,7 @@ void AIPlayer::update()
 		bringStolenDozersHome();
 		tendPowerPlants();
 		doHijack();
+		leaveNoRushBases();
 		doUnitAbilities();
 		doLotusMissions();
 		doHitAndRun();

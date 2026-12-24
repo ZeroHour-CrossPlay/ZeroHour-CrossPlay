@@ -5837,6 +5837,9 @@ void Object::doCommandButtonAtObject( const CommandButton *commandButton, Object
 {
 	if (isDisabled())
 		return;
+	// An AI unit's button, too, waits until No Rush lets it into that base.
+	if (cmdSource != CMD_FROM_PLAYER && obj && TheGameLogic->keepsOutOfNoRushBase(this, *obj->getPosition()))
+		return;
 
 	AIUpdateInterface *ai = getAIUpdateInterface();
 	if( commandButton )
@@ -5961,6 +5964,9 @@ void Object::doCommandButtonAtObject( const CommandButton *commandButton, Object
 void Object::doCommandButtonAtPosition( const CommandButton *commandButton, const Coord3D *pos, CommandSourceType cmdSource )
 {
 	if (isDisabled())
+		return;
+	// An AI unit's button, too, waits until No Rush lets it into that base.
+	if (cmdSource != CMD_FROM_PLAYER && pos && TheGameLogic->keepsOutOfNoRushBase(this, *pos))
 		return;
 
 	AIUpdateInterface *ai = getAIUpdateInterface();

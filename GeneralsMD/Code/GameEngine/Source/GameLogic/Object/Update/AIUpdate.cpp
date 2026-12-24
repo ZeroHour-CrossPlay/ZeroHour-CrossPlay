@@ -2598,6 +2598,55 @@ void AIUpdateInterface::joinTeam()
 }
 
 //-------------------------------------------------------------------------------------------------
+// GeneralsX @bugfix ClaudeCode 24/12/2026 Every order of the AI and its scripts passes here, whatever thought of it.
+static Bool leadsIntoNoRushBase(const Object *unit, const AICommandParms *parms)
+{
+	const Coord3D *destination = nullptr;
+	switch (parms->m_cmd)
+	{
+		case AICMD_MOVE_TO_POSITION:
+		case AICMD_MOVE_TO_POSITION_EVEN_IF_SLEEPING:
+		case AICMD_TIGHTEN_TO_POSITION:
+		case AICMD_MOVE_TO_POSITION_AND_EVACUATE:
+		case AICMD_MOVE_TO_POSITION_AND_EVACUATE_AND_EXIT:
+			if (unit->isKindOf(KINDOF_HARVESTER))
+				return FALSE;
+			destination = &parms->m_pos;
+			break;
+		case AICMD_ATTACK_POSITION:
+		case AICMD_ATTACKMOVE_TO_POSITION:
+		case AICMD_GUARD_POSITION:
+		case AICMD_COMBATDROP:
+			destination = &parms->m_pos;
+			break;
+		case AICMD_MOVE_TO_OBJECT:
+		case AICMD_ATTACK_OBJECT:
+		case AICMD_FORCE_ATTACK_OBJECT:
+		case AICMD_GUARD_OBJECT:
+		case AICMD_ENTER:
+			destination = parms->m_obj ? parms->m_obj->getPosition() : nullptr;
+			break;
+		case AICMD_FOLLOW_WAYPOINT_PATH:
+		case AICMD_FOLLOW_WAYPOINT_PATH_AS_TEAM:
+		case AICMD_FOLLOW_WAYPOINT_PATH_EXACT:
+		case AICMD_FOLLOW_WAYPOINT_PATH_AS_TEAM_EXACT:
+		case AICMD_ATTACKFOLLOW_WAYPOINT_PATH:
+		case AICMD_ATTACKFOLLOW_WAYPOINT_PATH_AS_TEAM:
+		{
+			// The attack paths of a map end in a base. A path may run in a circle.
+			const Waypoint *way = parms->m_waypoint;
+			for (Int i = 0; way && i < 100 && way->getNumLinks() > 0 && way->getLink(0); ++i)
+				way = way->getLink(0);
+			destination = way ? way->getLocation() : nullptr;
+			break;
+		}
+		default:
+			break;
+	}
+	return destination && TheGameLogic->keepsOutOfNoRushBase(unit, *destination);
+}
+
+//-------------------------------------------------------------------------------------------------
 Bool AIUpdateInterface::isAllowedToRespondToAiCommands(const AICommandParms* parms) const
 {
 	// the dead don't listen very well
@@ -2623,6 +2672,8 @@ Bool AIUpdateInterface::isAllowedToRespondToAiCommands(const AICommandParms* par
   // ALLOWING ONLY THE SPECTREUPDATE TO COMMAND IT VIA CMD_FROM_AI
   // AUTHOR, LORENZEN... 5/15/03
 
+	if (parms->m_cmdSource != CMD_FROM_PLAYER && TheGameLogic->isNoRushActive() && leadsIntoNoRushBase(getObject(), parms))
+		return FALSE;
 
 	return TRUE;
 }

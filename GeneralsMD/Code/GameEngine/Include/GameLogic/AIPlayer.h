@@ -660,6 +660,7 @@ protected:
 	void doRetreats();
 	void doCapture();
 	void doHijack();
+	void leaveNoRushBases();
 	void doUnitAbilities();
 
 protected:

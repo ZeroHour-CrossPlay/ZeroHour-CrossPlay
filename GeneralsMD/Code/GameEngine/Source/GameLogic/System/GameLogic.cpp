@@ -1307,6 +1307,49 @@ Bool GameLogic::isNoRushProtected(const Object *target, const Player *attacker) 
 	return isNoRushBase(target->getControllingPlayer(), *target->getPosition());
 }
 
+Player *GameLogic::noRushBaseAt(const Player *attacker, const Coord3D &position) const
+{
+	if (!isNoRushActive() || !attacker)
+		return nullptr;
+	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+	{
+		Player *owner = ThePlayerList->getNthPlayer(i);
+		if (owner && owner != attacker && owner->isPlayableSide() && owner->getDefaultTeam() &&
+		    attacker->getRelationship(owner->getDefaultTeam()) == ENEMIES && isNoRushBase(owner, position))
+			return owner;
+	}
+	return nullptr;
+}
+
+Bool GameLogic::keepsOutOfNoRushBase(const Object *unit, const Coord3D &destination) const
+{
+	if (!isNoRushActive() || !followsAIRules(AI_RULES_RESPECT_NO_RUSH) || !unit)
+		return FALSE;
+	const Player *player = unit->getControllingPlayer();
+	if (!player || !player->getComputerController() || unit->isKindOf(KINDOF_STRUCTURE) ||
+	    unit->isKindOf(KINDOF_PROJECTILE) || unit->isKindOf(KINDOF_DRONE) || unit->isKindOf(KINDOF_IGNORED_IN_GUI))
+		return FALSE;
+	if (!noRushBaseAt(player, destination))
+		return FALSE;
+
+	// Already on the way when the timer runs out is fine: find the edge of the base on the straight line back to the
+	// unit, the shortest way it could take.
+	const Coord3D &from = *unit->getPosition();
+	const Real distance = sqrtf(sqr(destination.x - from.x) + sqr(destination.y - from.y));
+	Real inside = 0.0f;
+	for (; inside < distance; inside += 50.0f)
+	{
+		Coord3D at = destination;
+		at.x += (from.x - destination.x) * inside / distance;
+		at.y += (from.y - destination.y) * inside / distance;
+		if (!noRushBaseAt(player, at))
+			break;
+	}
+	const AIUpdateInterface *ai = unit->getAI();
+	const Real speed = max(0.5f, ai ? ai->getCurLocomotorSpeed() : 0.0f);
+	return distance - inside < speed * (getNoRushEndFrame() - m_frame);
+}
+
 Bool GameLogic::isNoRushBase(Player *owner, const Coord3D &position) const
 {
 	if (!isNoRushActive() || !owner || !owner->isPlayableSide() || !TheTerrainLogic)

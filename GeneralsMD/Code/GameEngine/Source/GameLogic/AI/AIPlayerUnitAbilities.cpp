@@ -136,6 +136,34 @@ Bool hurtsAllies(const Player *player, const Coord3D &at, Real radius)
 }
 }
 
+// GeneralsX @bugfix ClaudeCode 24/12/2026 Janis: during No Rush nothing of ours has business in an enemy base. Whoever
+// ends up in one, by hunting or off the end of a script, walks home; passing through is allowed.
+void AIPlayer::leaveNoRushBases()
+{
+	const UnsignedInt now = TheGameLogic->getFrame();
+	if (!TheGameLogic->isNoRushActive() || !m_baseCenterSet || (now + 7 * m_player->getPlayerIndex()) % (2 * LOGICFRAMES_PER_SECOND) != 0)
+		return;
+	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+	{
+		AIUpdateInterface *ai = o->getControllingPlayer() == m_player && !o->isEffectivelyDead() && !o->isContained() ? o->getAI() : nullptr;
+		if (!ai || o->isKindOf(KINDOF_IMMOBILE) || o->isKindOf(KINDOF_HARVESTER) || !TheGameLogic->keepsOutOfNoRushBase(o, *o->getPosition()))
+			continue;
+		// Chasing one that fled home ends here too.
+		const Object *victim = ai->getCurrentVictim();
+		const Bool uselessChase = victim && TheGameLogic->isNoRushProtected(victim, m_player);
+		if (victim && !uselessChase)
+			continue;
+		const Coord3D *goal = ai->isMoving() ? ai->getGoalPosition() : nullptr;
+		if (goal && !uselessChase && !TheGameLogic->noRushBaseAt(m_player, *goal))
+			continue;
+		Coord3D home = maverickComputeOffsetToward(m_baseCenter, *o->getPosition(), 250.0f);
+		home.z = TheTerrainLogic->getGroundHeight(home.x, home.y);
+		ai->aiMoveToPosition(&home, CMD_FROM_AI);
+		if (TheGlobalData->m_aiTrace)
+			printf("GX_NORUSH_HOME %u %d %d %s\n", now, m_player->getPlayerIndex(), int(o->getID()), o->getTemplate()->getName().str());
+	}
+}
+
 void AIPlayer::doUnitAbilities()
 {
 	if (!TheGameLogic->followsAIRules(AI_RULES_UNIT_ABILITIES) || !m_player || !m_player->isPlayableSide() || !m_baseCenterSet)
@@ -183,6 +211,7 @@ void AIPlayer::doUnitAbilities()
 	// GeneralsX @feature ClaudeCode 20/12/2026 Janis: Jarmen Kell goes for dozers, Overlords and Emperors first. Hidden
 	// on the move, he walks up to one he knows of further away, round the stealth detectors.
 	const Bool hunt = TheGameLogic->followsAIRules(AI_RULES_STEALTH_HUNT);
+	const Bool respectsNoRush = TheGameLogic->isNoRushActive() && TheGameLogic->followsAIRules(AI_RULES_RESPECT_NO_RUSH);
 
 	for (Int c = 0; c < numCasters; ++c)
 	{
@@ -213,6 +242,8 @@ void AIPlayer::doUnitAbilities()
 			const Bool prize = e.obj->isKindOf(KINDOF_DOZER) || strstr(e.obj->getTemplate()->getName().str(), "Overlord") ||
 			    strstr(e.obj->getTemplate()->getName().str(), "Emperor");
 			const Bool distant = distSqr > sqr(reach);
+			if (respectsNoRush && TheGameLogic->isNoRushProtected(e.obj, m_player))
+				continue;
 			if (distant && (travelling || !(stalker && prize && distSqr < sqr(KELL_HUNT_REACH) && !detectorNear(*e.obj->getPosition(), 300.0f))))
 				continue;
 			Real worth = 0.0f;
@@ -457,6 +488,8 @@ void AIPlayer::doLotusMissions()
 	{
 		if (!o->isKindOf(KINDOF_STRUCTURE) || o->isEffectivelyDead() || o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) ||
 		    m_player->getRelationship(o->getTeam()) != ENEMIES || !maverickKnowsAbout(o, me) || o->isKindOf(KINDOF_FS_BASE_DEFENSE))
+			continue;
+		if (TheGameLogic->followsAIRules(AI_RULES_RESPECT_NO_RUSH) && TheGameLogic->isNoRushProtected(o, m_player))
 			continue;
 		Real captureWorth = 0.0f;
 		if (canCapture)

@@ -314,5 +314,10 @@ enum AIRules
 	// armies, in pairs or threes. They take the way with the fewest known anti-air guns (online, Comanche and Helix
 	// flights met a half to a third of the fire of the straight way), and a helicopter below 40% health flies home round them.
 	AI_RULES_AIR_STRIKES,
-	AI_RULES_CURRENT = AI_RULES_AIR_STRIKES
+	// GeneralsX @bugfix ClaudeCode 24/12/2026 Janis: during No Rush the AI still fired Comanche rocket pods and Missile
+	// Defender lasers at a protected base and sent soldiers, tanks and its scouts in there, where they could do nothing
+	// and died. AI units now refuse any order into such a base unless they get there after No Rush is over, their
+	// ability buttons skip what stands in it, and who is in there anyway comes home. Drones still look around.
+	AI_RULES_RESPECT_NO_RUSH,
+	AI_RULES_CURRENT = AI_RULES_RESPECT_NO_RUSH
 };

@@ -5,6 +5,7 @@ All players need this release, otherwise matches with AI players go out of sync.
 ## New in 1.6.18
 
 - After a lost connection, a match that has run for 30 seconds or less is no longer saved.
+- No Rush: AI players no longer send units into a protected base or fire at it with unit abilities (Comanche rocket pods, laser missiles). They set off so that they arrive when No Rush ends.
 
 Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/blob/main/CHANGELOG.md)
 
