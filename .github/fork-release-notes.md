@@ -2,6 +2,12 @@ ZeroHour CrossPlay, an independent fork based on GeneralsX 1.5.1.
 
 All players need this release, otherwise matches with AI players go out of sync.
 
+## New in 1.6.16
+
+- **Our own online server.** Online games now run over https://zerohour.tigerware.eu, with a Discord login. Ratings start fresh there. The page also has install steps for Windows, macOS and Linux.
+- **Connections behind strict routers and VPNs:** when two players cannot reach each other directly, the relay now takes over reliably and stays connected for the whole match.
+- **AI infantry no longer stands around on its way into a vehicle or building.** Soldiers got the same order again and again, up to every frame, and hardly moved for up to 40 seconds.
+
 ## New in 1.6.15
 
 - **New name: ZeroHour CrossPlay.** The project moves to https://github.com/ZeroHour-CrossPlay. This release looks for updates there by itself and falls back to the old address until something is published. Older versions update to this release first, then follow along. Your game folder, settings and saves stay as they are.
