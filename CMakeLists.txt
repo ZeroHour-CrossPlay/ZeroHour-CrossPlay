@@ -47,6 +47,9 @@ if(GX_IOS OR ANDROID)
     set(GX_MOBILE TRUE)
 endif()
 if(ANDROID)
+    # The whole game becomes one shared library.
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+    add_link_options("-Wl,--error-limit=0")
     # Android 15 devices may use 16 KB memory pages.
     add_link_options("-Wl,-z,max-page-size=16384")
 endif()
