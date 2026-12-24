@@ -18,6 +18,7 @@
 #include <mutex>
 #include <thread>
 #include <curl/curl.h>
+#include "Platform/PlatformCurl.h"
 
 using json = nlohmann::json;
 

@@ -1,0 +1,343 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2026 Electronic Arts Inc.
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+// SDL3Touch.cpp - touch controls
+//
+//   tap                    left click: select, give an order, press a button
+//   drag                   selection box, sliders
+//   hold                   right click: deselect
+//   tap with two fingers   right click
+//   drag with two fingers  move the camera
+//   pinch                  zoom
+//   tap with three fingers Escape: menu, skip a video
+//
+// GeneralsX @feature ClaudeCode 24/12/2026 The gesture recognition follows the iPad port by Ammaar Reshi
+// (github.com/ammaarreshi/Generals-Mac-iOS-iPad, GPL v3), the camera control the Android port by molotovgit
+// (github.com/molotovgit/CnC-Generals-ZeroHour-Android, GPL v3).
+
+#include "Platform/PlatformMobile.h"
+
+#if GX_MOBILE
+
+#include "SDL3Platform/SDL3Mouse.h"
+#include "SDL3Platform/SDL3Keyboard.h"
+#include "Common/GlobalData.h"
+#include "GameClient/Display.h"
+#include "GameClient/InGameUI.h"
+#include "GameClient/View.h"
+#include "GameLogic/GameLogic.h"
+
+#include <SDL3/SDL.h>
+
+extern Keyboard *TheKeyboard;
+
+namespace GeneralsX
+{
+namespace Platform
+{
+namespace Mobile
+{
+namespace
+{
+
+enum class Phase
+{
+	Idle,
+	Pending,     // One finger is down, nothing was sent but the cursor position
+	Dragging,    // Left button held
+	Held,        // Right click was sent, waiting for the finger to go
+	TwoFingers,  // Camera, or a two finger tap
+	Swallow      // Three fingers, waiting for all of them to go
+};
+
+struct Finger
+{
+	SDL_FingerID id = 0;
+	bool down = false;
+	float x = 0.0f;
+	float y = 0.0f;
+};
+
+constexpr Uint64 HOLD_MS = 550;
+constexpr Uint64 TAP_MS = 350;
+constexpr float PAN_X = 1.0f / (250.0f * 0.609f);
+constexpr float PAN_Y = PAN_X / 0.609f;
+
+Phase s_phase = Phase::Idle;
+Finger s_fingers[2];
+int s_fingerCount = 0;
+float s_downX = 0.0f;
+float s_downY = 0.0f;
+Uint64 s_downTicks = 0;
+float s_centerX = 0.0f;
+float s_centerY = 0.0f;
+float s_distance = 0.0f;
+bool s_moved = false;
+
+// About two millimetres on every screen: window units are points on iOS and pixels on Android.
+float tapRadius(SDL_Window *window)
+{
+#if GX_ANDROID
+	const float scale = SDL_GetWindowDisplayScale(window);
+	return 12.0f * (scale > 0.0f ? scale : 1.0f);
+#else
+	(void)window;
+	return 10.0f;
+#endif
+}
+
+void sendMotion(SDL3Mouse *mouse, SDL_Window *window, float x, float y)
+{
+	SDL_Event event;
+	SDL_zero(event);
+	event.type = SDL_EVENT_MOUSE_MOTION;
+	event.motion.timestamp = SDL_GetTicksNS();
+	event.motion.windowID = SDL_GetWindowID(window);
+	event.motion.x = x;
+	event.motion.y = y;
+	mouse->addSDLEvent(&event);
+}
+
+void sendButton(SDL3Mouse *mouse, SDL_Window *window, Uint8 button, bool down, float x, float y)
+{
+	SDL_Event event;
+	SDL_zero(event);
+	event.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+	event.button.timestamp = SDL_GetTicksNS();
+	event.button.windowID = SDL_GetWindowID(window);
+	event.button.button = button;
+	event.button.down = down;
+	event.button.clicks = 1;
+	event.button.x = x;
+	event.button.y = y;
+	mouse->addSDLEvent(&event);
+}
+
+void sendClick(SDL3Mouse *mouse, SDL_Window *window, Uint8 button, float x, float y)
+{
+	sendMotion(mouse, window, x, y);
+	sendButton(mouse, window, button, true, x, y);
+	sendButton(mouse, window, button, false, x, y);
+}
+
+void sendEscape()
+{
+	SDL3Keyboard *keyboard = dynamic_cast<SDL3Keyboard *>(TheKeyboard);
+	if (!keyboard)
+		return;
+	SDL_Event event;
+	SDL_zero(event);
+	event.key.timestamp = SDL_GetTicksNS();
+	event.key.scancode = SDL_SCANCODE_ESCAPE;
+	event.key.key = SDLK_ESCAPE;
+	event.type = SDL_EVENT_KEY_DOWN;
+	event.key.down = true;
+	keyboard->addSDLEvent(&event);
+	event.type = SDL_EVENT_KEY_UP;
+	event.key.down = false;
+	keyboard->addSDLEvent(&event);
+}
+
+bool canMoveCamera()
+{
+	return TheTacticalView && TheDisplay && TheGameLogic && TheGameLogic->isInGame() && !TheGameLogic->isInShellGame()
+		&& !(TheInGameUI && !TheInGameUI->getInputEnabled());
+}
+
+void measureTwoFingers(float &centerX, float &centerY, float &distance)
+{
+	centerX = (s_fingers[0].x + s_fingers[1].x) * 0.5f;
+	centerY = (s_fingers[0].y + s_fingers[1].y) * 0.5f;
+	const float dx = s_fingers[0].x - s_fingers[1].x;
+	const float dy = s_fingers[0].y - s_fingers[1].y;
+	distance = SDL_sqrtf(dx * dx + dy * dy);
+}
+
+// The ground follows the fingers. scrollBy() moves by 1/250 of the distance between camera and ground
+// for every screen pixel, and the camera looks down at about 37.5 degrees.
+void moveCamera(SDL_Window *window)
+{
+	float centerX, centerY, distance;
+	measureTwoFingers(centerX, centerY, distance);
+	const float radius = tapRadius(window);
+	if (!s_moved)
+	{
+		if (SDL_fabsf(centerX - s_centerX) + SDL_fabsf(centerY - s_centerY) < radius
+			&& SDL_fabsf(distance - s_distance) < radius)
+			return;
+		s_moved = true;
+	}
+
+	if (canMoveCamera())
+	{
+		int windowWidth = 0;
+		int windowHeight = 0;
+		SDL_GetWindowSize(window, &windowWidth, &windowHeight);
+		if (windowWidth > 0 && windowHeight > 0)
+		{
+			Coord2D delta;
+			const float height = TheTacticalView->getHeightAboveGround();
+			delta.x = (s_centerX - centerX) * TheDisplay->getWidth() / windowWidth * height * PAN_X;
+			delta.y = (s_centerY - centerY) * TheDisplay->getHeight() / windowHeight * height * PAN_Y;
+			if (delta.x != 0.0f || delta.y != 0.0f)
+				TheTacticalView->userScrollBy(&delta);
+			if (distance > radius && distance != s_distance)
+				TheTacticalView->userZoom(height * (s_distance / distance - 1.0f));
+		}
+	}
+	s_centerX = centerX;
+	s_centerY = centerY;
+	s_distance = distance;
+}
+
+Finger *findFinger(SDL_FingerID id)
+{
+	for (Finger &finger : s_fingers)
+	{
+		if (finger.down && finger.id == id)
+			return &finger;
+	}
+	return nullptr;
+}
+
+} // namespace
+
+bool handleTouchEvent(SDL3Mouse *mouse, SDL_Window *window, const SDL_Event &event)
+{
+	if (event.type != SDL_EVENT_FINGER_DOWN && event.type != SDL_EVENT_FINGER_MOTION
+		&& event.type != SDL_EVENT_FINGER_UP && event.type != SDL_EVENT_FINGER_CANCELED)
+		return false;
+	if (!mouse || !window)
+		return true;
+
+	int windowWidth = 0;
+	int windowHeight = 0;
+	SDL_GetWindowSize(window, &windowWidth, &windowHeight);
+	const float x = event.tfinger.x * windowWidth;
+	const float y = event.tfinger.y * windowHeight;
+	const float radius = tapRadius(window);
+
+	switch (event.type)
+	{
+		case SDL_EVENT_FINGER_DOWN:
+		{
+			++s_fingerCount;
+			if (s_fingerCount == 1)
+			{
+				s_fingers[0] = { event.tfinger.fingerID, true, x, y };
+				s_fingers[1].down = false;
+				s_downX = x;
+				s_downY = y;
+				s_downTicks = SDL_GetTicks();
+				s_phase = Phase::Pending;
+				// Some menu buttons only take a click after the cursor was over them for a frame.
+				sendMotion(mouse, window, x, y);
+			}
+			else if (s_fingerCount == 2 && (s_phase == Phase::Pending || s_phase == Phase::Dragging))
+			{
+				if (s_phase == Phase::Dragging)
+					sendButton(mouse, window, SDL_BUTTON_LEFT, false, s_fingers[0].x, s_fingers[0].y);
+				s_fingers[1] = { event.tfinger.fingerID, true, x, y };
+				measureTwoFingers(s_centerX, s_centerY, s_distance);
+				s_moved = s_phase == Phase::Dragging;
+				s_phase = Phase::TwoFingers;
+			}
+			else if (s_fingerCount == 3)
+			{
+				if (s_phase == Phase::Dragging)
+					sendButton(mouse, window, SDL_BUTTON_LEFT, false, s_fingers[0].x, s_fingers[0].y);
+				if (s_phase == Phase::TwoFingers && !s_moved && SDL_GetTicks() - s_downTicks <= TAP_MS)
+					sendEscape();
+				s_phase = Phase::Swallow;
+			}
+			break;
+		}
+
+		case SDL_EVENT_FINGER_MOTION:
+		{
+			Finger *finger = findFinger(event.tfinger.fingerID);
+			if (!finger)
+				break;
+			finger->x = x;
+			finger->y = y;
+			if (s_phase == Phase::Pending && SDL_fabsf(x - s_downX) + SDL_fabsf(y - s_downY) >= radius)
+			{
+				// The selection box starts where the finger landed.
+				sendMotion(mouse, window, s_downX, s_downY);
+				sendButton(mouse, window, SDL_BUTTON_LEFT, true, s_downX, s_downY);
+				sendMotion(mouse, window, x, y);
+				s_phase = Phase::Dragging;
+			}
+			else if (s_phase == Phase::Dragging)
+				sendMotion(mouse, window, x, y);
+			else if (s_phase == Phase::TwoFingers)
+				moveCamera(window);
+			break;
+		}
+
+		case SDL_EVENT_FINGER_UP:
+		case SDL_EVENT_FINGER_CANCELED:
+		{
+			const bool canceled = event.type == SDL_EVENT_FINGER_CANCELED;
+			if (s_fingerCount > 0)
+				--s_fingerCount;
+			if (Finger *finger = findFinger(event.tfinger.fingerID))
+				finger->down = false;
+
+			if (s_phase == Phase::Pending && !canceled)
+				sendClick(mouse, window, SDL_BUTTON_LEFT, s_downX, s_downY);
+			else if (s_phase == Phase::Dragging)
+				sendButton(mouse, window, SDL_BUTTON_LEFT, false, x, y);
+			else if (s_phase == Phase::TwoFingers && !s_moved && !canceled && SDL_GetTicks() - s_downTicks <= TAP_MS)
+				sendClick(mouse, window, SDL_BUTTON_RIGHT, s_centerX, s_centerY);
+
+			// One finger of a pair that stays must not start a selection.
+			s_phase = s_fingerCount > 0 ? Phase::Swallow : Phase::Idle;
+			break;
+		}
+
+		default:
+			break;
+	}
+	return true;
+}
+
+// Every frame: a finger that does not move sends no events.
+void updateTouch(SDL3Mouse *mouse, SDL_Window *window)
+{
+	if (isSuspended())
+	{
+		// The system may keep the events of fingers that go while the app is away.
+		if (s_phase == Phase::Dragging && mouse && window)
+			sendButton(mouse, window, SDL_BUTTON_LEFT, false, s_fingers[0].x, s_fingers[0].y);
+		s_phase = Phase::Idle;
+		s_fingerCount = 0;
+		return;
+	}
+	if (s_phase == Phase::Pending && mouse && window && SDL_GetTicks() - s_downTicks >= HOLD_MS)
+	{
+		sendClick(mouse, window, SDL_BUTTON_RIGHT, s_downX, s_downY);
+		s_phase = Phase::Held;
+	}
+}
+
+} // namespace Mobile
+} // namespace Platform
+} // namespace GeneralsX
+
+#endif // GX_MOBILE

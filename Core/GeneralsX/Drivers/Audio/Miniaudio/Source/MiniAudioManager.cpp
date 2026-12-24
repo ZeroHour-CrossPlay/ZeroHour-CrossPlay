@@ -35,7 +35,13 @@
 /*---------------------------------------------------------------------------*/
 
 #include "Lib/BaseType.h"
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+// iOS compiles it in MiniAudioImplementation.mm.
+#if !(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE)
 #define MINIAUDIO_IMPLEMENTATION
+#endif
 #include "MiniAudioManager.h"
 #include "MiniAudioStream.h"
 

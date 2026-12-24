@@ -19,6 +19,7 @@ target_include_directories(corei_graphics_driver_public INTERFACE
 target_include_directories(core_graphics_driver PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Include
     ${CMAKE_CURRENT_SOURCE_DIR}/Null/Include
+    ${CMAKE_SOURCE_DIR}/Core/GeneralsX/Platform/Include
     ${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WWLib
 )
 

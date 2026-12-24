@@ -45,6 +45,12 @@ if(SAGE_USE_SDL3 OR NOT WIN32)
         ${CMAKE_CURRENT_SOURCE_DIR}/SDL3/Source/SDL3Mouse.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/SDL3/Source/SDL3PlatformFactory.cpp
     )
+    if(ANDROID OR CMAKE_SYSTEM_NAME STREQUAL "iOS")
+        target_sources(corei_gx_platform_private INTERFACE
+            ${CMAKE_CURRENT_SOURCE_DIR}/SDL3/Source/SDL3Mobile.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/SDL3/Source/SDL3Touch.cpp
+        )
+    endif()
     if(EMSCRIPTEN)
         target_sources(corei_gx_platform_private INTERFACE
             ${CMAKE_CURRENT_SOURCE_DIR}/SDL3/Source/SDL3EmscriptenBridge.cpp

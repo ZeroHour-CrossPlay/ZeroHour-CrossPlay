@@ -18,6 +18,7 @@
 #include <cinttypes>
 #include <thread>
 #include <curl/curl.h>
+#include "Platform/PlatformCurl.h"
 #include "GameNetwork/GeneralsOnline/NGMP_json.h"
 
 using json = nlohmann::json;

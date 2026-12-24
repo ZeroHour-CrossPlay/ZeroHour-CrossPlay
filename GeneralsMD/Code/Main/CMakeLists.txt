@@ -1,9 +1,22 @@
-add_executable(z_generals WIN32)
+if(ANDROID)
+    # The SDL activity loads libmain.so.
+    add_library(z_generals SHARED)
+    set_target_properties(z_generals PROPERTIES OUTPUT_NAME main)
+else()
+    add_executable(z_generals WIN32)
 
-# Use a binary name that doesn't conflict with original game.
-# GeneralsX @build BenderAI 15/02/2026 Linux branding update
-# GeneralsX @build fbraz3 19/08/2026 Standardize executable name across all platforms
-set_target_properties(z_generals PROPERTIES OUTPUT_NAME GeneralsXZH)
+    # Use a binary name that doesn't conflict with original game.
+    # GeneralsX @build BenderAI 15/02/2026 Linux branding update
+    # GeneralsX @build fbraz3 19/08/2026 Standardize executable name across all platforms
+    set_target_properties(z_generals PROPERTIES OUTPUT_NAME GeneralsXZH)
+endif()
+
+if(GX_IOS)
+    set_target_properties(z_generals PROPERTIES
+        MACOSX_BUNDLE TRUE
+        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/ios/Info.plist.in"
+    )
+endif()
 
 # GeneralsX @build BenderAI 13/02/2026 Windows-specific libraries
 if(WIN32)

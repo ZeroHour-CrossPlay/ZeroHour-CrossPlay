@@ -32,6 +32,7 @@
 
 #include <SDL3/SDL.h>
 #include <curl/curl.h>
+#include "Platform/PlatformCurl.h"
 
 #include <stdarg.h>
 #include <stdint.h>

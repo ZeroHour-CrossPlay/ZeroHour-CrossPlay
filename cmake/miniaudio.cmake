@@ -72,6 +72,18 @@ if(SAGE_USE_MINIAUDIO)
             target_link_libraries(miniaudio_lib INTERFACE ole32)
         endif()
 
+        if(GX_IOS)
+            # The iOS backend is Objective-C, so the implementation gets its own file.
+            add_library(miniaudio_ios STATIC
+                ${CMAKE_SOURCE_DIR}/Core/GeneralsX/Drivers/Audio/Miniaudio/Source/MiniAudioImplementation.mm
+            )
+            target_include_directories(miniaudio_ios PRIVATE ${miniaudio_SOURCE_DIR})
+            target_compile_definitions(miniaudio_ios PRIVATE MA_NO_WASAPI MA_NO_DSOUND MA_NO_WINMM)
+            target_link_libraries(miniaudio_ios PUBLIC
+                "-framework AVFoundation" "-framework AudioToolbox" "-framework CoreAudio" "-framework Foundation")
+            target_link_libraries(miniaudio_lib INTERFACE miniaudio_ios)
+        endif()
+
         message(STATUS "miniaudio configured: target miniaudio_lib available")
     endif()
 endif()

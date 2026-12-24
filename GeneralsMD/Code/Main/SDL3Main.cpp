@@ -48,6 +48,11 @@
 #include "Common/ForkUpdater.h"
 #include "Platform/PlatformInput.h"
 #include "Platform/PlatformWindow.h"
+#include "Platform/PlatformMobile.h"
+#if GX_MOBILE
+// SDL starts the app and calls main() as SDL_main().
+#include <SDL3/SDL_main.h>
+#endif
 #include "GraphicsDriver/GraphicsDriver.h"
 
 // CRITICAL SECTIONS (Linux needs these too)
@@ -113,6 +118,11 @@ int main(int argc, char* argv[])
 	__argc = argc;
 	__argv = argv;
 
+#if GX_MOBILE
+	if (!GeneralsX::Platform::Mobile::prepareEnvironment(argc, argv))
+		return 1;
+#endif
+
 	fprintf(stderr, "=================================================\n");
 	fprintf(stderr, " Command & Conquer Generals: Zero Hour\n");
 	fprintf(stderr, " SDL3 Modular Graphics & Audio Build\n");
@@ -177,6 +187,9 @@ int main(int argc, char* argv[])
 		if (!GeneralsX::Platform::initializeWindow(windowConfig, reinterpret_cast<void **>(&ApplicationHWnd))) {
 			return 1;
 		}
+#if GX_MOBILE
+		GeneralsX::Platform::Mobile::addScreenResolutionArguments(__argc, __argv);
+#endif
 		}
 
 		// Call cross-platform game entry point

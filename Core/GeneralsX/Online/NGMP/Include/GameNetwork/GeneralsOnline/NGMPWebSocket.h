@@ -5,6 +5,7 @@
 #define NGMP_WEBSOCKET_H
 
 #include <curl/curl.h>
+#include "Platform/PlatformCurl.h"
 
 #pragma push_macro("min")
 #pragma push_macro("max")

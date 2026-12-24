@@ -1,0 +1,134 @@
+name: Build iOS
+
+permissions:
+  contents: read
+
+on:
+  workflow_call:
+    inputs:
+      checkout_ref:
+        required: false
+        type: string
+        default: ""
+  workflow_dispatch:
+  push:
+    branches:
+      - mobile
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: generalsxzh
+    runs-on: macos-15
+    timeout-minutes: 150
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.checkout_ref || github.ref }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup vcpkg
+        uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgGitCommitId: 'ffc071e0c08432c60c9b64f00334c0227667931b'
+
+      - name: Restore vcpkg binary cache
+        id: vcpkg_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ github.workspace }}/vcpkg-bincache
+          key: vcpkg-bincache-ios-${{ hashFiles('vcpkg.json', 'cmake/ports/**', 'cmake/triplets/arm64-ios.cmake') }}
+          restore-keys: |
+            vcpkg-bincache-ios-
+
+      - name: Install Dependencies
+        run: |
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          brew install ninja ccache autoconf autoconf-archive automake libtool pkg-config nasm
+          mkdir -p "$GITHUB_WORKSPACE/vcpkg-bincache" logs
+          echo "VCPKG_BINARY_SOURCES=clear;files,$GITHUB_WORKSPACE/vcpkg-bincache,readwrite" >> "$GITHUB_ENV"
+
+      - name: Cache ccache
+        uses: actions/cache@v5
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ccache-ios-${{ github.sha }}
+          restore-keys: |
+            ccache-ios-
+
+      - name: Configure
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          NGMP_DEFAULT_HOST: ${{ secrets.NGMP_DEFAULT_HOST }}
+          NGMP_SERVER_HOST: ${{ secrets.NGMP_DEFAULT_HOST }}
+          NGMP_SERVER_PORT: ${{ secrets.NGMP_SERVER_PORT }}
+          NGMP_USE_SSL: ${{ secrets.NGMP_USE_SSL }}
+          NGMP_WEB_PORTAL_URL: ${{ secrets.NGMP_WEB_PORTAL_URL }}
+          NGMP_MOTD_URL: ${{ secrets.NGMP_MOTD_URL }}
+        run: |
+          set -o pipefail
+          cmake --preset ios 2>&1 | tee logs/configure.log
+
+      # Also after a failure: every library that did build is kept for the next attempt.
+      - name: Save vcpkg binary cache
+        if: always() && steps.vcpkg_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/vcpkg-bincache
+          key: vcpkg-bincache-ios-${{ hashFiles('vcpkg.json', 'cmake/ports/**', 'cmake/triplets/arm64-ios.cmake') }}-${{ github.run_id }}
+
+      - name: Build
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+        run: |
+          set -o pipefail
+          cmake --build build/ios --target z_generals generalsx_big -- -k 0 2>&1 | tee logs/build.log
+
+      - name: Package IPA
+        run: |
+          app=$(find build/ios/GeneralsMD -maxdepth 3 -name GeneralsXZH.app | head -1)
+          mkdir -p "$app/fonts"
+          cp assets/fonts/* "$app/fonts/"
+          cp /etc/ssl/cert.pem "$app/cacert.pem"
+          cp build/ios/generalsx.big "$app/"
+          icon() { sips -z "$2" "$2" assets/generalsx-zh_icon.png --out "$app/$1.png" >/dev/null; }
+          icon AppIcon60x60@2x 120; icon AppIcon60x60@3x 180
+          icon AppIcon76x76@2x~ipad 152; icon AppIcon83.5x83.5@2x~ipad 167
+          version=$(git describe --tags --abbrev=0 | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+' || echo 1.0)
+          plutil -replace CFBundleShortVersionString -string "$version" "$app/Info.plist"
+          plutil -replace CFBundleVersion -string "$GITHUB_RUN_NUMBER" "$app/Info.plist"
+          plutil -lint "$app/Info.plist"
+          xcrun dsymutil "$app/GeneralsXZH" -o build/GeneralsXZH.dSYM || true
+          strip -S "$app/GeneralsXZH"
+          otool -L "$app/GeneralsXZH"
+          # Not signed: Sideloadly or AltStore sign it with the player's own Apple account.
+          rm -rf Payload && mkdir Payload && cp -R "$app" Payload/
+          zip -qry ios-arm64-GeneralsXZH.ipa Payload
+          ls -lh ios-arm64-GeneralsXZH.ipa
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-logs-ios
+          path: |
+            logs/
+            build/ios/vcpkg-manifest-install.log
+            vcpkg/buildtrees/*/*.log
+          retention-days: 7
+
+      - name: Upload app
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-arm64-GeneralsXZH.ipa
+          path: ios-arm64-GeneralsXZH.ipa
+          archive: false
+          retention-days: 14
+          if-no-files-found: error

@@ -37,6 +37,20 @@ include(cmake/config-vcpkg.cmake)
 # Top level project, doesn't really affect anything.
 project(genzh LANGUAGES C CXX)
 
+# GeneralsX @feature ClaudeCode 24/12/2026 iPhone, iPad and Android builds
+set(GX_IOS FALSE)
+set(GX_MOBILE FALSE)
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    set(GX_IOS TRUE)
+endif()
+if(GX_IOS OR ANDROID)
+    set(GX_MOBILE TRUE)
+endif()
+if(ANDROID)
+    # Android 15 devices may use 16 KB memory pages.
+    add_link_options("-Wl,-z,max-page-size=16384")
+endif()
+
 # GeneralsX @build BenderAI 10/02/2026
 # Linux port: Make CompatLib headers globally accessible so Core libraries (WWLib, WWMath, etc.)
 # can access platform compatibility types when building for non-Windows platforms

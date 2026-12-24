@@ -10,7 +10,7 @@
     },
     {
       "name": "fontconfig",
-      "platform": "!(windows | emscripten)"
+      "platform": "!(windows | emscripten | ios | android)"
     },
     {
       "name": "curl",

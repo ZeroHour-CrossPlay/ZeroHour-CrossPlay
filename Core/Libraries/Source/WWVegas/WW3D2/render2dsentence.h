@@ -49,7 +49,7 @@
     #if defined(__APPLE__)
         #include <TargetConditionals.h>
     #endif
-    #if !(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE) && !defined(__EMSCRIPTEN__)
+    #if !(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE) && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
         #include <fontconfig/fontconfig.h>
     #endif
 #endif

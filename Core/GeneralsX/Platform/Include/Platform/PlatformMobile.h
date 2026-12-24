@@ -1,0 +1,80 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2026 Electronic Arts Inc.
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+// PlatformMobile.h - iPad, iPhone and Android support
+// GeneralsX @feature ClaudeCode 24/12/2026 One mobile layer for both systems.
+
+#pragma once
+
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+
+#if defined(__ANDROID__)
+#define GX_ANDROID 1
+#else
+#define GX_ANDROID 0
+#endif
+
+#if defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE
+#define GX_IOS 1
+#else
+#define GX_IOS 0
+#endif
+
+#define GX_MOBILE (GX_IOS || GX_ANDROID)
+
+#if GX_MOBILE
+
+struct SDL_Window;
+union SDL_Event;
+class SDL3Mouse;
+
+namespace GeneralsX
+{
+namespace Platform
+{
+namespace Mobile
+{
+
+// Before anything opens a file: log file, game data folder, user data folder, certificates.
+// Returns false when the game data is missing; the player has been told by then.
+bool prepareEnvironment(int argc, char **argv);
+
+// Before SDL's video subsystem starts.
+void setSdlHints();
+
+// Appends -xres/-yres for the screen, unless the player passed them.
+void addScreenResolutionArguments(int &argc, char **&argv);
+
+// Watches for the app being sent to the background.
+void installLifecycleWatcher();
+bool isSuspended();
+
+// Counts how often the app came back; the drawing surface is a new one each time on Android.
+unsigned int getResumeCount();
+
+// Touch gestures become mouse input and camera moves.
+bool handleTouchEvent(SDL3Mouse *mouse, SDL_Window *window, const SDL_Event &event);
+void updateTouch(SDL3Mouse *mouse, SDL_Window *window);
+
+} // namespace Mobile
+} // namespace Platform
+} // namespace GeneralsX
+
+#endif // GX_MOBILE

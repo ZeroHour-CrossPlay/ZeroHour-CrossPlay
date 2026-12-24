@@ -1,0 +1,283 @@
+package eu.tigerware.zerohour;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.res.AssetManager;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.DocumentsContract;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** Copies the player's own game files into the app once, then only starts the game. */
+public class SetupActivity extends Activity {
+    private static final int CHOOSE_ZERO_HOUR = 1;
+    private static final int CHOOSE_GENERALS = 2;
+
+    private static class Entry {
+        Uri uri;
+        String path;
+        long size;
+    }
+
+    private TextView text;
+    private Button choose;
+    private Button skip;
+    private volatile boolean copying;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        float density = getResources().getDisplayMetrics().density;
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setGravity(Gravity.CENTER);
+        int padding = (int) (32 * density);
+        layout.setPadding(padding, padding, padding, padding);
+        text = new TextView(this);
+        text.setTextSize(18);
+        text.setGravity(Gravity.CENTER);
+        layout.addView(text, new LinearLayout.LayoutParams((int) (560 * density), LinearLayout.LayoutParams.WRAP_CONTENT));
+        choose = new Button(this);
+        layout.addView(choose, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        skip = new Button(this);
+        skip.setText(R.string.start_anyway);
+        skip.setOnClickListener(view -> startGame());
+        layout.addView(skip, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(layout);
+        setContentView(scroll);
+
+        if (findFolderWith("INIZH.big") != null)
+            startGame();
+        else
+            askFor(CHOOSE_ZERO_HOUR);
+    }
+
+    private void askFor(int step) {
+        boolean zeroHour = step == CHOOSE_ZERO_HOUR;
+        text.setText(zeroHour ? R.string.setup_text : R.string.setup_base_text);
+        choose.setText(zeroHour ? R.string.choose_zero_hour : R.string.choose_generals);
+        choose.setOnClickListener(view -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), step));
+        choose.setVisibility(View.VISIBLE);
+        skip.setVisibility(zeroHour ? View.GONE : View.VISIBLE);
+    }
+
+    private void startGame() {
+        choose.setVisibility(View.GONE);
+        skip.setVisibility(View.GONE);
+        text.setText("");
+        new Thread(() -> {
+            try {
+                // Every start: an update of the app may bring new ones.
+                copyAssets(getAssets(), "resources", new File(getFilesDir(), "resources"));
+            } catch (IOException e) {
+                fail(CHOOSE_ZERO_HOUR, getString(R.string.copy_failed, e.getMessage()));
+                return;
+            }
+            runOnUiThread(() -> {
+                startActivity(new Intent(this, GameActivity.class));
+                finish();
+            });
+        }).start();
+    }
+
+    private static void copyAssets(AssetManager assets, String from, File to) throws IOException {
+        String[] children = assets.list(from);
+        if (children != null && children.length > 0) {
+            to.mkdirs();
+            for (String child : children)
+                copyAssets(assets, from + "/" + child, new File(to, child));
+            return;
+        }
+        try (InputStream in = assets.open(from); OutputStream out = new FileOutputStream(to)) {
+            byte[] buffer = new byte[1 << 16];
+            for (int count; (count = in.read(buffer)) > 0; )
+                out.write(buffer, 0, count);
+        }
+    }
+
+    /** The folder itself or one directly inside it, like the game looks for it. */
+    private File findFolderWith(String name) {
+        File root = getExternalFilesDir(null);
+        if (hasFile(root, name))
+            return root;
+        File[] folders = root == null ? null : root.listFiles(File::isDirectory);
+        if (folders != null) {
+            for (File folder : folders) {
+                if (hasFile(folder, name))
+                    return folder;
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasFile(File folder, String name) {
+        String[] files = folder == null ? null : folder.list();
+        if (files != null) {
+            for (String file : files) {
+                if (file.equalsIgnoreCase(name))
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    protected void onActivityResult(int step, int result, Intent data) {
+        super.onActivityResult(step, result, data);
+        if (result != RESULT_OK || data == null || data.getData() == null || copying)
+            return;
+        Uri tree = data.getData();
+        copying = true;
+        choose.setVisibility(View.GONE);
+        skip.setVisibility(View.GONE);
+        text.setText(R.string.reading);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        new Thread(() -> copyGame(step, tree)).start();
+    }
+
+    private void copyGame(int step, Uri tree) {
+        boolean zeroHour = step == CHOOSE_ZERO_HOUR;
+        try {
+            List<Entry> files = new ArrayList<>();
+            list(tree, DocumentsContract.getTreeDocumentId(tree), "", files);
+
+            String marker = zeroHour ? "inizh.big" : "ini.big";
+            boolean found = false;
+            boolean baseGame = false;
+            long total = 0;
+            for (Entry file : files) {
+                String path = file.path.toLowerCase(Locale.ROOT);
+                found |= path.equals(marker);
+                baseGame |= path.equals("ini.big") || path.endsWith("/ini.big");
+                total += file.size;
+            }
+            if (!found) {
+                fail(step, getString(zeroHour ? R.string.not_zero_hour : R.string.not_generals));
+                return;
+            }
+
+            File root = getExternalFilesDir(null);
+            long free = root.getUsableSpace();
+            if (free < total + (200L << 20)) {
+                fail(step, getString(R.string.no_space, total >> 20, free >> 20));
+                return;
+            }
+
+            // The final name only appears when everything is there, so a broken copy never counts as the game.
+            File target = new File(root, zeroHour ? "Zero Hour" : "Generals");
+            File partial = new File(getExternalCacheDir(), "copy");
+            delete(partial);
+            long done = 0;
+            byte[] buffer = new byte[1 << 20];
+            for (Entry file : files) {
+                File out = new File(partial, file.path);
+                out.getParentFile().mkdirs();
+                long start = done;
+                try (InputStream in = getContentResolver().openInputStream(file.uri);
+                        OutputStream stream = new FileOutputStream(out)) {
+                    if (in == null)
+                        throw new IOException(file.path);
+                    long shown = -1;
+                    for (int count; (count = in.read(buffer)) > 0; ) {
+                        stream.write(buffer, 0, count);
+                        done += count;
+                        if (done >> 24 != shown) {
+                            shown = done >> 24;
+                            show(getString(R.string.copying, file.path, done >> 20, total >> 20));
+                        }
+                    }
+                }
+                if (file.size > 0 && done - start != file.size)
+                    throw new IOException(file.path);
+            }
+            delete(target);
+            if (!partial.renameTo(target))
+                throw new IOException(target.getPath());
+
+            boolean needsBase = zeroHour && !baseGame && findFolderWith("INI.big") == null;
+            runOnUiThread(() -> {
+                copying = false;
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                if (needsBase)
+                    askFor(CHOOSE_GENERALS);
+                else
+                    startGame();
+            });
+        } catch (Exception e) {
+            fail(step, getString(R.string.copy_failed, e.getMessage()));
+        }
+    }
+
+    private void list(Uri tree, String folder, String prefix, List<Entry> files) {
+        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, folder);
+        String[] columns = {
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE
+        };
+        List<String[]> folders = new ArrayList<>();
+        try (Cursor cursor = getContentResolver().query(children, columns, null, null, null)) {
+            while (cursor != null && cursor.moveToNext()) {
+                String name = cursor.getString(1);
+                // A storage provider can return any name; it must stay inside the target folder.
+                if (name == null || name.contains("/") || name.equals("..") || name.equals("."))
+                    continue;
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(cursor.getString(2))) {
+                    folders.add(new String[] { cursor.getString(0), prefix + name + "/" });
+                    continue;
+                }
+                String lower = name.toLowerCase(Locale.ROOT);
+                if (lower.endsWith(".exe") || lower.endsWith(".dll") || lower.endsWith(".msi") || lower.endsWith(".pdf"))
+                    continue;
+                Entry entry = new Entry();
+                entry.uri = DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(0));
+                entry.path = prefix + name;
+                entry.size = cursor.getLong(3);
+                files.add(entry);
+            }
+        }
+        for (String[] child : folders)
+            list(tree, child[0], child[1], files);
+    }
+
+    private static void delete(File file) {
+        File[] children = file.listFiles();
+        if (children != null) {
+            for (File child : children)
+                delete(child);
+        }
+        file.delete();
+    }
+
+    private void show(String message) {
+        runOnUiThread(() -> text.setText(message));
+    }
+
+    private void fail(int step, String message) {
+        runOnUiThread(() -> {
+            copying = false;
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            askFor(step);
+            text.setText(message);
+        });
+    }
+}

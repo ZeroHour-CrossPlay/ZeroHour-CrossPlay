@@ -58,5 +58,12 @@ void* CreateThread(void *lpSecure, size_t dwStackSize, start_routine lpStartAddr
 
 int TerminateThread(void *hThread, unsigned long dwExitCode)
 {
+#if defined(__ANDROID__)
+	// Android has no way to stop a thread from outside; threads end by themselves on shutdown.
+	(void)hThread;
+	(void)dwExitCode;
+	return 0;
+#else
 	return pthread_cancel((pthread_t)hThread);
+#endif
 }

@@ -1683,7 +1683,7 @@ Type scanType(const char* tokenString)
 
 	if constexpr (std::is_floating_point_v<Type>)
 	{
-#if defined(__APPLE__)
+#if defined(__APPLE__) || defined(__ANDROID__)
 		const std::string tokenStr(token.data() + tokenOffset, token.size() - tokenOffset);
 		char *end = nullptr;
 		errno = 0;

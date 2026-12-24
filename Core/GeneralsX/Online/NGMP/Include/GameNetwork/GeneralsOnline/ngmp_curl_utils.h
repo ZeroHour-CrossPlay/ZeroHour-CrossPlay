@@ -4,6 +4,7 @@
 #pragma once
 #include <string>
 #include <curl/curl.h>
+#include "Platform/PlatformCurl.h"
 
 namespace NGMP {
 namespace Internal {

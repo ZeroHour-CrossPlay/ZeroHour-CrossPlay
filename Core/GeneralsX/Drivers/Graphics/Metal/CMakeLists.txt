@@ -26,5 +26,5 @@ target_link_libraries(core_graphics_driver PRIVATE
     "-framework Metal"
     "-framework QuartzCore"
     "-framework Foundation"
-    "-framework AppKit"
+    "$<IF:$<PLATFORM_ID:iOS>,-framework UIKit,-framework AppKit>"
 )

@@ -30,6 +30,7 @@
 
 #include "GraphicsDriver/GpuSelection.h"
 #include "GraphicsDriver/GraphicsDriver.h"
+#include "Platform/PlatformMobile.h"
 
 #ifdef SAGE_USE_SDL3
 #include <SDL3/SDL.h>
@@ -731,6 +732,10 @@ struct VulkanBackend::Impl
 	std::vector<VkImageLayout> swapchainLayouts;
 	std::vector<VkSemaphore> renderFinishedSems;
 	bool swapchainOutOfDate = false;
+#if GX_ANDROID
+	unsigned int surfaceResumeCount = 0u;
+	bool surfaceLost = false;
+#endif
 
 	DepthTargetAllocation mainDepth;
 	VkImage msaaColorImage = VK_NULL_HANDLE;
@@ -1528,7 +1533,13 @@ struct VulkanBackend::Impl
 		{
 			sci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
 		}
+#if GX_ANDROID
+		// The game draws upright, so the display has to rotate the picture.
+		sci.preTransform = (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR)
+			? VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR : caps.currentTransform;
+#else
 		sci.preTransform = caps.currentTransform;
+#endif
 		sci.compositeAlpha = chosenAlpha;
 		sci.presentMode = chosenMode;
 		sci.clipped = VK_TRUE;
@@ -1659,6 +1670,28 @@ struct VulkanBackend::Impl
 	bool recreateSwapchain()
 	{
 		vk.vkDeviceWaitIdle(device);
+#if GX_ANDROID
+		// Android destroys the window of an app in the background; the old surface cannot be used again.
+		const unsigned int resumeCount = GeneralsX::Platform::Mobile::getResumeCount();
+		if (surfaceLost || resumeCount != surfaceResumeCount)
+		{
+			destroySwapchainObjects();
+			if (surface)
+			{
+				vk.vkDestroySurfaceKHR(instance, surface, nullptr);
+				surface = VK_NULL_HANDLE;
+			}
+			if (!SDL_Vulkan_CreateSurface(window, instance, nullptr, &surface))
+			{
+				surface = VK_NULL_HANDLE;
+				surfaceLost = true;
+				setError(std::string("SDL_Vulkan_CreateSurface failed: ") + SDL_GetError());
+				return false;
+			}
+			surfaceResumeCount = resumeCount;
+			surfaceLost = false;
+		}
+#endif
 		return createSwapchainObjects();
 	}
 
@@ -2711,6 +2744,16 @@ bool VulkanBackend::canSubmitFrame() const
 	{
 		return false;
 	}
+#if GX_ANDROID
+	if (GeneralsX::Platform::Mobile::isSuspended())
+	{
+		return false;
+	}
+	if (m_impl->surfaceLost || GeneralsX::Platform::Mobile::getResumeCount() != m_impl->surfaceResumeCount)
+	{
+		m_impl->swapchainOutOfDate = true;
+	}
+#endif
 	int pixW = 0;
 	int pixH = 0;
 	SDL_GetWindowSizeInPixels(m_impl->window, &pixW, &pixH);
@@ -4562,6 +4605,13 @@ bool VulkanBackend::beginPass(
 			slot.imageAvailableSem,
 			VK_NULL_HANDLE,
 			&m_impl->acquiredImageIndex);
+#if GX_ANDROID
+		if (acq == VK_ERROR_SURFACE_LOST_KHR)
+		{
+			m_impl->surfaceLost = true;
+			acq = VK_ERROR_OUT_OF_DATE_KHR;
+		}
+#endif
 		if (acq == VK_ERROR_OUT_OF_DATE_KHR)
 		{
 			if (!m_impl->recreateSwapchain())
@@ -4578,7 +4628,9 @@ bool VulkanBackend::beginPass(
 		}
 		if (acq == VK_SUBOPTIMAL_KHR)
 		{
+#if !GX_ANDROID // Always suboptimal in one of the two landscape positions, see preTransform
 			m_impl->swapchainOutOfDate = true;
+#endif
 		}
 		else if (acq != VK_SUCCESS)
 		{
@@ -5180,7 +5232,16 @@ bool VulkanBackend::present()
 		presentInfo.pImageIndices = &imgIdx;
 
 		const VkResult pres = m_impl->vk.vkQueuePresentKHR(m_impl->presentQueue, &presentInfo);
+#if GX_ANDROID
+		if (pres == VK_ERROR_SURFACE_LOST_KHR)
+		{
+			m_impl->surfaceLost = true;
+			m_impl->swapchainOutOfDate = true;
+		}
+		if (pres == VK_ERROR_OUT_OF_DATE_KHR)
+#else
 		if (pres == VK_ERROR_OUT_OF_DATE_KHR || pres == VK_SUBOPTIMAL_KHR)
+#endif
 		{
 			m_impl->swapchainOutOfDate = true;
 		}

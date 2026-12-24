@@ -1,0 +1,147 @@
+name: Build Android
+
+permissions:
+  contents: read
+
+on:
+  workflow_call:
+    inputs:
+      checkout_ref:
+        required: false
+        type: string
+        default: ""
+  workflow_dispatch:
+  push:
+    branches:
+      - mobile
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: generalsxzh
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.checkout_ref || github.ref }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup vcpkg
+        uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgGitCommitId: 'ffc071e0c08432c60c9b64f00334c0227667931b'
+
+      - name: Restore vcpkg binary cache
+        id: vcpkg_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ github.workspace }}/vcpkg-bincache
+          key: vcpkg-bincache-android-${{ hashFiles('vcpkg.json', 'cmake/ports/**', 'cmake/triplets/arm64-android.cmake') }}
+          restore-keys: |
+            vcpkg-bincache-android-
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ninja-build ccache autoconf autoconf-archive automake libtool pkg-config nasm python3
+          echo "ANDROID_NDK_HOME=${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}" >> "$GITHUB_ENV"
+          mkdir -p "$GITHUB_WORKSPACE/vcpkg-bincache" logs
+          echo "VCPKG_BINARY_SOURCES=clear;files,$GITHUB_WORKSPACE/vcpkg-bincache,readwrite" >> "$GITHUB_ENV"
+
+      - name: Cache ccache
+        uses: actions/cache@v5
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ccache-android-${{ github.sha }}
+          restore-keys: |
+            ccache-android-
+
+      - name: Configure
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          NGMP_DEFAULT_HOST: ${{ secrets.NGMP_DEFAULT_HOST }}
+          NGMP_SERVER_HOST: ${{ secrets.NGMP_DEFAULT_HOST }}
+          NGMP_SERVER_PORT: ${{ secrets.NGMP_SERVER_PORT }}
+          NGMP_USE_SSL: ${{ secrets.NGMP_USE_SSL }}
+          NGMP_WEB_PORTAL_URL: ${{ secrets.NGMP_WEB_PORTAL_URL }}
+          NGMP_MOTD_URL: ${{ secrets.NGMP_MOTD_URL }}
+        run: |
+          set -o pipefail
+          echo "NDK: $ANDROID_NDK_HOME"
+          cmake --preset android 2>&1 | tee logs/configure.log
+
+      # Also after a failure: every library that did build is kept for the next attempt.
+      - name: Save vcpkg binary cache
+        if: always() && steps.vcpkg_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/vcpkg-bincache
+          key: vcpkg-bincache-android-${{ hashFiles('vcpkg.json', 'cmake/ports/**', 'cmake/triplets/arm64-android.cmake') }}-${{ github.run_id }}
+
+      - name: Build
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+        run: |
+          set -o pipefail
+          cmake --build build/android --target z_generals generalsx_big -- -k 0 2>&1 | tee logs/build.log
+
+      - name: Collect the parts of the app
+        run: |
+          strip="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          stage="$GITHUB_WORKSPACE/build/apk"
+          mkdir -p "$stage/libs/arm64-v8a" "$stage/assets/resources/fonts" "$stage/res/mipmap-xxxhdpi"
+          "$strip" --strip-unneeded -o "$stage/libs/arm64-v8a/libmain.so" "$(find build/android/GeneralsMD -name libmain.so | head -1)"
+          "$strip" --strip-unneeded -o "$stage/libs/arm64-v8a/libSDL3.so" "$(find build/android/_deps -name libSDL3.so | head -1)"
+          cp assets/fonts/* "$stage/assets/resources/fonts/"
+          cp /etc/ssl/certs/ca-certificates.crt "$stage/assets/resources/cacert.pem"
+          cp build/android/generalsx.big "$stage/assets/resources/"
+          cp assets/generalsx-zh_icon.png "$stage/res/mipmap-xxxhdpi/ic_launcher.png"
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "$stage/libs/arm64-v8a/libmain.so" | grep NEEDED
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.12'
+
+      - name: Build APK
+        run: |
+          stage="$GITHUB_WORKSPACE/build/apk"
+          version=$(git describe --tags --abbrev=0 | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+' || echo dev)
+          gradle -p android assembleDebug --no-daemon \
+            -PnativeLibs="$stage/libs" -PgameAssets="$stage/assets" -PextraRes="$stage/res" \
+            -PsdlJava="$GITHUB_WORKSPACE/build/android/_deps/sdl3-src/android-project/app/src/main/java" \
+            -PversionCode="$GITHUB_RUN_NUMBER" -PversionName="$version"
+          cp android/app/build/outputs/apk/debug/app-debug.apk android-arm64-GeneralsXZH.apk
+          ls -lh android-arm64-GeneralsXZH.apk
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-logs-android
+          path: |
+            logs/
+            build/android/vcpkg-manifest-install.log
+            vcpkg/buildtrees/*/*.log
+          retention-days: 7
+
+      - name: Upload app
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-arm64-GeneralsXZH.apk
+          path: android-arm64-GeneralsXZH.apk
+          archive: false
+          retention-days: 14
+          if-no-files-found: error

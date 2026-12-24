@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ZeroHour CrossPlay</string>
+    <string name="setup_text">ZeroHour CrossPlay needs the files of your own copy of Command &amp; Conquer Generals Zero Hour.\n\nCopy the Zero Hour folder from your PC to this device (USB cable, SD card or cloud), then choose it here. The app makes its own copy, after that you can delete yours.</string>
+    <string name="setup_base_text">Zero Hour is copied. It also needs the files of the first game, and they were not in that folder.\n\nChoose the folder of Command &amp; Conquer Generals now.</string>
+    <string name="choose_zero_hour">Choose the Zero Hour folder</string>
+    <string name="choose_generals">Choose the Generals folder</string>
+    <string name="start_anyway">Start without it</string>
+    <string name="reading">Reading the folder…</string>
+    <string name="copying">Copying %1$s\n%2$d of %3$d MB</string>
+    <string name="not_zero_hour">INIZH.big is not in this folder. Choose the folder that contains the game\'s .big files.</string>
+    <string name="not_generals">INI.big is not in this folder. Choose the folder that contains the .big files of Generals.</string>
+    <string name="no_space">Not enough free space: %1$d MB needed, %2$d MB free.</string>
+    <string name="copy_failed">Copying failed: %1$s</string>
+</resources>

@@ -35,7 +35,15 @@
 #include <SDL3/SDL_metal.h>
 #endif
 
+#include <TargetConditionals.h>
+#if TARGET_OS_IPHONE
+#import <UIKit/UIKit.h>
+// GeneralsX @feature ClaudeCode 24/12/2026 The view inside another window is only for the map editor on macOS.
+#define GX_METAL_EMBEDDED_VIEW 0
+#else
 #import <AppKit/AppKit.h>
+#define GX_METAL_EMBEDDED_VIEW 1
+#endif
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
@@ -386,6 +394,9 @@ uint32_t fvfFlagsFromLayout(const RHI::GfxVertexLayout &layout)
 
 id<MTLDevice> selectBestMetalDevice()
 {
+#if TARGET_OS_IPHONE
+	return MTLCreateSystemDefaultDevice();
+#else
 	NSArray<id<MTLDevice>> *devices = MTLCopyAllDevices();
 	if (devices && [devices count] > 0)
 	{
@@ -423,6 +434,7 @@ id<MTLDevice> selectBestMetalDevice()
 		}
 	}
 	return MTLCreateSystemDefaultDevice();
+#endif
 }
 
 bool viewportsEqual(const RHI::GfxViewport &a, const RHI::GfxViewport &b)
@@ -499,7 +511,11 @@ struct MetalBackend::Impl
 #ifdef SAGE_USE_SDL3
 	SDL_MetalView metalView = nullptr;
 #endif
+#if GX_METAL_EMBEDDED_VIEW
 	NSView *embeddedMetalView = nil;
+#else
+	UIView *embeddedMetalView = nil;
+#endif
 	CAMetalLayer *metalLayer = nil;
 	id<MTLDevice> device = nil;
 	id<MTLCommandQueue> commandQueue = nil;
@@ -662,6 +678,7 @@ struct MetalBackend::Impl
 			int pixW = 0;
 			int pixH = 0;
 			float scale = 0.0f;
+#if GX_METAL_EMBEDDED_VIEW
 			if (embeddedMetalView)
 			{
 				if (embeddedMetalView.superview)
@@ -679,6 +696,7 @@ struct MetalBackend::Impl
 				scale = embeddedMetalView.window ? static_cast<float>(embeddedMetalView.window.backingScaleFactor) : 1.0f;
 			}
 			else
+#endif
 			{
 				SDL_GetWindowSizeInPixels(window, &pixW, &pixH);
 				scale = SDL_GetWindowDisplayScale(window);
@@ -1502,12 +1520,15 @@ bool MetalBackend::canSubmitFrame() const
 			return false;
 		}
 	}
+#if GX_METAL_EMBEDDED_VIEW
 	else if (m_impl->embeddedMetalView.window && m_impl->embeddedMetalView.window.isMiniaturized)
 	{
 		return false;
 	}
+#endif
 	int pixW = 0;
 	int pixH = 0;
+#if GX_METAL_EMBEDDED_VIEW
 	if (m_impl->embeddedMetalView)
 	{
 		const NSRect backingBounds = [m_impl->embeddedMetalView convertRectToBacking:m_impl->embeddedMetalView.bounds];
@@ -1519,7 +1540,9 @@ bool MetalBackend::canSubmitFrame() const
 			pixH = static_cast<int>(m_impl->swapchain.height);
 		}
 	}
-	else if (m_impl->window)
+	else
+#endif
+	if (m_impl->window)
 	{
 		SDL_GetWindowSizeInPixels(m_impl->window, &pixW, &pixH);
 	}
@@ -1563,7 +1586,8 @@ bool MetalBackend::initializeAdapter()
 			? static_cast<uint32_t>((std::min)(workingSet, uint64_t{ 2147483647ull }))
 			: (256u * 1024u * 1024u);
 
-		info.supportsBCCompression = true;
+		// Older iPads cannot read the game's texture format; the frontend unpacks it for them.
+		info.supportsBCCompression = TARGET_OS_IPHONE ? false : true;
 		if (@available(macOS 11.0, *))
 		{
 			if ([m_impl->device respondsToSelector:@selector(supportsBCTextureCompression)])
@@ -1576,6 +1600,9 @@ bool MetalBackend::initializeAdapter()
 		info.supportsZBias = true;
 		info.supportsBlendOp = true;
 		info.supportsBorderAddress = true;
+#if TARGET_OS_IPHONE
+		info.supportsBorderAddress = [m_impl->device supportsFamily:MTLGPUFamilyApple7] ? true : false;
+#endif
 		info.supportsGammaRamp = true;
 		info.supportsDot3 = true;
 		info.supportsSpecular = true;
@@ -1714,6 +1741,7 @@ bool MetalBackend::createDevice(const RHI::GfxSwapchainDesc &desc)
 			}
 			else
 			{
+#if GX_METAL_EMBEDDED_VIEW
 				id nativeObj = (__bridge id)desc.nativeWindow;
 				if ([nativeObj isKindOfClass:[NSView class]])
 				{
@@ -1728,6 +1756,7 @@ bool MetalBackend::createDevice(const RHI::GfxSwapchainDesc &desc)
 					m_impl->metalLayer = layer;
 					m_impl->window = nullptr;
 				}
+#endif
 			}
 		}
 
@@ -1762,7 +1791,9 @@ bool MetalBackend::createDevice(const RHI::GfxSwapchainDesc &desc)
 		m_impl->metalLayer.device = m_impl->device;
 		m_impl->metalLayer.pixelFormat = MTLPixelFormatBGRA8Unorm;
 		m_impl->metalLayer.framebufferOnly = NO;
+#if !TARGET_OS_IPHONE
 		m_impl->metalLayer.displaySyncEnabled = (desc.presentInterval != 0u) ? YES : NO;
+#endif
 		m_impl->drawablePixW = m_impl->swapchain.width;
 		m_impl->drawablePixH = m_impl->swapchain.height;
 		m_impl->drawableSizeInitialized = false;
@@ -2011,7 +2042,9 @@ bool MetalBackend::resetDevice(const RHI::GfxSwapchainDesc &desc)
 		if (!m_impl->swapchain.height) m_impl->swapchain.height = 768u;
 		if (m_impl->metalLayer)
 		{
+#if !TARGET_OS_IPHONE
 			m_impl->metalLayer.displaySyncEnabled = (desc.presentInterval != 0u) ? YES : NO;
+#endif
 		}
 		m_impl->targetWidth = m_impl->swapchain.width;
 		m_impl->targetHeight = m_impl->swapchain.height;

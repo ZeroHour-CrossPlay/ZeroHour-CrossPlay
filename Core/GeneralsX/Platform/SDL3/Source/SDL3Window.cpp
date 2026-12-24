@@ -27,6 +27,7 @@
 #if defined(SAGE_USE_SDL3) || !defined(_WIN32)
 
 #include "Platform/PlatformWindow.h"
+#include "Platform/PlatformMobile.h"
 #include "SDL3Platform/SDL3SplashScreen.h"
 #include "AudioDriver/AudioDriver.h"
 #include "GraphicsDriver/GraphicsDriver.h"
@@ -140,6 +141,9 @@ bool initializeWindow(const WindowInitConfig &config, void **outNativeWindowHand
 	{
 		fprintf(stderr, "INFO: Initializing SDL3 video subsystem...\n");
 	}
+#if GX_MOBILE
+	Mobile::setSdlHints();
+#endif
 	if (!SDL_InitSubSystem(initFlags))
 	{
 		fprintf(stderr, "FATAL: Failed to initialize SDL3: %s\n", SDL_GetError());
@@ -161,6 +165,10 @@ bool initializeWindow(const WindowInitConfig &config, void **outNativeWindowHand
 		windowFlags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN;
 	}
 	const GeneralsX::Graphics::GraphicsDriverCaps &gfxCaps = GeneralsX::Graphics::getActiveGraphicsDriverCaps();
+#if GX_MOBILE
+	windowFlags |= SDL_WINDOW_FULLSCREEN;
+	windowFlags &= ~SDL_WINDOW_HIDDEN;
+#endif
 
 	TheSDL3Window = SDL_CreateWindow(title, config.width, config.height, windowFlags);
 	if (!TheSDL3Window)
@@ -234,7 +242,7 @@ bool initializeWindow(const WindowInitConfig &config, void **outNativeWindowHand
 	fprintf(stderr, "INFO: SDL3 window created successfully\n");
 #endif
 
-	if (config.showSplashOnInit && gfxCaps.supportsSplashScreen)
+	if (config.showSplashOnInit && gfxCaps.supportsSplashScreen && !GX_MOBILE)
 	{
 		gx::SDL3SplashScreen::show(title);
 	}
@@ -310,6 +318,14 @@ void applyWindowMode(bool windowed, int renderWidth, int renderHeight)
 	{
 		return;
 	}
+
+#if GX_MOBILE
+	// The system decides the size: always the whole screen.
+	(void)windowed;
+	(void)renderWidth;
+	(void)renderHeight;
+	return;
+#endif
 
 #if defined(__EMSCRIPTEN__)
 	if (!SDL_SetWindowSize(TheSDL3Window, renderWidth, renderHeight))

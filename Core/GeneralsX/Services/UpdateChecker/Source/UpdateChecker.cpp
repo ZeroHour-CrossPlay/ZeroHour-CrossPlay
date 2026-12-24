@@ -29,6 +29,7 @@
 #include "gitinfo.h"
 
 #include <curl/curl.h>
+#include "Platform/PlatformCurl.h"
 
 #include <atomic>
 #include <cstdlib>

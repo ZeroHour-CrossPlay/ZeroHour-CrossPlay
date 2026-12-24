@@ -30,6 +30,7 @@
 #if defined(SAGE_USE_SDL3) || !defined(_WIN32)
 
 #include "SDL3Platform/SDL3GameEngine.h"
+#include "Platform/PlatformMobile.h"
 #include "AudioDriver/AudioDriver.h"
 #include "Common/AudioSettings.h"
 #include "Common/GameAudio.h"
@@ -191,6 +192,9 @@ void SDL3GameEngine::init(void)
 	m_IsActive = true;
 
 	fprintf(stderr, "INFO: SDL3GameEngine using pre-initialized window\n");
+#if GX_MOBILE
+	GeneralsX::Platform::Mobile::installLifecycleWatcher();
+#endif
 
 	// Call parent init to initialize game subsystems
 	GameEngine::init();
@@ -216,6 +220,15 @@ void SDL3GameEngine::reset(void)
 void SDL3GameEngine::update(void)
 {
 	pollSDL3Events();
+#if GX_MOBILE
+	// GeneralsX @feature ClaudeCode 24/12/2026 The system takes the screen away while another app is in front.
+	// Drawing then crashes or hangs, so the game waits.
+	if (GeneralsX::Platform::Mobile::isSuspended())
+	{
+		SDL_Delay(50);
+		return;
+	}
+#endif
 	GameEngine::update();
 }
 
@@ -332,6 +345,13 @@ void SDL3GameEngine::pollSDL3Events(void)
 
 			case SDL_EVENT_KEY_DOWN:
 			case SDL_EVENT_KEY_UP:
+#if GX_MOBILE
+				// The back gesture of Android opens the menu like Escape.
+				if (event.key.scancode == SDL_SCANCODE_AC_BACK) {
+					event.key.scancode = SDL_SCANCODE_ESCAPE;
+					event.key.key = SDLK_ESCAPE;
+				}
+#endif
 				// Fighter19 pattern: direct addSDLEvent() call
 				// GeneralsX @refactor felipebraz 16/02/2026 Simplified event routing
 				if (TheKeyboard) {
@@ -350,6 +370,13 @@ void SDL3GameEngine::pollSDL3Events(void)
 			case SDL_EVENT_MOUSE_BUTTON_DOWN:
 			case SDL_EVENT_MOUSE_BUTTON_UP:
 			case SDL_EVENT_MOUSE_WHEEL:
+#if GX_MOBILE
+				// The touch controls send their own mouse input. A real mouse or trackpad works as usual.
+				if ((event.type == SDL_EVENT_MOUSE_MOTION && event.motion.which == SDL_TOUCH_MOUSEID) ||
+					((event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP) && event.button.which == SDL_TOUCH_MOUSEID)) {
+					break;
+				}
+#endif
 				// Fighter19 pattern: direct addSDLEvent() call with raw SDL_Event
 				// GeneralsX @refactor felipebraz 16/02/2026 Simplified event routing
 				if (TheMouse) {
@@ -364,6 +391,15 @@ void SDL3GameEngine::pollSDL3Events(void)
 				handleWindowEvent(event.window);
 				break;
 
+#if GX_MOBILE
+			case SDL_EVENT_FINGER_DOWN:
+			case SDL_EVENT_FINGER_MOTION:
+			case SDL_EVENT_FINGER_UP:
+			case SDL_EVENT_FINGER_CANCELED:
+				GeneralsX::Platform::Mobile::handleTouchEvent(dynamic_cast<SDL3Mouse*>(TheMouse), m_SDLWindow, event);
+				break;
+#endif
+
 			default:
 				// Ignore other events for now
 				break;
@@ -371,6 +407,10 @@ void SDL3GameEngine::pollSDL3Events(void)
 
 		updateTextInputState();
 	}
+
+#if GX_MOBILE
+	GeneralsX::Platform::Mobile::updateTouch(dynamic_cast<SDL3Mouse*>(TheMouse), m_SDLWindow);
+#endif
 }
 
 // GeneralsX @bugfix felipebraz 01/04/2026 Enable SDL text input only while an entry gadget owns focus.
