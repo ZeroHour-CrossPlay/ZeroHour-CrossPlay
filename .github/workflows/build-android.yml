@@ -118,15 +118,24 @@ jobs:
           "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -d "$stage/libs/arm64-v8a/libmain.so" | grep NEEDED
 
       - name: Build APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/android.p12"
+            base64 -d <<< "$ANDROID_KEYSTORE_BASE64" > "$ANDROID_KEYSTORE_FILE"
+            trap 'rm -f "$ANDROID_KEYSTORE_FILE"' EXIT
+          fi
           stage="$GITHUB_WORKSPACE/build/apk"
           version=$(git describe --tags --abbrev=0 | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+' || echo dev)
-          gradle -p android assembleDebug --no-daemon \
+          gradle -p android assembleRelease --no-daemon \
             -PnativeLibs="$stage/libs" -PgameAssets="$stage/assets" -PextraRes="$stage/res" \
             -PsdlJava="$GITHUB_WORKSPACE/build/android/_deps/sdl3-src/android-project/app/src/main/java" \
             -PversionCode="$GITHUB_RUN_NUMBER" -PversionName="$version"
-          cp android/app/build/outputs/apk/debug/app-debug.apk android-arm64-GeneralsXZH.apk
+          cp android/app/build/outputs/apk/release/app-release.apk android-arm64-GeneralsXZH.apk
           ls -lh android-arm64-GeneralsXZH.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs android-arm64-GeneralsXZH.apk
 
       - name: Upload logs
         if: always()

@@ -19,6 +19,23 @@ android {
         versionName = project.findProperty('versionName') ?: 'dev'
         ndk { abiFilters 'arm64-v8a' }
     }
+    // The permanent key, from the secrets of the repository. Without it (a fork, a build at home) the app
+    // is signed with a throw-away key: it runs, but does not install over a released one.
+    def keystore = System.getenv('ANDROID_KEYSTORE_FILE')
+    signingConfigs {
+        if (keystore) {
+            permanent {
+                storeFile = file(keystore)
+                storeType = 'PKCS12'
+                storePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias = 'zerohour'
+                keyPassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release { signingConfig = keystore ? signingConfigs.permanent : signingConfigs.debug }
+    }
     sourceSets.main {
         java.srcDirs += project.findProperty('sdlJava') ?: []
         jniLibs.srcDirs = [project.findProperty('nativeLibs') ?: 'libs']
