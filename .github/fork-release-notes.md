@@ -10,7 +10,7 @@ All players need this release, otherwise matches with AI players go out of sync.
 
 ## New in 1.6.15
 
-- **New name: ZeroHour CrossPlay.** The project moves to https://github.com/ZeroHour-CrossPlay. This release looks for updates there by itself and falls back to the old address until something is published. Older versions update to this release first, then follow along. Your game folder, settings and saves stay as they are.
+- **New name: ZeroHour CrossPlay.** The project moves to https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay. This release looks for updates there by itself and falls back to the old address until something is published. Older versions update to this release first, then follow along. Your game folder, settings and saves stay as they are.
 - **Network games:** players with different releases can no longer join each other. Since 1.6.4 the game let them in, and matches with AI players then went out of sync.
 - **Online lobbies:** the chat names players who seem to have a different version, and the host sees who is missing when pressing Start.
 - **"Update Required" opens the download page** instead of a page with raw data.

@@ -423,10 +423,19 @@ int SDLCALL workerThread(void *)
 
 bool parseRelease(const char *tag, int out[6])
 {
-	// "1.6.14-bluejanis-2026-12-23" before the project moved, "1.7.0-crossplay-2027-01-05" since.
+	// "1.6.14-bluejanis-2026-12-23" before the project moved, "1.6.16-crossplay-2026-12-24" after it,
+	// and just "1.6.18" once every install reads that form.
 	int used = 0;
 	char name[16];
-	if (!tag || sscanf(tag, "%d.%d.%d-%15[a-z]-%d-%d-%d%n", &out[0], &out[1], &out[2], name, &out[3], &out[4], &out[5], &used) != 7)
+	if (!tag)
+		return false;
+	if (sscanf(tag, "%d.%d.%d%n", &out[0], &out[1], &out[2], &used) == 3 && tag[used] == '\0')
+	{
+		out[3] = out[4] = out[5] = 0;
+		return true;
+	}
+	used = 0;
+	if (sscanf(tag, "%d.%d.%d-%15[a-z]-%d-%d-%d%n", &out[0], &out[1], &out[2], name, &out[3], &out[4], &out[5], &used) != 7)
 		return false;
 	if (strcmp(name, "bluejanis") != 0 && strcmp(name, "crossplay") != 0)
 		return false;

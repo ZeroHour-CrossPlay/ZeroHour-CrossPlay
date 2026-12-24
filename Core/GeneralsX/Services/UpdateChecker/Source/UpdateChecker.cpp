@@ -94,8 +94,8 @@ static size_t curlWriteCallback(char* ptr, size_t size, size_t nmemb, void* user
 {
     std::string* body = static_cast<std::string*>(userdata);
     const size_t total = size * nmemb;
-    // Guard against enormous responses (GitHub API is < 32 KB in practice)
-    if (body->size() + total > 65536)
+    // Guard against enormous responses. The release notes are part of it: 39 KB with 1.6.16.
+    if (body->size() + total > 4 * 1024 * 1024)
         return 0; // signal error to curl
     body->append(ptr, total);
     return total;
