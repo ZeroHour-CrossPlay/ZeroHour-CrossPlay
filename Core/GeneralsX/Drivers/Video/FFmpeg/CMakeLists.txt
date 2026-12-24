@@ -12,6 +12,10 @@ if(RTS_BUILD_OPTION_FFMPEG)
         # The module that vcpkg installs with its static FFmpeg.
         find_package(FFMPEG REQUIRED)
         set(_FFMPEG_TARGET_OR_LIBS ${FFMPEG_LIBRARIES})
+        if(GX_IOS)
+            list(APPEND _FFMPEG_TARGET_OR_LIBS
+                "-framework VideoToolbox" "-framework CoreMedia" "-framework CoreVideo" "-framework AudioToolbox" "-framework Security")
+        endif()
     else()
         find_package(PkgConfig REQUIRED)
         pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavcodec libavformat libavutil libswscale)
