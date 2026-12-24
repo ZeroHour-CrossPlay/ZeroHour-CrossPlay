@@ -2,6 +2,12 @@
 
 Changes in released versions, newest first. The notes of the next release are in [.github/fork-release-notes.md](.github/fork-release-notes.md).
 
+## 1.6.17
+
+- **The name ZeroHour CrossPlay everywhere.** The main menu button and options, the online login, the default lobby name, the Linux and macOS app and its icon no longer say GeneralsX or Generals Online. The names of the downloads, the exe and your game folders stay.
+- **The update button** in the main menu looks like the other buttons, its text stays inside, and one click installs the update and restarts the game. Click it during the download and it does so as soon as the download is done.
+- **Shorter version names.** From 1.6.18 on, releases are only named by their number. Versions before 1.6.17 cannot read that form, so install this release first.
+
 ## 1.6.16
 
 - **Our own online server.** Online games now run over https://zerohour.tigerware.eu, with a Discord login. Ratings start fresh there. The page also has install steps for Windows, macOS and Linux.
