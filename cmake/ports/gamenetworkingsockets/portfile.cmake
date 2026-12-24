@@ -7,6 +7,7 @@ vcpkg_from_github(
     PATCHES
         gns_ice_thinker_loop.patch
         gns_ice_relay.patch
+        gns_mobile.patch
 )
 
 vcpkg_check_features(

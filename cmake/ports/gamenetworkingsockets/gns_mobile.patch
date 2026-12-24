@@ -1,0 +1,54 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5b00711..0e6ab1b 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -155,6 +155,10 @@ function(set_target_common_gns_properties TGT)
+ 		target_compile_definitions(${TGT} PUBLIC LINUX)
+ 	elseif(CMAKE_SYSTEM_NAME MATCHES Darwin)
+ 		target_compile_definitions(${TGT} PUBLIC OSX)
++	elseif(CMAKE_SYSTEM_NAME MATCHES Android)
++		target_compile_definitions(${TGT} PRIVATE ANDROID)
++	elseif(CMAKE_SYSTEM_NAME MATCHES iOS)
++		target_compile_definitions(${TGT} PRIVATE IOS)
+ 	elseif(CMAKE_SYSTEM_NAME MATCHES FreeBSD)
+ 		target_compile_definitions(${TGT} PUBLIC FREEBSD)
+ 	elseif(CMAKE_SYSTEM_NAME MATCHES OpenBSD)
+diff --git a/src/public/tier0/platform_sockets.h b/src/public/tier0/platform_sockets.h
+index 917bf17..c80ee15 100644
+--- a/src/public/tier0/platform_sockets.h
++++ b/src/public/tier0/platform_sockets.h
+@@ -87,7 +87,7 @@ typedef char SteamNetworkingErrMsg[ 1024 ];
+ 	#include <poll.h>
+ 	#include <errno.h>
+ 
+-	#if !IsAndroid()
++	#if !IsAndroid() || __ANDROID_API__ >= 24
+ 		#include <ifaddrs.h>
+ 	#endif
+ 	#include <net/if.h>
+diff --git a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_socketthread.cpp b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_socketthread.cpp
+index d7dd408..599c641 100644
+--- a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_socketthread.cpp
++++ b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_socketthread.cpp
+@@ -4221,7 +4221,7 @@ bool GetLocalAddresses( CUtlVector<LocalAddress_t> *pAddrs )
+     free( pAddrInfo );
+ 	return true;
+ 
+-#elif IsPosix() && !IsPlaystation() && !IsAndroid() && !IsNintendoSwitch()
++#elif IsPosix() && !IsPlaystation() && ( !IsAndroid() || __ANDROID_API__ >= 24 ) && !IsNintendoSwitch()
+ 
+ 	ifaddrs *pMyAddrInfo = NULL;
+ 	int r = getifaddrs( &pMyAddrInfo );
+diff --git a/src/tier0/dbg.cpp b/src/tier0/dbg.cpp
+index f794c1e..bbc3259 100644
+--- a/src/tier0/dbg.cpp
++++ b/src/tier0/dbg.cpp
+@@ -119,7 +119,7 @@ bool Plat_IsInDebugSession()
+ 	return (nTracePid != 0);
+ #elif IsPlaystation()
+ 	// NDA material
+-#elif IsNintendoSwitch()
++#elif IsNintendoSwitch() || IsAndroid() || IsIOS()
+ 	return false;
+ #else
+ 	#error "HALP"
