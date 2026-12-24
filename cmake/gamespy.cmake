@@ -15,6 +15,10 @@ FetchContent_Declare(
 
 if(SAGE_USE_GAMESPY)
     FetchContent_MakeAvailable(gamespy)
+    if(ANDROID)
+        # Android cannot stop a thread from outside. The game only does that on shutdown.
+        target_compile_options(gscommon PRIVATE "-Dpthread_cancel(thread)=0")
+    endif()
 else()
     # GeneralsX @build Codex 04/08/2026 Preserve shared data declarations without linking unsupported browser sockets.
     FetchContent_GetProperties(gamespy)
