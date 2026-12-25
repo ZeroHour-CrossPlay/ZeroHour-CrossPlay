@@ -53,7 +53,14 @@ jobs:
       - name: Install Dependencies
         run: |
           export HOMEBREW_NO_AUTO_UPDATE=1
-          brew install ninja ccache autoconf autoconf-archive automake libtool pkg-config nasm make
+          # Ninja and pkgconf are already there.
+          brew install autoconf autoconf-archive automake libtool nasm make
+          # Homebrew has no ready ccache for Intel Macs and would build it and all it needs, for more than half an hour.
+          curl -fsSL -o "$RUNNER_TEMP/ccache.tar.gz" https://github.com/ccache/ccache/releases/download/v4.14.4/ccache-4.14.4-darwin.tar.gz
+          echo "de1429cbcd37d761c5b01153aa99f6f7df7b9a6796d0bd6661bea72782954c72  $RUNNER_TEMP/ccache.tar.gz" | shasum -a 256 -c
+          mkdir "$RUNNER_TEMP/ccache" && tar xzf "$RUNNER_TEMP/ccache.tar.gz" -C "$RUNNER_TEMP/ccache" --strip-components 1
+          "$RUNNER_TEMP/ccache/ccache" --version | head -1
+          echo "$RUNNER_TEMP/ccache" >> "$GITHUB_PATH"
           # vcpkg uses "make --trace" for iOS, which Apple's old make does not know.
           echo "$(brew --prefix)/opt/make/libexec/gnubin" >> "$GITHUB_PATH"
           mkdir -p "$GITHUB_WORKSPACE/vcpkg-bincache" logs

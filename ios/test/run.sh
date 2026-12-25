@@ -101,6 +101,7 @@ sleep 5; shot 4-again
 
 echo "== 5. The page behind the code"
 serve
-xcrun simctl openurl "$device" "$address"
+# The first start of Safari can take longer than simctl waits.
+for _ in 1 2 3; do xcrun simctl openurl "$device" "$address" && break; sleep 10; done
 sleep 8; shot 5-page
 echo "PASSED"
