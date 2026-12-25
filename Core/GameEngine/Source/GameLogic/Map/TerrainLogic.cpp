@@ -2926,7 +2926,8 @@ void TerrainLogic::xfer( Xfer *xfer )
 {
 
 	// version
-	const XferVersion currentVersion = 2;
+	// 3: GeneralsX - computed waypoints
+	const XferVersion currentVersion = 3;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -3006,6 +3007,100 @@ void TerrainLogic::xfer( Xfer *xfer )
 
 	}
 
+	if( version >= 3 )
+		xferComputedWaypoints( xfer );
+
+}
+
+// ------------------------------------------------------------------------------------------------
+void TerrainLogic::addComputedWaypoint( Waypoint *way )
+{
+	Waypoint *before = nullptr;
+	Waypoint *after = m_waypointListHead;
+	while( after && after->getID() < FIRST_COMPUTED_WAYPOINT )
+	{
+		before = after;
+		after = after->getNext();
+	}
+	way->setNext( after );
+	if( before )
+		before->setNext( way );
+	else
+		m_waypointListHead = way;
+}
+
+// ------------------------------------------------------------------------------------------------
+/** Units and teams remember their waypoint by ID. The ones computed while a save loads can differ, because
+	* the buildings are not on the map yet by then, so the ones of the match replace them. */
+// ------------------------------------------------------------------------------------------------
+void TerrainLogic::xferComputedWaypoints( Xfer *xfer )
+{
+	std::vector<Waypoint *> computed;
+	Waypoint *lastOfMap = nullptr;
+	for( Waypoint *way = m_waypointListHead; way; way = way->getNext() )
+	{
+		if( way->getID() >= FIRST_COMPUTED_WAYPOINT )
+			computed.push_back( way );
+		else
+			lastOfMap = way;
+	}
+	const Bool loading = xfer->getXferMode() == XFER_LOAD;
+	if( loading )
+	{
+		if( lastOfMap )
+			lastOfMap->setNext( nullptr );
+		else
+			m_waypointListHead = nullptr;
+		for( Waypoint *way : computed )
+			deleteInstance( way );
+	}
+
+	Int count = (Int)computed.size();
+	xfer->xferInt( &count );
+	computed.resize( count );
+	for( Waypoint *&way : computed )
+	{
+		UnsignedInt id = loading ? 0 : way->getID();
+		AsciiString name = loading ? AsciiString::TheEmptyString : way->getName();
+		Coord3D location = {};
+		AsciiString labels[ 3 ];
+		if( !loading )
+		{
+			location = *way->getLocation();
+			labels[ 0 ] = way->getPathLabel1();
+			labels[ 1 ] = way->getPathLabel2();
+			labels[ 2 ] = way->getPathLabel3();
+		}
+		xfer->xferUnsignedInt( &id );
+		xfer->xferAsciiString( &name );
+		xfer->xferCoord3D( &location );
+		for( AsciiString &label : labels )
+			xfer->xferAsciiString( &label );
+		if( loading )
+			way = newInstance( Waypoint )( (WaypointID)id, name, &location, labels[ 0 ], labels[ 1 ], labels[ 2 ], FALSE );
+	}
+
+	std::map<UnsignedInt, Waypoint *> byID;
+	for( Waypoint *way : computed )
+		byID[ way->getID() ] = way;
+	for( Waypoint *way : computed )
+	{
+		Int links = way->getNumLinks();
+		xfer->xferInt( &links );
+		for( Int i = 0; i < links; ++i )
+		{
+			UnsignedInt id = loading ? 0 : way->getLink( i )->getID();
+			xfer->xferUnsignedInt( &id );
+			if( loading && byID.count( id ) )
+				way->addLink( byID[ id ] );
+		}
+	}
+
+	if( loading )
+	{
+		for( size_t i = computed.size(); i > 0; --i )
+			addComputedWaypoint( computed[ i - 1 ] );
+	}
 }
 
 // ------------------------------------------------------------------------------------------------

@@ -61,7 +61,7 @@ const Real OUTER_PERIMETER_SHARE = 0.54f;
 const Real INNER_PERIMETER_MOST = 800.0f;
 const Real OUTER_PERIMETER_MOST = 1000.0f;
 const Real COMBAT_ZONE_SHARE = 1.2f;
-const UnsignedInt FIRST_COMPUTED_WAYPOINT = 900000;
+const UnsignedInt FIRST_COMPUTED_WAYPOINT = TerrainLogic::FIRST_COMPUTED_WAYPOINT;
 
 std::vector<const PolygonTrigger *> s_computed;
 Bool s_missing[MAX_STARTS + 1][3];
@@ -114,7 +114,14 @@ void addCircle(const char *name, const Coord3D &center, Real radius)
 		area->addPoint(p);
 	}
 	area->setTriggerName(name);
-	PolygonTrigger::addPolygonTrigger(area);
+	// Last in the list: an object remembers only a few of the areas it is in, and the map's own scripts need theirs.
+	PolygonTrigger *last = PolygonTrigger::getFirstPolygonTrigger();
+	while (last && last->getNext())
+		last = last->getNext();
+	if (last)
+		last->setNextPoly(area);
+	else
+		PolygonTrigger::addPolygonTrigger(area);
 	s_computed.push_back(area);
 }
 
@@ -456,7 +463,6 @@ Real arrival(const std::vector<Coord3D> &way, const Coord3D &home, const Coord3D
 	return norms > 0.0f ? (ax * hx + ay * hy) / norms : 1.0f;
 }
 
-/// Lays a directed waypoint path along the points, under up to three labels.
 void addWay(const std::vector<Coord3D> &points, const AsciiString labels[3])
 {
 	Waypoint *previous = nullptr;
@@ -494,7 +500,7 @@ Int sideOf(const std::vector<Coord3D> &way, const std::vector<Coord3D> &shortest
 	return cross >= 0.0f ? 1 : -1;
 }
 
-const char *tag(Bool center, Bool flank, Bool backdoor)
+const char *qaRouteTag(Bool center, Bool flank, Bool backdoor)
 {
 	static const char *const TAGS[] = { "-", "B", "F", "FB", "C", "CB", "CF", "CFB" };
 	return TAGS[(center ? 4 : 0) + (flank ? 2 : 0) + (backdoor ? 1 : 0)];
@@ -546,12 +552,12 @@ void labelRoutes(const std::vector<Route> &routes, Bool reversed, const Coord3D 
 		printf("GX_MAPAI routes to=%d ways=%d", targetStart, (Int)routes.size());
 		for (size_t r = 0; r < routes.size(); ++r)
 			printf(" %.0f/%.2f%s", routes[r].length, arrival(ways[r], home, target),
-				tag(r == chosen[0], r == chosen[1], r == chosen[2]));
+				qaRouteTag(r == chosen[0], r == chosen[1], r == chosen[2]));
 		printf("\n");
 	}
 }
 
-void report(const char *when)
+void qaReport(const char *when)
 {
 	if (!getenv("GX_QA_MAP_AI_STATS"))
 		return;
@@ -621,36 +627,35 @@ void report(const char *when)
 	fflush(stdout);
 }
 
-/// The approach paths each base lacks, along the ways the ground offers. While the map loads: the pathfinder's map
-/// already holds the terrain, the bridges and every building, start ones included.
+/// The approach paths each base lacks, along the ways the ground offers. While the map loads: in a new game the
+/// pathfinder's map already holds the terrain, the bridges and every building, start ones included. A loaded game
+/// gets the ways of its save instead (TerrainLogic::xferComputedWaypoints).
 void layApproachPaths(const Coord3D starts[])
 {
 	const clock_t began = clock();
 	std::vector<std::pair<Int, Int> > pairs;
-	{
-		// Only the bases someone starts in get ways in: an eight-player map played one on one needs two.
-		Bool taken[MAX_STARTS + 1] = {};
-		for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i) {
-			Player *player = ThePlayerList->getNthPlayer(i);
-			const Int start = player && player->isPlayableSide() ? player->getMpStartIndex() + 1 : 0;
-			if (start >= 1 && start <= MAX_STARTS && startOf(start))
-				taken[start] = TRUE;
-		}
-		for (Int s = 1; s <= MAX_STARTS; ++s) {
-			for (Int k = 0; k < 3; ++k) {
-				AsciiString label;
-				label.format("%s%d", APPROACHES[k], s);
-				s_missing[s][k] = taken[s] && !hasPath(label);
-			}
-		}
-		for (Int a = 1; a <= MAX_STARTS; ++a)
-			for (Int b = a + 1; b <= MAX_STARTS; ++b)
-				if (taken[a] && taken[b] && (s_missing[a][0] || s_missing[a][1] || s_missing[a][2] || s_missing[b][0] || s_missing[b][1] || s_missing[b][2]))
-					pairs.push_back(std::make_pair(a, b));
-		if (pairs.empty())
-			return;
-		buildCoarseMap();
+	// Only the bases someone starts in get ways in: an eight-player map played one on one needs two.
+	Bool taken[MAX_STARTS + 1] = {};
+	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i) {
+		Player *player = ThePlayerList->getNthPlayer(i);
+		const Int start = player && player->isPlayableSide() ? player->getMpStartIndex() + 1 : 0;
+		if (start >= 1 && start <= MAX_STARTS && startOf(start))
+			taken[start] = TRUE;
 	}
+	for (Int s = 1; s <= MAX_STARTS; ++s) {
+		for (Int k = 0; k < 3; ++k) {
+			AsciiString label;
+			label.format("%s%d", APPROACHES[k], s);
+			s_missing[s][k] = taken[s] && !hasPath(label);
+		}
+	}
+	for (Int a = 1; a <= MAX_STARTS; ++a)
+		for (Int b = a + 1; b <= MAX_STARTS; ++b)
+			if (taken[a] && taken[b] && (s_missing[a][0] || s_missing[a][1] || s_missing[a][2] || s_missing[b][0] || s_missing[b][1] || s_missing[b][2]))
+				pairs.push_back(std::make_pair(a, b));
+	if (pairs.empty())
+		return;
+	buildCoarseMap();
 	for (size_t p = 0; p < pairs.size(); ++p) {
 		// One search serves both directions: the ways from a to b, walked backwards, lead from b to a.
 		const Int a = pairs[p].first, b = pairs[p].second;
@@ -681,7 +686,7 @@ void layApproachPaths(const Coord3D starts[])
 	if (getenv("GX_QA_MAP_AI_STATS"))
 		printf("GX_MAPAI pairs=%d ms=%ld searches=%d grid=%dx%d\n", (Int)pairs.size(), (long)((clock() - began) * 1000 / CLOCKS_PER_SEC),
 			s_searches, s_map.width, s_map.height);
-	report("paths");
+	qaReport("paths");
 }
 }
 
@@ -695,14 +700,36 @@ void AISkirmishMapData::addSkirmishSides()
 			ai = TRUE;
 	if (!ai)
 		return;
-	for (Int i = 0; i < TheSidesList->getNumSides(); ++i)
-		if (TheSidesList->getSideInfo(i)->getDict()->getAsciiString(TheKey_playerName).startsWith("Skirmish"))
+	for (Int i = 0; i < TheSidesList->getNumSides(); ++i) {
+		SidesInfo *side = TheSidesList->getSideInfo(i);
+		if (side->getDict()->getAsciiString(TheKey_playerName).startsWith("Skirmish"))
 			return;
-	// As a map made for skirmish carries them: SkirmishAmerica for FactionAmerica, each with its default team.
+		// A map with AI scripts of its own keeps them: the standard ones only load when no side has any.
+		ScriptList *scripts = side->getScriptList();
+		if (side->getDict()->getAsciiString(TheKey_playerFaction) != "FactionCivilian" && scripts && (scripts->getScript() || scripts->getScriptGroup()))
+			return;
+	}
+	std::vector<const PlayerTemplate *> factions;
 	for (Int t = 0; t < ThePlayerTemplateStore->getPlayerTemplateCount(); ++t) {
 		const PlayerTemplate *faction = ThePlayerTemplateStore->getNthPlayerTemplate(t);
-		if (!faction || !faction->isPlayableSide() || !faction->getName().startsWith("Faction") || TheSidesList->getNumSides() >= MAX_PLAYER_COUNT)
-			continue;
+		if (faction && faction->isPlayableSide() && faction->getName().startsWith("Faction"))
+			factions.push_back(faction);
+	}
+	if (TheSidesList->getNumSides() + (Int)factions.size() > MAX_PLAYER_COUNT) {
+		// No room for all beside the map's own sides: the ones AI players use go first.
+		std::stable_partition(factions.begin(), factions.end(), [](const PlayerTemplate *faction) {
+			for (Int i = 0; i < MAX_SLOTS; ++i) {
+				const GameSlot *slot = TheGameInfo->getConstSlot(i);
+				if (slot && slot->isAI() && ThePlayerTemplateStore->getNthPlayerTemplate(slot->getPlayerTemplate()) == faction)
+					return true;
+			}
+			return false;
+		});
+	}
+	// As a map made for skirmish carries them: SkirmishAmerica for FactionAmerica, each with its default team.
+	for (const PlayerTemplate *faction : factions) {
+		if (TheSidesList->getNumSides() >= MAX_PLAYER_COUNT)
+			break;
 		AsciiString name("Skirmish");
 		name.concat(faction->getName().str() + 7);
 		UnicodeString display;
@@ -733,6 +760,11 @@ bool AISkirmishMapData::isComputed(const PolygonTrigger *area)
 	return false;
 }
 
+Int AISkirmishMapData::getComputedAreaCount()
+{
+	return (Int)s_computed.size();
+}
+
 void AISkirmishMapData::stripForQA()
 {
 	if (!getenv("GX_QA_STRIP_MAP_AI"))
@@ -757,7 +789,7 @@ void AISkirmishMapData::complete()
 	s_nextWaypoint = FIRST_COMPUTED_WAYPOINT;
 	s_searches = 0;
 	s_map = CoarseMap();
-	report("map");
+	qaReport("map");
 	if (!TheGameLogic->followsAIRules(AI_RULES_COMPUTED_MAP_DATA))
 		return;
 
@@ -803,7 +835,7 @@ void AISkirmishMapData::complete()
 		addCircle(COMBAT_ZONE, middle, meanSpread * COMBAT_ZONE_SHARE);
 	}
 
-	report("computed");
+	qaReport("computed");
 	layApproachPaths(starts);
 }
 

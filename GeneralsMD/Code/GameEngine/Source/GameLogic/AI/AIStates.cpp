@@ -3804,6 +3804,8 @@ void AIMoveAndDeleteState::onExit( StateExitType status )
 const Waypoint * AIFollowWaypointPathState::getNextWaypoint()
 {
 #ifdef ALLOW_BACKTRACK
+	if (!m_currentWaypoint)
+		return nullptr; // a save whose waypoint is not on the map any more
 	Int linkCount = m_currentWaypoint->getNumLinks();
 	Int which = GameLogicRandomValue( 0, linkCount-1 );
 	const Waypoint *nextWay = m_currentWaypoint->getLink( which );

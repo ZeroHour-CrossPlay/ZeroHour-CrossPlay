@@ -275,7 +275,9 @@ public:
 	/// Return the trigger area with the given name
 	virtual PolygonTrigger *getTriggerAreaByName( AsciiString name );
 	// GeneralsX @feature ClaudeCode 23/12/2026 Waypoints the AI computes for a map that lacks them (see AISkirmishMapData).
-	void addComputedWaypoint(Waypoint *way) { way->setNext(m_waypointListHead); m_waypointListHead = way; }
+	// They come after the map's own in the list, so looking those up stays fast.
+	static const UnsignedInt FIRST_COMPUTED_WAYPOINT = 900000;
+	void addComputedWaypoint(Waypoint *way);
 
 	///Gets the first bridge.  Traverse all bridges using bridge->getNext();
 	virtual Bridge *getFirstBridge() const { return m_bridgeListHead; }
@@ -322,6 +324,8 @@ public:
   void createCraterInTerrain(Object *obj);  ///< Flatten the terrain under a building.
 
 protected:
+	void xferComputedWaypoints(Xfer *xfer);
+
 
 	// snapshot methods
 	virtual void crc( Xfer *xfer ) override;

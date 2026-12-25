@@ -9,7 +9,7 @@ namespace AISkirmishMapData
 {
 /// Adds the skirmish AI data a map lacks: base perimeters and a combat zone from the start positions, and approach
 /// paths along the ways the ground offers. Called once while the map loads, for new games and loaded saves alike (a
-/// save counts the areas; waypoints are not saved, so a loaded game lays them again).
+/// save counts the areas and brings its own waypoints).
 void complete();
 
 /// Adds the standard "Skirmish..." players a map made without AI players lacks, so the standard skirmish scripts have
@@ -18,6 +18,7 @@ void addSkirmishSides();
 
 /// TRUE for an area complete() added. Game rules (No Rush) and the C++ AI's own base test keep their own fallbacks.
 bool isComputed(const PolygonTrigger *area);
+Int getComputedAreaCount();
 
 /// QA (GX_QA_STRIP_MAP_AI): play a map as if it had only start positions. Called before complete().
 void stripForQA();

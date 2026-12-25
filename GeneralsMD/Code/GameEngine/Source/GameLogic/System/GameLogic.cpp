@@ -5837,7 +5837,8 @@ void GameLogic::xfer( Xfer *xfer )
 		// since the save game loaded should have exactly the same number of polygon triggers
 		// in it that we did from loading the map this is just a sanity check here
 		//
-		if( sanityTriggerCount != triggerCount )
+		// Saves from before 1.6.18 do not have the areas that are computed for the AI players.
+		if( sanityTriggerCount != triggerCount && sanityTriggerCount != triggerCount + AISkirmishMapData::getComputedAreaCount() )
 		{
 
 			DEBUG_CRASH(( "GameLogic::xfer - Polygon trigger count mismatch.  Save file has a count of '%d', but map had '%d' triggers",
