@@ -61,6 +61,7 @@ if(SAGE_USE_SDL3 OR NOT WIN32)
             LANGUAGE CXX
             COMPILE_OPTIONS "-x;objective-c++;-fobjc-arc"
         )
+        target_compile_features(gx_ios_setup PRIVATE cxx_std_20)
         target_link_libraries(gx_ios_setup PUBLIC "-framework UIKit" "-framework Foundation")
         target_link_libraries(corei_gx_platform_private INTERFACE gx_ios_setup)
     endif()
