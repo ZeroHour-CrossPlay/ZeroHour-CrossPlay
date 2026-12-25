@@ -46,7 +46,8 @@ struct DueBuilding
 };
 
 // Median minute of the first building of each kind online, for the buildings that at least half the players
-// of a general had in their first ten minutes; power, Barracks and supplies come first anyway.
+// of a general had in their first ten minutes; power, Barracks and supplies come first anyway. The winners' minutes
+// differ by 0.2 at most, but for the Airfields of the Laser and Tank Generals (3.1 and 3.5).
 Int onlineSchedule(const AsciiString &side, DueBuilding *out)
 {
 	Int n = 0;
@@ -54,7 +55,7 @@ Int onlineSchedule(const AsciiString &side, DueBuilding *out)
 	if (side.startsWith("America"))
 	{
 		add("WarFactory", 15);
-		add("Airfield", side == "AmericaAirForceGeneral" ? 19 : (side == "AmericaLaserGeneral" ? 28 : 25));
+		add("Airfield", side == "AmericaAirForceGeneral" ? 19 : (side == "AmericaLaserGeneral" ? 31 : 25));
 		add("FireBase", 30);
 		add("StrategyCenter", 42);
 		add("SupplyDropZone", 60);
@@ -62,7 +63,7 @@ Int onlineSchedule(const AsciiString &side, DueBuilding *out)
 	else if (side.startsWith("China"))
 	{
 		add("WarFactory", 15);
-		add("Airfield", side == "ChinaInfantryGeneral" ? 19 : (side == "ChinaTankGeneral" ? 31 : 26));
+		add("Airfield", side == "ChinaInfantryGeneral" ? 19 : (side == "ChinaTankGeneral" ? 35 : 26));
 		add("PropagandaCenter", 41);
 		add("InternetCenter", 44);
 	}
@@ -91,47 +92,47 @@ struct GeneralShares
 	UnitShare units[MAX_SHARES];
 };
 
-// Share of all army spending (infantry, vehicles, aircraft; not builders and supply trucks) in the online games,
-// per general, for the units at 2% and more.
+// Share of all army spending (infantry, vehicles, aircraft; not builders and supply trucks) of the winners of the
+// online games, per general, for the general's own units at 2% and more (analysis/winners_tables.py in the replay lab).
 const GeneralShares kOnlineArmy[] =
 {
-	{ "America", { {"AmericaVehicleHumvee", 18}, {"AmericaJetAurora", 13}, {"AmericaTankAvenger", 13},
-		{"AmericaTankPaladin", 13}, {"AmericaInfantryMissileDefender", 12}, {"AmericaVehicleComanche", 11},
-		{"AmericaVehicleTomahawk", 8}, {"AmericaTankCrusader", 5}, {"AmericaInfantryPathfinder", 2}, {"AmericaJetRaptor", 2} } },
-	{ "AmericaAirForceGeneral", { {"AmericaVehicleComanche", 25}, {"AmericaVehicleHumvee", 19},
-		{"AmericaInfantryMissileDefender", 15}, {"AmericaJetAurora", 12}, {"AmericaTankAvenger", 9},
-		{"AmericaVehicleTomahawk", 8}, {"AmericaJetRaptor", 7} } },
-	{ "AmericaLaserGeneral", { {"AmericaVehicleHumvee", 21}, {"AmericaTankCrusader", 19}, {"AmericaJetAurora", 15},
-		{"AmericaInfantryMissileDefender", 13}, {"AmericaTankAvenger", 13}, {"AmericaVehicleComanche", 10},
+	{ "America", { {"AmericaVehicleHumvee", 19}, {"AmericaJetAurora", 16}, {"AmericaVehicleComanche", 14},
+		{"AmericaInfantryMissileDefender", 12}, {"AmericaTankAvenger", 11}, {"AmericaTankPaladin", 10},
+		{"AmericaVehicleTomahawk", 6}, {"AmericaTankCrusader", 5} } },
+	{ "AmericaAirForceGeneral", { {"AmericaVehicleComanche", 29}, {"AmericaVehicleHumvee", 16},
+		{"AmericaJetAurora", 15}, {"AmericaInfantryMissileDefender", 13}, {"AmericaVehicleTomahawk", 9},
+		{"AmericaTankAvenger", 8}, {"AmericaJetRaptor", 5} } },
+	{ "AmericaLaserGeneral", { {"AmericaVehicleHumvee", 24}, {"AmericaTankCrusader", 20}, {"AmericaJetAurora", 16},
+		{"AmericaInfantryMissileDefender", 12}, {"AmericaVehicleComanche", 10}, {"AmericaTankAvenger", 10},
 		{"AmericaInfantryPathfinder", 2} } },
-	{ "AmericaSuperWeaponGeneral", { {"AmericaJetAurora", 31}, {"AmericaVehicleHumvee", 23},
-		{"AmericaInfantryMissileDefender", 11}, {"AmericaVehicleComanche", 11}, {"AmericaTankAvenger", 10},
-		{"AmericaVehicleTomahawk", 8} } },
-	{ "China", { {"ChinaTankOverlord", 21}, {"ChinaInfantryHacker", 15}, {"ChinaTankGattling", 12}, {"ChinaJetMIG", 11},
-		{"ChinaVehicleInfernoCannon", 9}, {"ChinaTankBattleMaster", 7}, {"ChinaInfantryTankHunter", 7},
-		{"ChinaVehicleHelix", 5}, {"ChinaVehicleNukeLauncher", 2}, {"ChinaVehicleListeningOutpost", 2},
-		{"ChinaInfantryRedguard", 2} } },
-	{ "ChinaInfantryGeneral", { {"ChinaVehicleListeningOutpost", 20}, {"ChinaVehicleTroopCrawler", 19},
-		{"ChinaInfantryHacker", 14}, {"ChinaInfantryTankHunter", 11}, {"ChinaJetMIG", 10}, {"ChinaVehicleInfernoCannon", 9},
-		{"ChinaInfantryMiniGunner", 5}, {"ChinaVehicleHelix", 5}, {"ChinaVehicleNukeLauncher", 2} } },
-	{ "ChinaNukeGeneral", { {"ChinaTankOverlord", 19}, {"ChinaJetMIG", 19}, {"ChinaInfantryHacker", 16},
-		{"ChinaTankGattling", 12}, {"ChinaTankBattleMaster", 9}, {"ChinaInfantryTankHunter", 6},
-		{"ChinaVehicleInfernoCannon", 5}, {"ChinaVehicleHelix", 3}, {"ChinaVehicleListeningOutpost", 2},
-		{"ChinaVehicleNukeLauncher", 2}, {"ChinaInfantryRedguard", 2} } },
-	{ "ChinaTankGeneral", { {"ChinaTankEmperor", 23}, {"ChinaInfantryHacker", 18}, {"ChinaTankGattling", 14},
-		{"ChinaTankBattleMaster", 11}, {"ChinaJetMIG", 11}, {"ChinaInfantryTankHunter", 7}, {"ChinaVehicleHelix", 4},
-		{"ChinaVehicleListeningOutpost", 3}, {"ChinaInfantryRedguard", 2}, {"ChinaTankDragon", 2} } },
-	{ "GLA", { {"GLAVehicleQuadCannon", 33}, {"GLAVehicleRocketBuggy", 19}, {"GLATankScorpion", 13},
-		{"GLAInfantryTunnelDefender", 12}, {"GLAVehicleScudLauncher", 5}, {"GLATankMarauder", 4},
+	{ "AmericaSuperWeaponGeneral", { {"AmericaJetAurora", 39}, {"AmericaVehicleHumvee", 21},
+		{"AmericaInfantryMissileDefender", 11}, {"AmericaVehicleComanche", 9}, {"AmericaVehicleTomahawk", 8},
+		{"AmericaTankAvenger", 7} } },
+	{ "China", { {"ChinaTankOverlord", 26}, {"ChinaInfantryHacker", 14}, {"ChinaJetMIG", 10},
+		{"ChinaTankGattling", 10}, {"ChinaVehicleInfernoCannon", 9}, {"ChinaInfantryTankHunter", 7},
+		{"ChinaTankBattleMaster", 6}, {"ChinaVehicleHelix", 5}, {"ChinaVehicleNukeLauncher", 3},
+		{"ChinaVehicleListeningOutpost", 2} } },
+	{ "ChinaInfantryGeneral", { {"ChinaVehicleTroopCrawler", 22}, {"ChinaVehicleListeningOutpost", 20},
+		{"ChinaInfantryHacker", 13}, {"ChinaInfantryTankHunter", 10}, {"ChinaVehicleInfernoCannon", 10},
+		{"ChinaJetMIG", 9}, {"ChinaVehicleHelix", 5}, {"ChinaInfantryMiniGunner", 5} } },
+	{ "ChinaNukeGeneral", { {"ChinaTankOverlord", 23}, {"ChinaJetMIG", 20}, {"ChinaInfantryHacker", 14},
+		{"ChinaTankGattling", 11}, {"ChinaTankBattleMaster", 7}, {"ChinaVehicleInfernoCannon", 6},
+		{"ChinaInfantryTankHunter", 5}, {"ChinaVehicleHelix", 3}, {"ChinaVehicleListeningOutpost", 3},
+		{"ChinaVehicleNukeLauncher", 2} } },
+	{ "ChinaTankGeneral", { {"ChinaTankEmperor", 23}, {"ChinaInfantryHacker", 19}, {"ChinaTankGattling", 14},
+		{"ChinaTankBattleMaster", 11}, {"ChinaJetMIG", 11}, {"ChinaInfantryTankHunter", 6}, {"ChinaVehicleHelix", 4},
+		{"ChinaVehicleListeningOutpost", 3}, {"ChinaInfantryRedguard", 2} } },
+	{ "GLA", { {"GLAVehicleQuadCannon", 33}, {"GLAVehicleRocketBuggy", 18}, {"GLATankScorpion", 14},
+		{"GLAInfantryTunnelDefender", 11}, {"GLAVehicleScudLauncher", 5}, {"GLATankMarauder", 4},
 		{"GLAInfantryStingerSoldier", 2}, {"GLAVehicleBattleBus", 2} } },
-	{ "GLADemolitionGeneral", { {"GLAVehicleQuadCannon", 32}, {"GLAVehicleRocketBuggy", 15}, {"GLAVehicleCombatBike", 13},
-		{"GLATankScorpion", 12}, {"GLAInfantryTunnelDefender", 10}, {"GLAVehicleScudLauncher", 4},
-		{"GLAVehicleBattleBus", 2}, {"GLAInfantryStingerSoldier", 2}, {"GLATankMarauder", 2} } },
-	{ "GLAStealthGeneral", { {"GLAVehicleQuadCannon", 42}, {"GLAVehicleRocketBuggy", 23}, {"GLAInfantryTunnelDefender", 15},
-		{"GLAVehicleBattleBus", 4}, {"GLAInfantryStingerSoldier", 2} } },
-	{ "GLAToxinGeneral", { {"GLAVehicleQuadCannon", 32}, {"GLAVehicleRocketBuggy", 17}, {"GLATankScorpion", 15},
-		{"GLAInfantryTunnelDefender", 12}, {"GLAVehicleScudLauncher", 5}, {"GLATankMarauder", 4},
-		{"GLAInfantryStingerSoldier", 3}, {"GLAVehicleBattleBus", 3} } },
+	{ "GLADemolitionGeneral", { {"GLAVehicleQuadCannon", 31}, {"GLAVehicleRocketBuggy", 17},
+		{"GLAVehicleCombatBike", 14}, {"GLATankScorpion", 10}, {"GLAInfantryTunnelDefender", 8},
+		{"GLAVehicleScudLauncher", 4}, {"GLATankMarauder", 3} } },
+	{ "GLAStealthGeneral", { {"GLAVehicleQuadCannon", 46}, {"GLAVehicleRocketBuggy", 23},
+		{"GLAInfantryTunnelDefender", 14}, {"GLAVehicleBattleBus", 3}, {"GLAInfantryStingerSoldier", 2} } },
+	{ "GLAToxinGeneral", { {"GLAVehicleQuadCannon", 31}, {"GLAVehicleRocketBuggy", 17}, {"GLATankScorpion", 15},
+		{"GLAInfantryTunnelDefender", 12}, {"GLATankMarauder", 6}, {"GLAVehicleScudLauncher", 6},
+		{"GLAVehicleBattleBus", 3}, {"GLAInfantryStingerSoldier", 2} } },
 };
 
 const GeneralShares *sharesFor(const AsciiString &side)
