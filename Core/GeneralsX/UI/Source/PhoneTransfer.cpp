@@ -218,8 +218,15 @@ a{background:#f0b429;color:#10141c;padding:.9em 1.6em;border-radius:.5em;font-we
 p{margin:0;max-width:26em}</style></head><body>
 <h1>ZeroHour CrossPlay</h1>
 %NOTE%
-<a href="%LINK%">Copy the game to this phone</a>
+<a id="copy" href="%LINK%">Copy the game to this device</a>
+<p id="apple" hidden>If nothing happens, the ZeroHour CrossPlay app is not installed on this device.</p>
 <p>Keep the window with the code open on your PC until everything is copied.</p>
+<script>
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) {
+document.getElementById("copy").href = "%APPLE%";
+document.getElementById("apple").hidden = false;
+}
+</script>
 </body></html>)html";
 
 void replace(std::string &text, const std::string &from, const std::string &to)
@@ -512,10 +519,11 @@ struct PhoneTransfer::Server
 
 	void sendPage(Socket client, bool noApp)
 	{
-		// Browsers open the app with this kind of link, and the second address if the app is missing.
+		// Android browsers open the app with this kind of link, and the second address if the app is missing.
 		std::string page = PAGE;
 		replace(page, "%LINK%", "intent://" + host + "/" + code + "#Intent;scheme=zerohour;package=eu.tigerware.zerohour;"
 			"S.browser_fallback_url=http%3A%2F%2F" + host + "%2F" + code + "%2Fnoapp;end");
+		replace(page, "%APPLE%", "zerohour://" + host + "/" + code);
 		replace(page, "%NOTE%", noApp ? "<p><b>The ZeroHour CrossPlay app is not installed on this phone.</b> Install it first, then scan the code again.</p>" : "");
 		sendText(client, 200, "text/html; charset=utf-8", page);
 	}

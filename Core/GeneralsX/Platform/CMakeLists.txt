@@ -51,6 +51,19 @@ if(SAGE_USE_SDL3 OR NOT WIN32)
             ${CMAKE_CURRENT_SOURCE_DIR}/SDL3/Source/SDL3Touch.cpp
         )
     endif()
+    if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+        # A library of its own: Objective-C++ does not go with the precompiled header of the engine.
+        add_library(gx_ios_setup STATIC
+            ${CMAKE_CURRENT_SOURCE_DIR}/iOS/Source/PcDownload.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/iOS/Source/SetupScreen.mm
+        )
+        set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/iOS/Source/SetupScreen.mm PROPERTIES
+            LANGUAGE CXX
+            COMPILE_OPTIONS "-x;objective-c++;-fobjc-arc"
+        )
+        target_link_libraries(gx_ios_setup PUBLIC "-framework UIKit" "-framework Foundation")
+        target_link_libraries(corei_gx_platform_private INTERFACE gx_ios_setup)
+    endif()
     if(EMSCRIPTEN)
         target_sources(corei_gx_platform_private INTERFACE
             ${CMAKE_CURRENT_SOURCE_DIR}/SDL3/Source/SDL3EmscriptenBridge.cpp

@@ -27,7 +27,11 @@
 	<!-- The game folder shows up in the Files app and in Finder -->
 	<key>UIFileSharingEnabled</key><true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key><true/>
-	<key>NSLocalNetworkUsageDescription</key><string>Finds other players in your network for LAN games.</string>
+	<key>NSLocalNetworkUsageDescription</key><string>Copies the game from your PC and finds other players for LAN games.</string>
+	<!-- The page behind the QR code in the game on the PC -->
+	<key>CFBundleURLTypes</key>
+	<array><dict><key>CFBundleURLName</key><string>eu.tigerware.zerohour</string>
+	<key>CFBundleURLSchemes</key><array><string>zerohour</string></array></dict></array>
 	<key>LSApplicationCategoryType</key><string>public.app-category.strategy-games</string>
 	<key>CFBundleIcons</key>
 	<dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconFiles</key><array><string>AppIcon60x60</string></array></dict></dict>

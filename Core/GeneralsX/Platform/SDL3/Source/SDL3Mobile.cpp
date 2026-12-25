@@ -38,6 +38,8 @@
 
 #if GX_ANDROID
 #include <SDL3/SDL_system.h>
+#else
+#include "../../iOS/Source/SetupScreen.h"
 #endif
 
 extern SDL_Window *TheSDL3Window;
@@ -173,12 +175,15 @@ bool prepareEnvironment(int argc, char **argv)
 	setenv("GX_BUNDLE_FONTS", (resources + "/fonts").c_str(), 1);
 	setenv("GX_CA_FILE", (resources + "/cacert.pem").c_str(), 1);
 
+#if GX_IOS
+	runSetupScreen(dataRoot, [&dataRoot] { return !findGameData(dataRoot).empty(); });
+#endif
 	const std::string gameData = findGameData(dataRoot);
 	if (gameData.empty())
 	{
 		fprintf(stderr, "FATAL: no game data (INIZH.big) below %s\n", dataRoot.c_str());
 #if GX_IOS
-		const char *where = "Copy your Zero Hour folder (with the .big files) into \"On My iPad > ZeroHour CrossPlay\" "
+		const char *where = "Copy your Zero Hour folder (with the .big files) into \"ZeroHour CrossPlay\" "
 			"in the Files app, then start the game again.";
 #else
 		const char *where = "The Zero Hour game files are missing. Start the app again and choose your Zero Hour folder.";
