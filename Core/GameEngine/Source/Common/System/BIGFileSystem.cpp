@@ -335,6 +335,8 @@ static Bool sanitizeConfiguredPath(const char* rawValue, AsciiString& sanitizedP
 	return sanitizedPath.isNotEmpty();
 }
 
+static std::vector<AsciiString> s_assetDirectories;
+
 // GeneralsX @bugfix UnicodeApocalypse 11/09/2026 allowPatchPrecedence must be FALSE for fallback
 // roots so their Patch*.big can't outrank content already loaded from the primary root.
 template <typename TBigFileSystem>
@@ -348,6 +350,7 @@ static Bool tryLoadBigFiles(TBigFileSystem* fileSystem, const AsciiString& direc
 	const Bool loaded = fileSystem->loadBigFilesFromDirectory(directory, "*.big", overwrite, allowPatchPrecedence);
 	if (loaded) {
 		DEBUG_LOG(("Win32BIGFileSystem::init - loaded BIG files from %s (%s)", directory.str(), sourceTag));
+		s_assetDirectories.push_back(directory);
 	}
 
 	return loaded;
@@ -589,6 +592,7 @@ static Bool loadPrimaryGameAssets(TBigFileSystem* fileSystem, AsciiString* loade
 	DEBUG_LOG(("Win32BIGFileSystem::init - trying current working directory as last-resort assets path"));
 	if (fileSystem->loadBigFilesFromDirectory("", "*.big")) {
 		fprintf(stderr, "[ASSET_ROOT] Selected source=current-working-directory\n");
+		s_assetDirectories.push_back(".");
 		if (loadedDirectory != nullptr) {
 			*loadedDirectory = AsciiString::TheEmptyString;
 		}
@@ -710,6 +714,10 @@ static void loadBaseGeneralsAssetsForZH(TBigFileSystem* fileSystem, const AsciiS
 
 }
 
+const std::vector<AsciiString>& BIGFileSystem::getAssetDirectories() {
+	return s_assetDirectories;
+}
+
 BIGFileSystem::BIGFileSystem() : ArchiveFileSystem() {
 }
 
@@ -722,6 +730,7 @@ void BIGFileSystem::init() {
 		return;
 	}
 
+	s_assetDirectories.clear();
 	AsciiString primaryAssetsDirectory;
 	const Bool loadedPrimaryAssets = loadPrimaryGameAssets(this, &primaryAssetsDirectory);
 	DEBUG_ASSERTCRASH(loadedPrimaryAssets, ("No BIG files were loaded for the primary game assets."));
@@ -737,6 +746,20 @@ void BIGFileSystem::init() {
 #if RTS_ZEROHOUR
     loadBaseGeneralsAssetsForZH(this, primaryAssetsDirectory);
 #endif
+
+	// GeneralsX @bugfix ClaudeCode 24/12/2026 With the exe in a folder of its own, generalsx.big lies next to it and was
+	// never found: the CrossPlay menu did not open. One in the game's folder still comes first.
+	Bool hasGeneralsXArchive = FALSE;
+	for (ArchiveFileMap::const_iterator it = m_archiveFileMap.begin(); it != m_archiveFileMap.end(); ++it) {
+		hasGeneralsXArchive = hasGeneralsXArchive || isGeneralsXArchiveFilename(it->first);
+	}
+	AsciiString besideExe;
+	if (loadedPrimaryAssets && !hasGeneralsXArchive && getExecutableDirectory(besideExe) && besideExe.isNotEmpty()) {
+		besideExe.concat("/generalsx.big");
+		if (TheLocalFileSystem->doesFileExist(besideExe.str()) && loadOneArchiveFile(besideExe, TRUE)) {
+			fprintf(stderr, "[BIG] Mounted GeneralsX archive: %s\n", besideExe.str());
+		}
+	}
 }
 
 void BIGFileSystem::reset() {

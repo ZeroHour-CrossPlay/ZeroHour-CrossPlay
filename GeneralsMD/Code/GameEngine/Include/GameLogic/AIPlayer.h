@@ -604,6 +604,35 @@ protected:
 	Int powerPlantHold() const;
 	void tendPowerPlants();
 	Int m_incomeHold = 0;	///< money units leave for the next income building or power plant
+	// Playing like the people online (AIPlayerOnlinePlay.cpp): build order, army mix, air strikes.
+	UnsignedInt onlineBuildingsDue(UnsignedInt late = 0) const;
+	void layOutOnlineBuildings(UnsignedInt cash);
+	Int onlineDueRank(const ThingTemplate *plan, UnsignedInt due) const;
+	Bool holdDefenseForFactory(const ThingTemplate *plan) const;
+	Bool playsOnlineArmy() const;
+	void noteArmySpending(const Object *unit);
+	Real onlineArmyGap(const ThingTemplate *unit) const;
+	Int onlineArmyPoints(const ThingTemplate *unit) const;
+	Bool swapForOnlineArmy(const ThingTemplate *asked);
+	Bool inAirStrike(ObjectID id) const;
+	void doAirStrikes();
+	struct UnitSpend
+	{
+		AsciiString name;
+		Real money = 0;
+	};
+	enum { MAX_UNIT_SPEND = 48 };
+	std::vector<UnitSpend> m_unitSpend;	///< money spent on each army unit trained, in the order first trained
+	Real m_armySpend = 0;	///< all of it
+	struct AirStrike
+	{
+		ObjectID unit[4] = { INVALID_ID, INVALID_ID, INVALID_ID, INVALID_ID };
+		ObjectID target = INVALID_ID;	///< INVALID_ID: slot free
+		Coord3D turn = {};
+		UnsignedInt deadline = 0;
+	};
+	AirStrike m_airStrikes[4];	///< strikes on their way to a turn round the anti-air
+	UnsignedInt m_onlineLayoutFrame = 0;	///< when a late building of the online schedule was last laid out
 	void buildSpecificBuildingNearPosition(const AsciiString &thingName, const Coord3D *location);
 	void rebuildInfluence();
 	void doTactics();
@@ -631,6 +660,7 @@ protected:
 	void doRetreats();
 	void doCapture();
 	void doHijack();
+	void leaveNoRushBases();
 	void doUnitAbilities();
 
 protected:

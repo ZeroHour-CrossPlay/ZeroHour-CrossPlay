@@ -43,23 +43,38 @@ class WithoutCheatsTest(unittest.TestCase):
 
 
 class ReplayTest(unittest.TestCase):
+    # Type, player, one argument type (integer, one of them) and the checksum.
+    CHECKSUM = struct.pack("<IiBBBI", 0x447, 2, 1, 0, 1, 0xC0FFEE)
+    # Difficulty, game mode, rank points and frame rate come before the first order.
+    REST = struct.pack("<iiii", 1, 1, 0, 0)
+
     def test_keeps_the_header_and_moves_the_checksums_to_the_end(self):
-        record = struct.pack("<I", 0x447) + bytes(range(11))
-        header = b"head GX=172;M=03maps/a;MC=1;MS=2;S=HMe,0,0,TT,4,-2,-1,-1,1:CX,-1,7,1,0:;\0" + b"0\0rest"
+        record = self.CHECKSUM
+        header = b"head GX=172;M=03maps/a;MC=1;MS=2;S=HMe,0,0,TT,4,-2,-1,-1,1:CX,-1,7,1,0:;\0" + b"0\0" + self.REST
         human = header + struct.pack("<I", 31) + record + struct.pack("<I", 900) + record
 
         replay = make_replay(human, 5000, "maps/b", "AB", 7, "HMe,0,0,TT,4,-2,-1,-1,1:CR,-1,7,1,0:")
 
         self.assertEqual(replay, b"head GX=172;M=07maps/b;MC=AB;MS=7;S=HMe,0,0,TT,4,-2,-1,-1,1:CR,-1,7,1,0:;\0"
-                         + b"0\0rest" + struct.pack("<I", 4990) + record + struct.pack("<I", 5000) + record)
+                         + b"0\0" + self.REST + struct.pack("<I", 4990) + record + struct.pack("<I", 5000) + record)
 
     def test_maverick_takes_over_a_playing_human_and_nobody_is_local(self):
-        record = struct.pack("<I", 0x447) + bytes(range(11))
-        header = b"GX=172;M=03maps/a;S=HMe,0,0,TT,4,13,5,0,1:CR,-1,7,4,0:X:;\0" + b"0\0rest"
+        header = b"GX=172;M=03maps/a;S=HMe,0,0,TT,4,13,5,0,1:CR,-1,7,4,0:X:;\0" + b"0\0" + self.REST
 
-        replay = make_replay(header + struct.pack("<I", 31) + record, 900)
+        replay = make_replay(header + struct.pack("<I", 31) + self.CHECKSUM, 900)
 
-        self.assertTrue(replay.startswith(b"GX=172;M=03maps/a;S=CX,4,13,5,0:CR,-1,7,4,0:X:;\0-1\0rest"))
+        self.assertEqual(replay, b"GX=172;M=03maps/a;S=CX,4,13,5,0:CR,-1,7,4,0:X:;\0-1\0" + self.REST
+                         + struct.pack("<I", 890) + self.CHECKSUM + struct.pack("<I", 900) + self.CHECKSUM)
+
+    def test_drops_the_orders_before_the_first_checksum_even_one_that_looks_like_it(self):
+        # A move order whose location happens to hold the checksum's type: a byte search took it for a checksum.
+        order = struct.pack("<IiBBB", 1001, 2, 1, 6, 1) + struct.pack("<Iff", 0x447, 1.0, 2.0)
+        header = b"GX=172;M=03maps/a;S=HMe,0,0,TT,4,13,5,0,1:X:;\0" + b"0\0" + self.REST
+
+        replay = make_replay(header + struct.pack("<I", 40) + order + struct.pack("<I", 555) + self.CHECKSUM, 900)
+
+        self.assertEqual(replay, b"GX=172;M=03maps/a;S=CX,4,13,5,0:X:;\0-1\0" + self.REST
+                         + struct.pack("<I", 890) + self.CHECKSUM + struct.pack("<I", 900) + self.CHECKSUM)
 
     def test_an_observer_stays_human(self):
         options, humans = ai_seats(b"S=HMe,0,0,TT,4,-2,-1,-1,1:CX,-1,7,1,0:;")

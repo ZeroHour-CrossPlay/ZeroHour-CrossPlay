@@ -193,6 +193,9 @@ void AISkirmishPlayer::processBaseBuilding()
 		// GeneralsX @tweak Bluejanis 16/12/2026 The scripts want barracks first, but the supply center has to wait for the first power plant.
 		const Bool needsFirstPowerPlant = !TheGameLogic->isInSinglePlayerGame() &&
 			m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_POWER), KINDOFMASK_NONE) == 0;
+		// The buildings the online players had by now go before the rest of the list, the earliest first.
+		const UnsignedInt onlineDue = onlineBuildingsDue();
+		Int bldgRank = -1;
 		for( BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext() )
 		{
 			AsciiString name = info->getTemplateName();
@@ -280,7 +283,7 @@ void AISkirmishPlayer::processBaseBuilding()
 				continue; // already built.
 			}
 			if ((isWingPocket() && ((curPlan->isKindOf(KINDOF_FS_WARFACTORY) && !pocketHasSurplus()) || (TheGameLogic->usesWingRoutes() && curPlan->isKindOf(KINDOF_FS_BARRACKS)))) || deferBaseDefense(curPlan) || (limitRushFactories && curPlan->isKindOf(KINDOF_FS_WARFACTORY)) || (curPlan->isKindOf(KINDOF_FS_BARRACKS) && nuclearTankRush()) ||
-			    airRaidHoldsBuilding(curPlan))
+			    airRaidHoldsBuilding(curPlan) || holdDefenseForFactory(curPlan))
 				continue;
 			if (curPlan->isKindOf(KINDOF_FS_BASE_DEFENSE) && !m_player->getSide().startsWith("GLA") &&
 			    !wingDefenseSite(*info->getLocation()))
@@ -341,9 +344,11 @@ void AISkirmishPlayer::processBaseBuilding()
 			// check if this building has any "rebuilds" left
 			if (info->isBuildable())
 			{
-				if (bldgPlan == nullptr) {
+				const Int rank = onlineDueRank(curPlan, onlineDue);
+				if (bldgPlan == nullptr || (rank >= 0 && !isPriority && (bldgRank < 0 || rank < bldgRank))) {
 					bldgPlan = curPlan;
 					bldgInfo = info;
+					bldgRank = rank;
 				}
 			}
 		}
@@ -469,6 +474,11 @@ Bool AISkirmishPlayer::startTraining( WorkOrder *order, Bool busyOK, AsciiString
 	{
 		order->m_numRequired = order->m_numCompleted;
 		queueRushUnit("TankGattling");
+		return FALSE;
+	}
+	if (swapForOnlineArmy(order->m_thing))
+	{
+		order->m_numRequired = order->m_numCompleted;
 		return FALSE;
 	}
 	// GeneralsX @feature ClaudeCode 23/12/2026 Janis: the Nuke tank rush trains Battlemasters only.
@@ -728,7 +738,9 @@ Bool AISkirmishPlayer::findBaseEntrance(Player *enemy, Coord3D *entrance, Coord3
 	if (enemyStart == nullptr)
 		return FALSE;
 
-	const Int PATH_DIAMETER = 3;
+	// GeneralsX @bugfix ClaudeCode 23/12/2026 The pathfinder's clear-cell check answers 2 for a width of 3, so a width
+	// of 3 never found a path and the entrance below always fell back. Even widths work.
+	const Int PATH_DIAMETER = TheGameLogic->followsAIRules(AI_RULES_COMPUTED_MAP_DATA) ? 2 : 3;
 	std::vector<Coord3D> points;
 	Path *path = TheAI->pathfinder()->findGroundPath(enemyStart->getLocation(), &m_baseCenter, PATH_DIAMETER, false);
 	// GeneralsX @bugfix ClaudeCode 20/12/2026 Janis: both ends lie under a Command Center, and with no path the

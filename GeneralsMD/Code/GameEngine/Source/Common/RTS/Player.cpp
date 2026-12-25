@@ -56,6 +56,7 @@
 #include "Common/MiscAudio.h"
 #include "Common/PerfTimer.h"
 #include "Common/Player.h"
+#include "Common/MatchTrace.h"
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
 #include "Common/ProductionPrerequisite.h"
@@ -881,13 +882,20 @@ void Player::initFromDict(const Dict* d)
 		Int i, skirmishNdx;
 		Bool found = false;
 		AsciiString  qualTemplatePlayerName;
-		for (skirmishNdx=0; skirmishNdx<TheSidesList->getNumSkirmishSides(); skirmishNdx++) {
-			AsciiString templateName = TheSidesList->getSkirmishSideInfo(skirmishNdx)->getDict()->getAsciiString(TheKey_playerFaction);
-			pt = ThePlayerTemplateStore->findPlayerTemplate(NAMEKEY(templateName));
-			if (pt && pt->getSide() == mySide) {
-				qualTemplatePlayerName.format("%s%d", TheSidesList->getSkirmishSideInfo(skirmishNdx)->getDict()->getAsciiString(TheKey_playerName).str(), m_mpStartIndex);
-				found = true;
-				break;
+		// GeneralsX @bugfix ClaudeCode 24/12/2026 A map's own player of the same side (PlyrChina) must not stand in for its
+		// skirmish player: it carries no AI scripts, and the AI idles. Under the rule, "Skirmish..." players come first.
+		const Bool skirmishNamesFirst = TheGameLogic->followsAIRules(AI_RULES_STANDARD_SKIRMISH_SIDES);
+		for (Int pass = skirmishNamesFirst ? 0 : 1; pass < 2 && !found; ++pass) {
+			for (skirmishNdx=0; skirmishNdx<TheSidesList->getNumSkirmishSides(); skirmishNdx++) {
+				if (pass == 0 && !TheSidesList->getSkirmishSideInfo(skirmishNdx)->getDict()->getAsciiString(TheKey_playerName).startsWith("Skirmish"))
+					continue;
+				AsciiString templateName = TheSidesList->getSkirmishSideInfo(skirmishNdx)->getDict()->getAsciiString(TheKey_playerFaction);
+				pt = ThePlayerTemplateStore->findPlayerTemplate(NAMEKEY(templateName));
+				if (pt && pt->getSide() == mySide) {
+					qualTemplatePlayerName.format("%s%d", TheSidesList->getSkirmishSideInfo(skirmishNdx)->getDict()->getAsciiString(TheKey_playerName).str(), m_mpStartIndex);
+					found = true;
+					break;
+				}
 			}
 		}
 		Int diffInt  = d->getInt(TheKey_skirmishDifficulty, &exists);
@@ -1597,6 +1605,7 @@ void Player::onUnitCreated( Object *factory, Object *unit )
 
 	// increment our scorekeeper
 	m_scoreKeeper.addObjectBuilt(unit);
+	MatchTrace::onBuilt(this, unit, false);
 
 	// ai notification callback
 	if( m_ai )
@@ -1691,6 +1700,7 @@ void Player::onStructureConstructionComplete( Object *builder, Object *structure
 	// increment our scorekeeper
 	if (isRebuild == FALSE) {
 		m_scoreKeeper.addObjectBuilt(structure);
+		MatchTrace::onBuilt(this, structure, true);
 		m_scoreKeeper.addMoneySpent(structure->getTemplate()->calcCostToBuild(this));
 	}
 
@@ -3164,6 +3174,7 @@ Upgrade *Player::addUpgrade( const UpgradeTemplate *upgradeTemplate, UpgradeStat
 */
 void Player::onUpgradeCompleted( const UpgradeTemplate *upgradeTemplate )
 {
+	MatchTrace::onUpgrade(this, upgradeTemplate);
 	for (PlayerTeamList::iterator it = m_playerTeamPrototypes.begin();
 			 it != m_playerTeamPrototypes.end(); ++it)
 	{

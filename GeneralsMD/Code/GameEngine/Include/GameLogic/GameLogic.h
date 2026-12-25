@@ -251,7 +251,9 @@ public:
   Bool isNoRushActive() const;
   Bool isNoRushEconomyPhase() const;
   Bool isNoRushBase(Player *owner, const Coord3D &position) const;
+  Player *noRushBaseAt(const Player *attacker, const Coord3D &position) const; ///< the enemy whose protected base this is, or null
   Bool isNoRushProtected(const Object *target, const Player *attacker) const;
+  Bool keepsOutOfNoRushBase(const Object *unit, const Coord3D &destination) const; ///< an AI unit does not go or shoot there yet
 
 #ifdef DUMP_PERF_STATS
 	void getAIMetricsStatistics( UnsignedInt *numAI, UnsignedInt *numMoving, UnsignedInt *numAttacking, UnsignedInt *numWaitingForPath, UnsignedInt *overallFailedPathfinds );

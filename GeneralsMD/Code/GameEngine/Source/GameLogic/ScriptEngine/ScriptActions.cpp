@@ -2243,7 +2243,11 @@ void ScriptActions::doPlayerSellEverything(const AsciiString& playerName)
 	}
 	// GeneralsX @feature ClaudeCode 22/12/2026 Without cheats an AI is often below $2000 before its first supply
 	// building is up, which its own "Sell off" script takes for a lost cause. It sells only when it can no longer build.
-	if (TheGameLogic->followsAIRules(AI_RULES_NO_CHEATS_KEEP_BASE) && !pPlayer->allowsAICheats() &&
+	// GeneralsX @bugfix ClaudeCode 24/12/2026 With cheats too: the script's 10 s timer ran out just as China's Supply Center
+	// came up, and the whole base was sold in the first minute.
+	const Bool keepBase = TheGameLogic->followsAIRules(AI_RULES_KEEP_BASE) ||
+		(TheGameLogic->followsAIRules(AI_RULES_NO_CHEATS_KEEP_BASE) && !pPlayer->allowsAICheats());
+	if (keepBase &&
 	    TheScriptEngine->getCurrentPlayer() == pPlayer &&
 	    pPlayer->countObjects(MAKE_KINDOF_MASK(KINDOF_COMMANDCENTER), KINDOFMASK_NONE) +
 	    pPlayer->countObjects(MAKE_KINDOF_MASK(KINDOF_DOZER), KINDOFMASK_NONE) > 0)

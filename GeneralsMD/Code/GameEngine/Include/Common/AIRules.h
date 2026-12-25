@@ -282,5 +282,42 @@ enum AIRules
 	// gave each soldier an order for every vehicle in reach twice a second, and a team's garrison script ran again every
 	// frame once its first member was inside. Each order restarts the path. Whoever is on the way keeps its order now.
 	AI_RULES_STEADY_BOARDING,
-	AI_RULES_CURRENT = AI_RULES_STEADY_BOARDING
+	// GeneralsX @feature ClaudeCode 23/12/2026 Janis: players need no waypoints, so the AI should not either. A map
+	// without base perimeters, a combat zone or approach paths gets them computed at game start from the start
+	// positions and the ways the ground offers (AISkirmishMapData), so the skirmish scripts launch, guard and defend
+	// there too.
+	AI_RULES_COMPUTED_MAP_DATA,
+	// GeneralsX @feature ClaudeCode 24/12/2026 A map made without AI players (the [NMC] maps among others) left the AI
+	// idle: the standard skirmish scripts only attach to the map's own "Skirmish..." players. Such a map gets them added,
+	// one per playable faction, when an AI takes part.
+	AI_RULES_STANDARD_SKIRMISH_SIDES,
+	// GeneralsX @bugfix ClaudeCode 24/12/2026 China AIs with cheats sold their whole base in the first minute: EA's
+	// "Sell off" script starts a 10 s timer while the AI is under $2000 before its first supply building, and sells
+	// everything when it runs out without looking again. The Supply Center came up as the timer ran out. Every AI now
+	// keeps its base while it can still build, as an AI without cheats already did.
+	AI_RULES_KEEP_BASE,
+	// GeneralsX @feature ClaudeCode 24/12/2026 Janis: the build order of the people online (3756 online games played back
+	// in the replay lab). The AI put its first defence up at 1:20 and its War Factory, Fire Base and tech buildings one
+	// to four minutes after them. The first defence now waits for the War Factory or Arms Dealer (or minute 3, or an
+	// enemy near the base), and a building the online players had by a given minute goes before the rest of the list;
+	// a minute late and still not planned anywhere it can go up, it is laid out near the base center. (On Twilight
+	// Flame the Superweapon General banked $80k and built nothing from minute 4 to 11, its Airfield never reached.)
+	AI_RULES_ONLINE_BUILD_ORDER,
+	// GeneralsX @feature ClaudeCode 24/12/2026 Janis: the army mix of the people online. Spare money went to whichever
+	// vehicle came first in the unit list, never to aircraft: Toxin Trucks, Red Guards and Listening Outposts piled up,
+	// Rocket Buggies, Auroras and MiGs hardly came. Units are now weighed by how far our spending on them is below the
+	// online players' share for the general, spare money may buy aircraft, and a team asking for a unit we have 10 points
+	// too much of gets the one furthest below instead.
+	AI_RULES_ONLINE_ARMY,
+	// GeneralsX @feature ClaudeCode 24/12/2026 Janis: aircraft that no team flies strike on their own, as online players
+	// do: Auroras at buildings and artillery, MiGs and Raptors at armies, helicopters at supply trucks, workers and
+	// armies, in pairs or threes. They take the way with the fewest known anti-air guns (online, Comanche and Helix
+	// flights met a half to a third of the fire of the straight way), and a helicopter below 40% health flies home round them.
+	AI_RULES_AIR_STRIKES,
+	// GeneralsX @bugfix ClaudeCode 24/12/2026 Janis: during No Rush the AI still fired Comanche rocket pods and Missile
+	// Defender lasers at a protected base and sent soldiers, tanks and its scouts in there, where they could do nothing
+	// and died. AI units now refuse any order into such a base unless they get there after No Rush is over, their
+	// ability buttons skip what stands in it, and who is in there anyway comes home. Drones still look around.
+	AI_RULES_RESPECT_NO_RUSH,
+	AI_RULES_CURRENT = AI_RULES_RESPECT_NO_RUSH
 };

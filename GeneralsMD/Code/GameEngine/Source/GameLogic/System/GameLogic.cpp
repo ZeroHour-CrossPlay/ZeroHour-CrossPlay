@@ -104,6 +104,7 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #include "GameClient/GameWindowTransitions.h"
 
 #include "GameLogic/AI.h"
+#include "GameLogic/AISkirmishMapData.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/CaveSystem.h"
 #include "GameLogic/CrateSystem.h"
@@ -1306,6 +1307,49 @@ Bool GameLogic::isNoRushProtected(const Object *target, const Player *attacker) 
 	return isNoRushBase(target->getControllingPlayer(), *target->getPosition());
 }
 
+Player *GameLogic::noRushBaseAt(const Player *attacker, const Coord3D &position) const
+{
+	if (!isNoRushActive() || !attacker)
+		return nullptr;
+	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+	{
+		Player *owner = ThePlayerList->getNthPlayer(i);
+		if (owner && owner != attacker && owner->isPlayableSide() && owner->getDefaultTeam() &&
+		    attacker->getRelationship(owner->getDefaultTeam()) == ENEMIES && isNoRushBase(owner, position))
+			return owner;
+	}
+	return nullptr;
+}
+
+Bool GameLogic::keepsOutOfNoRushBase(const Object *unit, const Coord3D &destination) const
+{
+	if (!isNoRushActive() || !followsAIRules(AI_RULES_RESPECT_NO_RUSH) || !unit)
+		return FALSE;
+	const Player *player = unit->getControllingPlayer();
+	if (!player || !player->getComputerController() || unit->isKindOf(KINDOF_STRUCTURE) ||
+	    unit->isKindOf(KINDOF_PROJECTILE) || unit->isKindOf(KINDOF_DRONE) || unit->isKindOf(KINDOF_IGNORED_IN_GUI))
+		return FALSE;
+	if (!noRushBaseAt(player, destination))
+		return FALSE;
+
+	// Already on the way when the timer runs out is fine: find the edge of the base on the straight line back to the
+	// unit, the shortest way it could take.
+	const Coord3D &from = *unit->getPosition();
+	const Real distance = sqrtf(sqr(destination.x - from.x) + sqr(destination.y - from.y));
+	Real inside = 0.0f;
+	for (; inside < distance; inside += 50.0f)
+	{
+		Coord3D at = destination;
+		at.x += (from.x - destination.x) * inside / distance;
+		at.y += (from.y - destination.y) * inside / distance;
+		if (!noRushBaseAt(player, at))
+			break;
+	}
+	const AIUpdateInterface *ai = unit->getAI();
+	const Real speed = max(0.5f, ai ? ai->getCurLocomotorSpeed() : 0.0f);
+	return distance - inside < speed * (getNoRushEndFrame() - m_frame);
+}
+
 Bool GameLogic::isNoRushBase(Player *owner, const Coord3D &position) const
 {
 	if (!isNoRushActive() || !owner || !owner->isPlayableSide() || !TheTerrainLogic)
@@ -1318,14 +1362,17 @@ Bool GameLogic::isNoRushBase(Player *owner, const Coord3D &position) const
 	AsciiString name;
 	ICoord3D point = { REAL_TO_INT(position.x), REAL_TO_INT(position.y), 0 };
 	name.format("InnerPerimeter%d", start + 1);
+	// The No Rush zone is a game rule: areas computed for the AI (AISkirmishMapData) must not move it.
 	const PolygonTrigger *inner = TheTerrainLogic->getTriggerAreaByName(name);
+	if (AISkirmishMapData::isComputed(inner))
+		inner = nullptr;
 	if (inner && inner->pointInTrigger(point))
 		return TRUE;
 
 	// The inner perimeter can be smaller than the starting build area, even on Defcon.
 	name.format("OuterPerimeter%d", start + 1);
 	const PolygonTrigger *outer = TheTerrainLogic->getTriggerAreaByName(name);
-	const Bool inOuter = outer && outer->pointInTrigger(point);
+	const Bool inOuter = outer && !AISkirmishMapData::isComputed(outer) && outer->pointInTrigger(point);
 
 	name.format("Player_%d_Start", start + 1);
 	const auto *waypoint = TheTerrainLogic->getWaypointByName(name);
@@ -1725,6 +1772,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 		if (TheGameEngine->isMultiplayerSession() || isSkirmishOrSkirmishReplay)
 		{
 			// Saves off any player, and resets the sides to 0 players so we can add the skirmish players.
+			AISkirmishMapData::addSkirmishSides();
 			TheSidesList->prepareForMP_or_Skirmish();
 		}
 
@@ -2538,6 +2586,10 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	// final step, run newMap for all players
 	if( loadingSaveGame == FALSE )
 		ThePlayerList->newMap();
+
+	// GeneralsX @feature ClaudeCode 23/12/2026 Skirmish AI data the map lacks; also for saves, which count the areas.
+	AISkirmishMapData::stripForQA();
+	AISkirmishMapData::complete();
 
 	if ( isChallengeCampaign )
 	{
