@@ -1643,7 +1643,8 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 				Int player = -1, rules = -1, used = 0;
 				if (sscanf(at, "%d=%d%n", &player, &rules, &used) != 2)
 					break;
-				if (player >= 0 && player < 16 && rules >= AI_RULES_TEAM_STRATEGY && rules <= AI_RULES_CURRENT)
+				// Retail (0) too: the Maverick AI as upstream plays it, from before this fork's rules.
+				if (player >= 0 && player < 16 && (rules == AI_RULES_RETAIL || (rules >= AI_RULES_TEAM_STRATEGY && rules <= AI_RULES_CURRENT)))
 					m_qaPlayerRules[player] = rules;
 				at += used;
 				if (*at == ',')
