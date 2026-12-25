@@ -38,6 +38,7 @@
 
 #if GX_ANDROID
 #include <SDL3/SDL_system.h>
+#include <jni.h>
 #else
 #include "../../iOS/Source/SetupScreen.h"
 #endif
@@ -58,6 +59,9 @@ namespace
 std::atomic<bool> s_background{false};
 std::atomic<bool> s_inactive{false};
 std::atomic<unsigned int> s_resumeCount{0};
+std::atomic<Uint64> s_backgroundSince{0};
+
+constexpr Uint64 BACKGROUND_MATCH_MS = 3 * 60 * 1000;
 
 bool SDLCALL lifecycleWatcher(void *, SDL_Event *event)
 {
@@ -65,7 +69,8 @@ bool SDLCALL lifecycleWatcher(void *, SDL_Event *event)
 	{
 		case SDL_EVENT_WILL_ENTER_BACKGROUND:
 		case SDL_EVENT_DID_ENTER_BACKGROUND:
-			s_background.store(true);
+			if (!s_background.exchange(true))
+				s_backgroundSince.store(SDL_GetTicks());
 			break;
 		case SDL_EVENT_DID_ENTER_FOREGROUND:
 			if (s_background.exchange(false))
@@ -113,6 +118,22 @@ bool hasGameData(const std::string &folder)
 	return hasFile(folder, "INIZH.big");
 }
 
+#if GX_ANDROID
+void tellActivity(const char *method, bool value)
+{
+	JNIEnv *env = static_cast<JNIEnv *>(SDL_GetAndroidJNIEnv());
+	jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
+	if (!env || !activity)
+		return;
+	jclass type = env->GetObjectClass(activity);
+	if (jmethodID id = env->GetMethodID(type, method, "(Z)V"))
+		env->CallVoidMethod(activity, id, value ? JNI_TRUE : JNI_FALSE);
+	env->ExceptionClear();
+	env->DeleteLocalRef(type);
+	env->DeleteLocalRef(activity);
+}
+#endif
+
 // Copying the "Zero Hour" folder as a whole is the obvious thing to do, so look one level down too.
 std::string findGameData(const std::string &root)
 {
@@ -144,12 +165,10 @@ std::string findBaseGame(const std::string &root)
 
 } // namespace
 
-bool prepareEnvironment(int argc, char **argv)
+bool prepareEnvironment()
 {
 	std::string dataRoot;
 	std::string resources;
-	(void)argc;
-	(void)argv;
 
 #if GX_ANDROID
 	const char *external = SDL_GetAndroidExternalStoragePath();
@@ -224,6 +243,7 @@ void setSdlHints()
 	SDL_SetHint(SDL_HINT_IOS_HIDE_HOME_INDICATOR, "2");
 #else
 	SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+	SDL_SetHint(SDL_HINT_ANDROID_BLOCK_ON_PAUSE, "0"); // See shouldPauseGame().
 #endif
 }
 
@@ -277,6 +297,23 @@ void installLifecycleWatcher()
 bool isSuspended()
 {
 	return s_background.load() || s_inactive.load();
+}
+
+bool shouldPauseGame(bool inNetworkMatch)
+{
+#if GX_ANDROID
+	static bool matchRunning = false;
+	if (inNetworkMatch != matchRunning)
+	{
+		matchRunning = inNetworkMatch;
+		tellActivity("setMatchRunning", inNetworkMatch);
+	}
+	if (inNetworkMatch && isSuspended())
+		return SDL_GetTicks() - s_backgroundSince.load() > BACKGROUND_MATCH_MS;
+#else
+	(void)inNetworkMatch;
+#endif
+	return isSuspended();
 }
 
 unsigned int getResumeCount()

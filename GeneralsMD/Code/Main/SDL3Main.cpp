@@ -119,7 +119,7 @@ int main(int argc, char* argv[])
 	__argv = argv;
 
 #if GX_MOBILE
-	if (!GeneralsX::Platform::Mobile::prepareEnvironment(argc, argv))
+	if (!GeneralsX::Platform::Mobile::prepareEnvironment())
 		return 1;
 #endif
 

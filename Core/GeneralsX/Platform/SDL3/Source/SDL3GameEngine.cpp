@@ -53,6 +53,7 @@
 #include "Common/FramePacer.h"
 #include "Common/GlobalData.h"
 #include "Common/MessageStream.h"
+#include "GameNetwork/NetworkInterface.h"
 #include <SDL3/SDL.h>
 #if defined(__EMSCRIPTEN__) && defined(RTS_ZEROHOUR)
 #include <emscripten.h>
@@ -222,8 +223,8 @@ void SDL3GameEngine::update(void)
 	pollSDL3Events();
 #if GX_MOBILE
 	// GeneralsX @feature ClaudeCode 24/12/2026 The system takes the screen away while another app is in front.
-	// Drawing then crashes or hangs, so the game waits.
-	if (GeneralsX::Platform::Mobile::isSuspended())
+	// Drawing then crashes or hangs (VulkanBackend::canSubmitFrame), and without a match the game waits.
+	if (GeneralsX::Platform::Mobile::shouldPauseGame(TheNetwork && TheGameLogic && TheGameLogic->isInMultiplayerGame()))
 	{
 		SDL_Delay(50);
 		return;

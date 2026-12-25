@@ -1,15 +1,23 @@
 package eu.tigerware.zerohour;
 
 import android.content.Context;
+import android.content.Intent;
 import android.net.wifi.WifiManager;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.os.Process;
 
 import org.libsdl.app.SDLActivity;
 
 /** Runs the game (libmain.so) in the activity that comes with SDL. */
 public class GameActivity extends SDLActivity {
+    /** The game stops after three minutes in the background (SDL3Mobile.cpp); a little more to say goodbye. */
+    private static final long BACKGROUND_TIME_MS = 200 * 1000;
+
     private WifiManager.MulticastLock multicastLock;
+    private WifiManager.WifiLock wifiLock;
+    private PowerManager.WakeLock wakeLock;
+    private boolean matchRunning;
 
     @Override
     protected String[] getLibraries() {
@@ -23,13 +31,57 @@ public class GameActivity extends SDLActivity {
         if (wifi != null) {
             multicastLock = wifi.createMulticastLock("zerohour-lan");
             multicastLock.acquire();
+            wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "zerohour:match");
         }
+        wakeLock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "zerohour:match");
+        wakeLock.setReferenceCounted(false);
+    }
+
+    /** Called by the game when a network match starts and ends. */
+    @SuppressWarnings("unused")
+    public void setMatchRunning(boolean running) {
+        runOnUiThread(() -> {
+            matchRunning = running;
+            Intent service = new Intent(this, MatchService.class);
+            if (!running) {
+                stopService(service);
+                releaseLocks();
+            } else if (hasWindowFocus()) {
+                // Android refuses this while the app is in the background.
+                startForegroundService(service);
+            }
+        });
+    }
+
+    @Override
+    protected void onPause() {
+        if (matchRunning) {
+            wakeLock.acquire(BACKGROUND_TIME_MS);
+            if (wifiLock != null && !wifiLock.isHeld())
+                wifiLock.acquire();
+        }
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        releaseLocks();
+        super.onResume();
+    }
+
+    private void releaseLocks() {
+        if (wakeLock != null && wakeLock.isHeld())
+            wakeLock.release();
+        if (wifiLock != null && wifiLock.isHeld())
+            wifiLock.release();
     }
 
     @Override
     protected void onDestroy() {
         if (multicastLock != null && multicastLock.isHeld())
             multicastLock.release();
+        releaseLocks();
+        stopService(new Intent(this, MatchService.class));
         boolean finishing = isFinishing();
         super.onDestroy();
         if (finishing)

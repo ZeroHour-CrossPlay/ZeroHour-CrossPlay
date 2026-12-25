@@ -43,6 +43,7 @@
 #include "GameClient/GameText.h"
 #include "GameClient/Mouse.h"
 #include "GameClient/Shell.h"
+#include "Platform/PlatformMobile.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/KeyDefs.h"
 #include "GameClient/Keyboard.h"
@@ -117,6 +118,11 @@ Bool LookAtTranslator::canScrollAtScreenEdge() const
 {
 	if (!TheMouse->isCursorCaptured())
 		return false;
+
+#if GX_MOBILE
+	// The cursor stays where the finger left the screen, and two fingers move the camera.
+	return false;
+#endif
 
 #ifdef _WIN32
 	if (TheDisplay->getWindowed())

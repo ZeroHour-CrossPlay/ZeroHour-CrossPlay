@@ -76,6 +76,7 @@ struct Finger
 
 constexpr Uint64 HOLD_MS = 550;
 constexpr Uint64 TAP_MS = 350;
+constexpr Uint64 DOUBLE_TAP_MS = 400;
 constexpr float PAN_X = 1.0f / (250.0f * 0.609f);
 constexpr float PAN_Y = PAN_X / 0.609f;
 
@@ -85,6 +86,9 @@ int s_fingerCount = 0;
 float s_downX = 0.0f;
 float s_downY = 0.0f;
 Uint64 s_downTicks = 0;
+float s_lastTapX = 0.0f;
+float s_lastTapY = 0.0f;
+Uint64 s_lastTapTicks = 0;
 float s_centerX = 0.0f;
 float s_centerY = 0.0f;
 float s_distance = 0.0f;
@@ -114,7 +118,7 @@ void sendMotion(SDL3Mouse *mouse, SDL_Window *window, float x, float y)
 	mouse->addSDLEvent(&event);
 }
 
-void sendButton(SDL3Mouse *mouse, SDL_Window *window, Uint8 button, bool down, float x, float y)
+void sendButton(SDL3Mouse *mouse, SDL_Window *window, Uint8 button, bool down, float x, float y, Uint8 clicks = 1)
 {
 	SDL_Event event;
 	SDL_zero(event);
@@ -123,17 +127,28 @@ void sendButton(SDL3Mouse *mouse, SDL_Window *window, Uint8 button, bool down, f
 	event.button.windowID = SDL_GetWindowID(window);
 	event.button.button = button;
 	event.button.down = down;
-	event.button.clicks = 1;
+	event.button.clicks = clicks;
 	event.button.x = x;
 	event.button.y = y;
 	mouse->addSDLEvent(&event);
 }
 
-void sendClick(SDL3Mouse *mouse, SDL_Window *window, Uint8 button, float x, float y)
+void sendClick(SDL3Mouse *mouse, SDL_Window *window, Uint8 button, float x, float y, Uint8 clicks = 1)
 {
 	sendMotion(mouse, window, x, y);
-	sendButton(mouse, window, button, true, x, y);
-	sendButton(mouse, window, button, false, x, y);
+	sendButton(mouse, window, button, true, x, y, clicks);
+	sendButton(mouse, window, button, false, x, y, clicks);
+}
+
+void sendTap(SDL3Mouse *mouse, SDL_Window *window, float x, float y)
+{
+	const Uint64 now = SDL_GetTicks();
+	const bool second = now - s_lastTapTicks <= DOUBLE_TAP_MS
+		&& SDL_fabsf(x - s_lastTapX) + SDL_fabsf(y - s_lastTapY) < 2.0f * tapRadius(window);
+	sendClick(mouse, window, SDL_BUTTON_LEFT, x, y, second ? 2 : 1);
+	s_lastTapTicks = second ? 0 : now;
+	s_lastTapX = x;
+	s_lastTapY = y;
 }
 
 void sendEscape()
@@ -218,13 +233,10 @@ Finger *findFinger(SDL_FingerID id)
 
 } // namespace
 
-bool handleTouchEvent(SDL3Mouse *mouse, SDL_Window *window, const SDL_Event &event)
+void handleTouchEvent(SDL3Mouse *mouse, SDL_Window *window, const SDL_Event &event)
 {
-	if (event.type != SDL_EVENT_FINGER_DOWN && event.type != SDL_EVENT_FINGER_MOTION
-		&& event.type != SDL_EVENT_FINGER_UP && event.type != SDL_EVENT_FINGER_CANCELED)
-		return false;
 	if (!mouse || !window)
-		return true;
+		return;
 
 	int windowWidth = 0;
 	int windowHeight = 0;
@@ -302,7 +314,7 @@ bool handleTouchEvent(SDL3Mouse *mouse, SDL_Window *window, const SDL_Event &eve
 
 			const bool skippedIntro = s_phase == Phase::Pending && !canceled && TheGameClient && TheGameClient->skipCurrentIntroStage();
 			if (s_phase == Phase::Pending && !canceled && !skippedIntro)
-				sendClick(mouse, window, SDL_BUTTON_LEFT, s_downX, s_downY);
+				sendTap(mouse, window, s_downX, s_downY);
 			else if (s_phase == Phase::Dragging)
 				sendButton(mouse, window, SDL_BUTTON_LEFT, false, x, y);
 			else if (s_phase == Phase::TwoFingers && !s_moved && !canceled && SDL_GetTicks() - s_downTicks <= TAP_MS)
@@ -316,7 +328,6 @@ bool handleTouchEvent(SDL3Mouse *mouse, SDL_Window *window, const SDL_Event &eve
 		default:
 			break;
 	}
-	return true;
 }
 
 // Every frame: a finger that does not move sends no events.

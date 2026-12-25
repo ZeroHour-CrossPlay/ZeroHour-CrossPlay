@@ -7,6 +7,10 @@
     <string name="connecting">Connecting to your PC…</string>
     <string name="downloading">Copying the game from your PC: %1$d of %2$d MB\n\nKeep this screen open.</string>
     <string name="download_failed">The connection to your PC was lost (%1$s).\n\nKeep the window with the code open on the PC and stay in the same network. It goes on where it stopped. If you closed the window, open it again and scan the new code.</string>
+    <string name="download_refused">This code is no longer valid.\n\nOpen the \"Copy to phone\" window on your PC again and scan the new code.</string>
+    <string name="checking">Checking for updates…</string>
+    <string name="match_title">Your match goes on</string>
+    <string name="match_text">Come back within 3 minutes, or you drop out of it.</string>
     <string name="try_again">Try again</string>
     <string name="already_here">The game is already on this device. Do you want to copy it from your PC again? The files on this device are replaced.</string>
     <string name="copy_again">Copy again</string>

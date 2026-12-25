@@ -54,7 +54,7 @@ namespace Mobile
 
 // Before anything opens a file: log file, game data folder, user data folder, certificates.
 // Returns false when the game data is missing; the player has been told by then.
-bool prepareEnvironment(int argc, char **argv);
+bool prepareEnvironment();
 
 // Before SDL's video subsystem starts.
 void setSdlHints();
@@ -62,15 +62,17 @@ void setSdlHints();
 // Appends -xres/-yres for the screen, unless the player passed them.
 void addScreenResolutionArguments(int &argc, char **&argv);
 
-// Watches for the app being sent to the background.
 void installLifecycleWatcher();
 bool isSuspended();
+
+// Another app is in front, or the screen is locked. A network match goes on for three minutes then, so that
+// a phone call does not end it for everybody. Call it every frame.
+bool shouldPauseGame(bool inNetworkMatch);
 
 // Counts how often the app came back; the drawing surface is a new one each time on Android.
 unsigned int getResumeCount();
 
-// Touch gestures become mouse input and camera moves.
-bool handleTouchEvent(SDL3Mouse *mouse, SDL_Window *window, const SDL_Event &event);
+void handleTouchEvent(SDL3Mouse *mouse, SDL_Window *window, const SDL_Event &event);
 void updateTouch(SDL3Mouse *mouse, SDL_Window *window);
 
 } // namespace Mobile
