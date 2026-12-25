@@ -14,7 +14,9 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Fetches the game from ZeroHour CrossPlay on the PC, whose "Copy to phone" window shows a QR code that leads here
@@ -34,6 +36,10 @@ class PcDownload {
             this.needed = needed;
             this.free = free;
         }
+    }
+
+    /** The PC does not know this code (any more). */
+    static class RefusedException extends IOException {
     }
 
     private static class RemoteFile {
@@ -87,6 +93,7 @@ class PcDownload {
     /** Returns when every file is there. */
     void run() throws IOException {
         List<RemoteFile> files = readList();
+        removeOthers(files);
         for (RemoteFile file : files) {
             total += file.size;
             File target = new File(folder, file.path);
@@ -122,6 +129,26 @@ class PcDownload {
             throw new IOException("stopped");
     }
 
+    /** Files of an earlier copy that was not finished, perhaps from another PC or with a mod. */
+    private void removeOthers(List<RemoteFile> files) {
+        Set<File> wanted = new HashSet<>();
+        for (RemoteFile file : files)
+            wanted.add(new File(folder, file.path));
+        removeOthers(folder, wanted);
+    }
+
+    private static void removeOthers(File folder, Set<File> wanted) {
+        File[] children = folder.listFiles();
+        if (children == null)
+            return;
+        for (File child : children) {
+            if (child.isDirectory())
+                removeOthers(child, wanted);
+            else if (!wanted.contains(child))
+                child.delete();
+        }
+    }
+
     /** Only information for the window on the PC. */
     void reportDone() {
         try {
@@ -148,6 +175,8 @@ class PcDownload {
         int status = connection.getResponseCode();
         if (status != expected) {
             connection.disconnect();
+            if (status == 403 || status == 404)
+                throw new RefusedException();
             throw new IOException("HTTP " + status);
         }
         return connection;
@@ -207,6 +236,8 @@ class PcDownload {
             long start = partial.length();
             try {
                 receive(file, partial, start);
+            } catch (RefusedException e) {
+                throw e;
             } catch (IOException e) {
                 if (stopped)
                     return;

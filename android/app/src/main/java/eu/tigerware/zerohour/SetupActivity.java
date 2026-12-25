@@ -38,17 +38,25 @@ public class SetupActivity extends Activity {
     }
 
     private TextView text;
-    private Button choose;
-    private Button skip;
+    private Button primaryButton;
+    private Button secondaryButton;
     private volatile boolean copying;
     private TransferServer server;
     private PcDownload download;
     private boolean resumed;
     private boolean startWhenResumed;
+    private volatile boolean destroyed;
+    /** Goes up with everything new on the screen, so that a late answer to an old question changes nothing. */
+    private int screenNumber;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (!isTaskRoot()) {
+            // The game is running below. A second one would end it.
+            finish();
+            return;
+        }
         float density = getResources().getDisplayMetrics().density;
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
@@ -59,17 +67,19 @@ public class SetupActivity extends Activity {
         text.setTextSize(18);
         text.setGravity(Gravity.CENTER);
         layout.addView(text, new LinearLayout.LayoutParams((int) (560 * density), LinearLayout.LayoutParams.WRAP_CONTENT));
-        choose = new Button(this);
-        layout.addView(choose, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        skip = new Button(this);
-        skip.setText(R.string.start_anyway);
-        skip.setOnClickListener(view -> startGame());
-        layout.addView(skip, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        primaryButton = new Button(this);
+        layout.addView(primaryButton, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        secondaryButton = new Button(this);
+        secondaryButton.setText(R.string.start_anyway);
+        secondaryButton.setOnClickListener(view -> startGame());
+        layout.addView(secondaryButton, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.addView(layout);
         setContentView(scroll);
 
+        primaryButton.setVisibility(View.GONE);
+        secondaryButton.setVisibility(View.GONE);
         if (openLink(getIntent()))
             return;
         if (findFolderWith("INIZH.big") != null)
@@ -80,21 +90,23 @@ public class SetupActivity extends Activity {
 
     /** Everyone in a match needs the same version. Without an answer the game simply starts. */
     private void checkForUpdate() {
+        text.setText(R.string.checking);
+        int asked = screenNumber;
         new Thread(() -> {
             String version = UpdateCheck.findNewer(this);
             runOnUiThread(() -> {
-                if (copying || isFinishing())
+                if (screenNumber != asked || isFinishing())
                     return;
                 if (version == null) {
                     startGame();
                     return;
                 }
                 text.setText(getString(R.string.update_available, version));
-                choose.setText(R.string.update_download);
-                choose.setOnClickListener(view -> openPage(UpdateCheck.DOWNLOAD));
-                choose.setVisibility(View.VISIBLE);
-                skip.setText(R.string.update_later);
-                skip.setVisibility(View.VISIBLE);
+                primaryButton.setText(R.string.update_download);
+                primaryButton.setOnClickListener(view -> openPage(UpdateCheck.DOWNLOAD));
+                primaryButton.setVisibility(View.VISIBLE);
+                secondaryButton.setText(R.string.update_later);
+                secondaryButton.setVisibility(View.VISIBLE);
             });
         }, "update-check").start();
     }
@@ -127,21 +139,23 @@ public class SetupActivity extends Activity {
             downloadFrom(address);
             return true;
         }
+        ++screenNumber;
         stopServer();
         text.setText(R.string.already_here);
-        choose.setText(R.string.copy_again);
-        choose.setOnClickListener(view -> downloadFrom(address));
-        choose.setVisibility(View.VISIBLE);
-        skip.setText(R.string.start_game);
-        skip.setVisibility(View.VISIBLE);
+        primaryButton.setText(R.string.copy_again);
+        primaryButton.setOnClickListener(view -> downloadFrom(address));
+        primaryButton.setVisibility(View.VISIBLE);
+        secondaryButton.setText(R.string.start_game);
+        secondaryButton.setVisibility(View.VISIBLE);
         return true;
     }
 
     private void downloadFrom(String address) {
+        ++screenNumber;
         copying = true;
         stopServer();
-        choose.setVisibility(View.GONE);
-        skip.setVisibility(View.GONE);
+        primaryButton.setVisibility(View.GONE);
+        secondaryButton.setVisibility(View.GONE);
         text.setText(R.string.connecting);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         File folder = new File(incomingFolder(), "transfer");
@@ -151,6 +165,7 @@ public class SetupActivity extends Activity {
         download = current;
         new Thread(() -> {
             String problem;
+            boolean refused = false;
             try {
                 current.run();
                 problem = finishTransfer(folder);
@@ -158,22 +173,26 @@ public class SetupActivity extends Activity {
                     current.reportDone();
             } catch (PcDownload.NoSpaceException e) {
                 problem = getString(R.string.no_space, e.needed >> 20, e.free >> 20);
+            } catch (PcDownload.RefusedException e) {
+                problem = getString(R.string.download_refused);
+                refused = true;
             } catch (IOException e) {
                 problem = getString(R.string.download_failed, e.getMessage());
             }
             String message = problem;
+            boolean canRetry = !refused;
             if (message != null)
-                runOnUiThread(() -> showDownloadProblem(address, message));
+                runOnUiThread(() -> showDownloadProblem(address, message, canRetry));
         }, "download").start();
     }
 
-    private void showDownloadProblem(String address, String message) {
+    private void showDownloadProblem(String address, String message, boolean canRetry) {
         copying = false;
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         text.setText(message);
-        choose.setText(R.string.try_again);
-        choose.setOnClickListener(view -> downloadFrom(address));
-        choose.setVisibility(View.VISIBLE);
+        primaryButton.setText(R.string.try_again);
+        primaryButton.setOnClickListener(view -> downloadFrom(address));
+        primaryButton.setVisibility(canRetry ? View.VISIBLE : View.GONE);
     }
 
     @Override
@@ -194,6 +213,7 @@ public class SetupActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        destroyed = true;
         stopServer();
         if (download != null)
             download.stop();
@@ -252,6 +272,7 @@ public class SetupActivity extends Activity {
             return getString(R.string.transfer_incomplete);
         for (File source : new File[] { generals, zeroHour }) {
             File target = new File(getExternalFilesDir(null), source.getName());
+            removeGame(source == zeroHour ? "INIZH.big" : "INI.big");
             delete(target);
             if (!source.renameTo(target))
                 return getString(R.string.copy_failed, target.getPath());
@@ -261,21 +282,40 @@ public class SetupActivity extends Activity {
         return null;
     }
 
+    /** An earlier copy can have another folder name, and the game would go on using that one. */
+    private void removeGame(String archive) {
+        File root = getExternalFilesDir(null);
+        File old = findFolderWith(archive);
+        if (old == null)
+            return;
+        if (!old.equals(root)) {
+            delete(old);
+            return;
+        }
+        for (File file : root.listFiles()) {
+            String name = file.getName().toLowerCase(Locale.ROOT);
+            if (name.endsWith(".big") || name.equals("data"))
+                delete(file);
+        }
+    }
+
     private void askFor(int step) {
+        ++screenNumber;
         boolean zeroHour = step == CHOOSE_ZERO_HOUR;
         String address = zeroHour ? startServer() : null;
         text.setText(address != null ? getString(R.string.setup_text, address)
                 : getString(zeroHour ? R.string.setup_offline_text : R.string.setup_base_text));
-        choose.setText(zeroHour ? R.string.choose_zero_hour : R.string.choose_generals);
-        choose.setOnClickListener(view -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), step));
-        choose.setVisibility(View.VISIBLE);
-        skip.setText(R.string.start_anyway);
-        skip.setVisibility(zeroHour ? View.GONE : View.VISIBLE);
+        primaryButton.setText(zeroHour ? R.string.choose_zero_hour : R.string.choose_generals);
+        primaryButton.setOnClickListener(view -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), step));
+        primaryButton.setVisibility(View.VISIBLE);
+        secondaryButton.setText(R.string.start_anyway);
+        secondaryButton.setVisibility(zeroHour ? View.GONE : View.VISIBLE);
     }
 
     private void startGame() {
-        choose.setVisibility(View.GONE);
-        skip.setVisibility(View.GONE);
+        ++screenNumber;
+        primaryButton.setVisibility(View.GONE);
+        secondaryButton.setVisibility(View.GONE);
         text.setText("");
         new Thread(() -> {
             try {
@@ -349,8 +389,8 @@ public class SetupActivity extends Activity {
         Uri tree = data.getData();
         copying = true;
         stopServer();
-        choose.setVisibility(View.GONE);
-        skip.setVisibility(View.GONE);
+        primaryButton.setVisibility(View.GONE);
+        secondaryButton.setVisibility(View.GONE);
         text.setText(R.string.reading);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         new Thread(() -> copyGame(step, tree)).start();
@@ -386,8 +426,8 @@ public class SetupActivity extends Activity {
 
             // The final name only appears when everything is there, so a broken copy never counts as the game.
             File target = new File(root, zeroHour ? "Zero Hour" : "Generals");
-            File partial = new File(incomingFolder(), "copy");
-            delete(partial);
+            delete(new File(incomingFolder(), "copy"));
+            File partial = new File(incomingFolder(), "copy/" + System.nanoTime());
             long done = 0;
             byte[] buffer = new byte[1 << 20];
             for (Entry file : files) {
@@ -400,6 +440,8 @@ public class SetupActivity extends Activity {
                         throw new IOException(file.path);
                     long shown = -1;
                     for (int count; (count = in.read(buffer)) > 0; ) {
+                        if (destroyed)
+                            return;
                         stream.write(buffer, 0, count);
                         done += count;
                         if (done >> 24 != shown) {
@@ -411,6 +453,7 @@ public class SetupActivity extends Activity {
                 if (file.size > 0 && done - start != file.size)
                     throw new IOException(file.path);
             }
+            removeGame(zeroHour ? "INIZH.big" : "INI.big");
             delete(target);
             if (!partial.renameTo(target))
                 throw new IOException(target.getPath());

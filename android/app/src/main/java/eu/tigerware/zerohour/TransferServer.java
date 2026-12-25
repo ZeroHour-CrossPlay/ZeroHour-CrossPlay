@@ -28,6 +28,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *   GET  /code             the page
  *   GET  /code/state       the files that are already here, so a broken transfer goes on where it stopped
  *   PUT  /code/file?path=  one file
+ *   DELETE /code/file?path=  a file that is not part of the chosen game
  *   POST /code/done        everything is sent
  */
 class TransferServer {
@@ -64,6 +65,7 @@ class TransferServer {
         this.page = page;
         this.folder = folder;
         this.listener = listener;
+        folder.mkdirs(); // A missing folder has no free space.
         ServerSocket opened = null;
         for (int port = FIRST_PORT; opened == null; ++port) {
             try {
@@ -188,10 +190,13 @@ class TransferServer {
         }
         String action = path.substring(code.length() + 1);
 
-        if (method.equals("PUT") && action.equals("/file") && query.startsWith("path=")) {
+        boolean sendsFile = method.equals("PUT");
+        if ((sendsFile || method.equals("DELETE")) && action.equals("/file") && query.startsWith("path=")) {
             File target = resolve(URLDecoder.decode(query.substring(5), "UTF-8"));
             if (target == null)
                 return send(out, 400, "text/plain", "Unexpected file", false);
+            if (!sendsFile)
+                return send(out, target.delete() ? 200 : 404, "text/plain", "", length == 0);
             if (folder.getUsableSpace() < length + RESERVED_SPACE)
                 return send(out, 507, "text/plain", "The phone does not have enough free space.", false);
             if (waits)

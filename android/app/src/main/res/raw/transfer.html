@@ -107,15 +107,19 @@ async function send() {
   $('bar').hidden = false;
   try {
     const state = await (await fetch(base + '/state')).json();
-    const queue = [];
+    const queue = [], wanted = new Set();
     let total = 0, done = 0;
     for (const game in games)
       for (const [path, file] of games[game]) {
         const target = game + '/' + path;
         total += file.size;
+        wanted.add(target);
         if (state.files[target] === file.size) done += file.size;
         else queue.push([target, file]);
       }
+    // Left from a transfer that was not finished.
+    for (const path in state.files)
+      if (!wanted.has(path)) await fetch(base + '/file?path=' + encodeURIComponent(path), { method: 'DELETE' });
     if (total - done > state.free)
       throw new Error('The phone needs ' + mb(total - done) + ' MB of free space but only has ' + mb(state.free) + ' MB.');
 
