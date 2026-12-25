@@ -15,25 +15,29 @@ NGMPWebSocket::~NGMPWebSocket() {
     disconnect();
 }
 
-bool NGMPWebSocket::connect(const std::string& wsUrl, const std::string& authToken) {
+NGMPWebSocket::ConnectResult NGMPWebSocket::connect(const std::string& wsUrl, const std::string& authToken, bool resumeSession) {
+    std::lock_guard<std::mutex> connectLock(m_connectMutex);
     if (m_running.load()) {
-        return true; // Already connected
+        return ConnectResult::CONNECTED;
     }
 
     // Ensure any previous session or thread is cleanly stopped before reconnecting
-    disconnect();
+    closeConnection();
 
     m_curl = curl_easy_init();
     if (!m_curl) {
         fprintf(stderr, "[NGMP-Chat] Failed to initialize libcurl for WebSocket\n");
         fflush(stderr);
-        return false;
+        return ConnectResult::FAILED;
     }
 
     struct curl_slist* headers = nullptr;
     if (!authToken.empty()) {
         std::string authHeader = "Authorization: Bearer " + authToken;
         headers = curl_slist_append(headers, authHeader.c_str());
+    }
+    if (resumeSession) {
+        headers = curl_slist_append(headers, "is-reconnect: true");
     }
 
     bool isDev = NGMP::IsDevelopment();
@@ -57,15 +61,16 @@ bool NGMPWebSocket::connect(const std::string& wsUrl, const std::string& authTok
         curl_slist_free_all(headers);
     }
 
-    if (res != CURLE_OK) {
-        long httpCode = 0;
-        curl_easy_getinfo(m_curl, CURLINFO_RESPONSE_CODE, &httpCode);
+    // A server that hangs up without an answer is no error to curl.
+    long httpCode = 0;
+    curl_easy_getinfo(m_curl, CURLINFO_RESPONSE_CODE, &httpCode);
+    if (res != CURLE_OK || httpCode != 101) {
         fprintf(stderr, "[NGMP-Chat] WebSocket connect failed: %s (curl code %d, HTTP %ld)\n",
                 curl_easy_strerror(res), res, httpCode);
         fflush(stderr);
         curl_easy_cleanup(m_curl);
         m_curl = nullptr;
-        return false;
+        return httpCode == 205 ? ConnectResult::SESSION_EXPIRED : httpCode == 401 ? ConnectResult::LOGIN_EXPIRED : ConnectResult::FAILED;
     }
 
     fprintf(stderr, "[NGMP-Chat] WebSocket connected to %s\n", NGMP::SanitizeURL(wsUrl).c_str());
@@ -73,10 +78,15 @@ bool NGMPWebSocket::connect(const std::string& wsUrl, const std::string& authTok
 
     m_running = true;
     m_recvThread = std::thread(&NGMPWebSocket::receiveLoop, this);
-    return true;
+    return ConnectResult::CONNECTED;
 }
 
 void NGMPWebSocket::disconnect() {
+    std::lock_guard<std::mutex> connectLock(m_connectMutex);
+    closeConnection();
+}
+
+void NGMPWebSocket::closeConnection() {
     m_running = false;
     {
         std::lock_guard<std::mutex> lock(m_sendMutex);
@@ -107,8 +117,8 @@ bool NGMPWebSocket::sendPayload(const std::string& payload) {
     }
 
     std::lock_guard<std::mutex> lock(m_sendMutex);
-    if (!m_curl) {
-        fprintf(stderr, "[NGMP-WebSocket] Cannot send payload, null curl handle\n");
+    if (!m_curl || !m_running.load()) {
+        fprintf(stderr, "[NGMP-WebSocket] Cannot send payload, connection closed\n");
         fflush(stderr);
         return false;
     }
@@ -132,6 +142,10 @@ void NGMPWebSocket::receiveLoop() {
     std::vector<char> partialBuffer;
 
     auto lastPingTime = std::chrono::steady_clock::now();
+    // The server answers every ping, so silence means the network is gone. The system itself would
+    // only notice after many minutes.
+    constexpr auto SILENCE_LIMIT = std::chrono::seconds(25);
+    auto lastReceiveTime = lastPingTime;
 
     while (m_running.load()) {
         auto now = std::chrono::steady_clock::now();
@@ -152,6 +166,13 @@ void NGMPWebSocket::receiveLoop() {
             res = curl_ws_recv(m_curl, buffer, sizeof(buffer) - 1, &received, &meta);
         }
 
+        if (res == CURLE_AGAIN && now - lastReceiveTime > SILENCE_LIMIT) {
+            fprintf(stderr, "[NGMP-Chat] WS silent for too long, closing the connection\n");
+            fflush(stderr);
+            m_running = false;
+            break;
+        }
+
         if (res == CURLE_AGAIN) {
             // No data ready — yield briefly to avoid busy-spinning
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -165,6 +186,7 @@ void NGMPWebSocket::receiveLoop() {
             break;
         }
 
+        lastReceiveTime = now;
         if (received > 0) {
             if (meta != nullptr) {
                 if (meta->flags & CURLWS_PONG) {

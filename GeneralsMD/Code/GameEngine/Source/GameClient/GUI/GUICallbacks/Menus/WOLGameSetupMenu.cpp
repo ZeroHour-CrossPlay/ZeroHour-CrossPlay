@@ -2180,7 +2180,8 @@ void WOLGameSetupMenuUpdate( WindowLayout * layout, void *userData)
 			WOLDisplaySlotList();
 			WOLDisplayGameOptions();
 		}
-		else if (ev.type == NGMPEvent::EVENT_LOBBY_LEFT) {
+		// Joining fails here when the lobby is gone after a longer connection loss.
+		else if (ev.type == NGMPEvent::EVENT_LOBBY_LEFT || ev.type == NGMPEvent::EVENT_LOBBY_JOIN_FAILED) {
 			if (InterruptedMatch::isOnlineMatch() || isShuttingDown)
 				continue;
 			buttonPushed = true;

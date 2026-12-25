@@ -184,6 +184,7 @@ public:
     void logout();
     void endSession();
     bool ensureWebSocketConnected();
+    bool connectWebSocket(bool& sessionResumed);
 
     // Async lobby fetch — result delivered via EVENT_LOBBY_LIST_UPDATED
     void requestLobbyListAsync();
@@ -341,6 +342,20 @@ private:
 
     // Chat WebSocket session
     std::unique_ptr<NGMP::NGMPWebSocket> m_chatSession;
+
+    // Restoring a lost connection to the server
+    enum class ReconnectResult { FAILED, RESUMED, NEW_SESSION };
+    void tickReconnect();
+    void handleReconnected(bool sessionResumed);
+    std::thread m_reconnectThread;
+    std::atomic<bool> m_reconnectRunning{false};
+    std::atomic<ReconnectResult> m_reconnectResult{ReconnectResult::FAILED};
+    std::atomic<bool> m_hasServerSession{false};
+    bool m_connectionLost = false;
+    std::chrono::steady_clock::time_point m_nextReconnectTime{};
+    std::chrono::seconds m_reconnectDelay{0};
+    std::vector<std::string> m_unsentPayloads;
+    std::string m_lobbyPassword; // guarded by m_eventMutex
 
     // GeneralsX @feature fbraz3 04/10/2026 Periodic match progress timer
     std::chrono::steady_clock::time_point m_lastMatchProgressTime{};

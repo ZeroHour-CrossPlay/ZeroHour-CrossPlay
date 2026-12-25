@@ -67,11 +67,14 @@ using GenericMessageCallback = std::function<void(const std::string& rawJson)>;
 
 class NGMPWebSocket {
 public:
+    enum class ConnectResult { CONNECTED, SESSION_EXPIRED, LOGIN_EXPIRED, FAILED };
+
     NGMPWebSocket() = default;
     ~NGMPWebSocket();
 
-    // Connect to the WebSocket endpoint (blocking until connected or failed)
-    bool connect(const std::string& wsUrl, const std::string& authToken);
+    // Connect to the WebSocket endpoint (blocking until connected or failed). Resuming keeps our place in the
+    // lobby, but only works for half a minute after the connection was lost.
+    ConnectResult connect(const std::string& wsUrl, const std::string& authToken, bool resumeSession);
 
     // Disconnect from the WebSocket and stop the receiver thread
     void disconnect();
@@ -88,12 +91,14 @@ public:
 
 private:
     void receiveLoop();
+    void closeConnection();
 
     CURL* m_curl = nullptr;
     std::thread m_recvThread;
     std::atomic<bool> m_running = false;
     GenericMessageCallback m_messageCallback;
     mutable std::mutex m_sendMutex;
+    std::mutex m_connectMutex;
 };
 
 } // namespace NGMP

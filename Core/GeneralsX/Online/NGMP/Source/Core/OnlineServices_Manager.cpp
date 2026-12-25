@@ -462,6 +462,8 @@ void NGMP_OnlineServicesManager::update() {
         }
     }
 
+    tickReconnect();
+
     // GeneralsX @bugfix fbraz3 22/12/2026 Hold m_eventMutex across mesh creation and TURN credential read
     // so workers storing new credentials cannot race with update().
     if (m_isLoggedIn) {
@@ -737,6 +739,7 @@ void NGMP_OnlineServicesManager::createLobbyAsync(const std::string& name, const
                     m_hostUserId = m_userId;
                     m_isLobbyOwner = true;
                     m_usedLobbyPassword = !password.empty();
+                    m_lobbyPassword = password;
                     // GeneralsX @bugfix fbraz3 22/12/2026 Fence TURN credentials and EVENT_LOBBY_CREATED under the same generation check
                     m_turnUsername = turnUsername;
                     m_turnToken = turnToken;
@@ -846,6 +849,7 @@ void NGMP_OnlineServicesManager::joinLobbyAsync(int64_t lobbyId, const std::stri
                 } else {
                     m_currentLobbyId = lobbyId;
                     m_usedLobbyPassword = !password.empty();
+                    m_lobbyPassword = password;
                     m_hostUserId = -1;
                     m_isLobbyOwner = false;
                     // GeneralsX @bugfix fbraz3 22/12/2026 Fence TURN credentials and EVENT_LOBBY_JOINED under the same generation check
@@ -1671,6 +1675,9 @@ bool NGMP_OnlineServicesManager::ensureWebSocketConnected() {
     if (m_chatSession && m_chatSession->isConnected()) {
         return true;
     }
+    if (m_hasServerSession.load()) {
+        return false; // tickReconnect() is on it, without blocking the game
+    }
     if (!m_chatSession) {
         m_chatSession.reset(new NGMP::NGMPWebSocket());
         m_chatSession->setMessageCallback([this](const std::string& rawJson) {
@@ -1682,7 +1689,112 @@ bool NGMP_OnlineServicesManager::ensureWebSocketConnected() {
     }
     fprintf(stderr, "[NGMP] Connecting WebSocket session to %s...\n", m_wsUri.c_str());
     fflush(stderr);
-    return m_chatSession->connect(m_wsUri, getAuthToken());
+    bool sessionResumed = false;
+    return connectWebSocket(sessionResumed);
+}
+
+bool NGMP_OnlineServicesManager::connectWebSocket(bool& sessionResumed) {
+    using ConnectResult = NGMP::NGMPWebSocket::ConnectResult;
+    std::string wsUri;
+    {
+        std::lock_guard<std::mutex> lock(m_authMutex);
+        wsUri = m_wsUri;
+    }
+
+    sessionResumed = m_hasServerSession.load();
+    ConnectResult result = m_chatSession->connect(wsUri, getAuthToken(), sessionResumed);
+    if (result == ConnectResult::LOGIN_EXPIRED && refreshSessionTokenSync(m_authTokenVersion.load())) {
+        result = m_chatSession->connect(wsUri, getAuthToken(), sessionResumed);
+    }
+    if (result == ConnectResult::SESSION_EXPIRED) {
+        sessionResumed = false;
+        result = m_chatSession->connect(wsUri, getAuthToken(), false);
+    }
+    if (result != ConnectResult::CONNECTED) {
+        return false;
+    }
+    m_hasServerSession = true;
+    return true;
+}
+
+void NGMP_OnlineServicesManager::tickReconnect() {
+    if (m_reconnectRunning.load()) {
+        return;
+    }
+    if (m_reconnectThread.joinable()) {
+        m_reconnectThread.join();
+        const ReconnectResult result = m_reconnectResult.load();
+        if (result != ReconnectResult::FAILED && m_isLoggedIn) {
+            handleReconnected(result == ReconnectResult::RESUMED);
+        }
+    }
+
+    if (!m_isLoggedIn || !m_chatSession || !m_hasServerSession.load() || m_chatSession->isConnected()) {
+        m_connectionLost = false;
+        return;
+    }
+
+    const auto now = std::chrono::steady_clock::now();
+    if (!m_connectionLost) {
+        m_connectionLost = true;
+        m_reconnectDelay = std::chrono::seconds(1);
+        m_nextReconnectTime = now;
+        NGMPEvent ev;
+        ev.type = NGMPEvent::EVENT_CHAT_MESSAGE_RECEIVED;
+        ev.payload = "The connection to the server was lost. Trying again...";
+        postEvent(ev);
+    }
+    if (now < m_nextReconnectTime) {
+        return;
+    }
+    m_nextReconnectTime = now + m_reconnectDelay;
+    m_reconnectDelay = std::min(m_reconnectDelay * 2, std::chrono::seconds(15));
+
+    const uint32_t session = m_sessionGeneration.load();
+    m_reconnectRunning = true;
+    m_reconnectThread = std::thread([this, session]() {
+        bool sessionResumed = false;
+        const bool connected = connectWebSocket(sessionResumed) && session == m_sessionGeneration.load();
+        m_reconnectResult = !connected ? ReconnectResult::FAILED : sessionResumed ? ReconnectResult::RESUMED : ReconnectResult::NEW_SESSION;
+        m_reconnectRunning = false;
+    });
+}
+
+void NGMP_OnlineServicesManager::handleReconnected(bool sessionResumed) {
+    fprintf(stderr, "[NGMP] Reconnected to the server (%s session)\n", sessionResumed ? "same" : "new");
+    fflush(stderr);
+    m_connectionLost = false;
+    NGMPEvent ev;
+    ev.type = NGMPEvent::EVENT_CHAT_MESSAGE_RECEIVED;
+    ev.payload = "The connection is back.";
+    postEvent(ev);
+
+    const std::vector<std::string> unsentPayloads = std::move(m_unsentPayloads);
+    m_unsentPayloads.clear();
+    requestLobbyListAsync();
+    if (sessionResumed) {
+        for (const std::string& payload : unsentPayloads) {
+            m_chatSession->sendPayload(payload);
+        }
+        requestLobbyDetailsAsync();
+        return;
+    }
+
+    // The server gave up our place, so take it again.
+    NGMP_OnlineServices_RoomsInterface* rooms = GetInterface<NGMP_OnlineServices_RoomsInterface>();
+    if (rooms && rooms->GetCurrentRoomID() >= 0) {
+        changeNetworkRoom(static_cast<int16_t>(rooms->GetCurrentRoomID()));
+    }
+    const bool inMatch = TheNGMPGame && TheNGMPGame->isGameInProgress();
+    const int64_t lobbyId = m_currentLobbyId.load();
+    if (lobbyId >= 0 && !inMatch) {
+        std::string password;
+        {
+            std::lock_guard<std::mutex> lock(m_eventMutex);
+            password = m_lobbyPassword;
+        }
+        joinLobbyAsync(lobbyId, password);
+    }
 }
 
 bool NGMP_OnlineServicesManager::sendRawWebSocketPayload(const std::string& rawPayload) {
@@ -1692,6 +1804,10 @@ bool NGMP_OnlineServicesManager::sendRawWebSocketPayload(const std::string& rawP
         return false;
     }
     if (!m_chatSession || !m_chatSession->isConnected()) {
+        if (m_hasServerSession.load()) {
+            m_unsentPayloads.push_back(rawPayload); // tickReconnect() is on it
+            return true;
+        }
         fprintf(stderr, "[NGMP-WebSocket] WS disconnected, attempting reconnect before sending payload...\n");
         fflush(stderr);
         if (!ensureWebSocketConnected()) {
@@ -1711,21 +1827,11 @@ void NGMP_OnlineServicesManager::changeNetworkRoom(int16_t roomID) {
         fflush(stderr);
         return;
     }
-    if (!m_chatSession || !m_chatSession->isConnected()) {
-        ensureWebSocketConnected();
-    }
-    if (m_chatSession && m_chatSession->isConnected()) {
-        fprintf(stderr, "[NGMP] changeNetworkRoom(%d): sending msg_id=3 (room=%d)\n", roomID, roomID);
-        fflush(stderr);
-        nlohmann::json payload = {
-            {"msg_id", 3}, // NETWORK_ROOM_CHANGE_ROOM
-            {"room", roomID}
-        };
-        m_chatSession->sendPayload(payload.dump(-1, ' ', false, json::error_handler_t::replace));
-    } else {
-        fprintf(stderr, "[NGMP] changeNetworkRoom(%d): WS chat session not active or not connected\n", roomID);
-        fflush(stderr);
-    }
+    nlohmann::json payload = {
+        {"msg_id", 3}, // NETWORK_ROOM_CHANGE_ROOM
+        {"room", roomID}
+    };
+    sendRawWebSocketPayload(payload.dump(-1, ' ', false, json::error_handler_t::replace));
 }
 
 // GeneralsX @feature fbraz3 04/10/2026 Commit and cache recorded replay file for S3/R2 upload

@@ -591,6 +591,8 @@ void NGMP_OnlineServicesManager::endSession() {
     }
     m_authTokenVersion++;
     m_sessionGeneration++;
+    m_hasServerSession = false;
+    m_unsentPayloads.clear();
     m_lastMatchProgressTime = {};
     m_lastMatchProgressMatchId = 0;
 }

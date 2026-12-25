@@ -132,6 +132,10 @@ void NGMP_OnlineServicesManager::shutdown() {
         m_pollThread.join();
     }
 
+    if (m_reconnectThread.joinable()) {
+        m_reconnectThread.join();
+    }
+
     // Disconnect chat first
     if (m_chatSession) {
         m_chatSession->disconnect();
