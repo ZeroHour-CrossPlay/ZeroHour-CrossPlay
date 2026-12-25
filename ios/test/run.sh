@@ -55,6 +55,13 @@ until_log() {
 	sample "$(pgrep -f Test.app/GeneralsXZH | head -1)" 3 -file "$OUT/stuck.log" > /dev/null 2>&1 || true
 	exit 1
 }
+serve() {
+	: > "$OUT/server.log"
+	"$OUT/server" "$OUT/pc/zh" "$OUT/pc/gen" > "$OUT/server.log" &
+	server=$!
+	for _ in $(seq 60); do address=$(head -1 "$OUT/server.log"); [ -n "$address" ] && return 0; sleep 1; done
+	echo "FAILED: the server did not start"; exit 1
+}
 start() { xcrun simctl terminate "$device" $ID 2>/dev/null || true; : > "$log"; xcrun simctl launch --stderr="$log" "$device" $ID; }
 
 log=$OUT/app.log
@@ -68,11 +75,8 @@ until_log "SETUP: ZeroHour CrossPlay needs" 30
 sleep 3; shot 1-ask
 
 echo "== 2. The scanned code while the app is open"
-"$OUT/server" "$OUT/pc/zh" "$OUT/pc/gen" > "$OUT/server.log" &
-server=$!
+serve
 trap 'kill $server 2>/dev/null || true' EXIT
-sleep 1
-address=$(head -1 "$OUT/server.log")
 echo "$address"
 xcrun simctl openurl "$device" "zerohour${address#http}"
 sleep 2; shot 2-copy
@@ -96,9 +100,7 @@ xcrun simctl openurl "$device" "zerohour://192.168.250.250:8090/0123abcd"
 sleep 5; shot 4-again
 
 echo "== 5. The page behind the code"
-"$OUT/server" "$OUT/pc/zh" "$OUT/pc/gen" > "$OUT/server.log" &
-server=$!
-sleep 1
-xcrun simctl openurl "$device" "$(head -1 "$OUT/server.log")"
+serve
+xcrun simctl openurl "$device" "$address"
 sleep 8; shot 5-page
 echo "PASSED"
