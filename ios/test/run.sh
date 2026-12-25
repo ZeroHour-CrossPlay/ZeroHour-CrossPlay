@@ -51,7 +51,9 @@ xcrun simctl bootstatus "$device" -b > /dev/null
 shot() { xcrun simctl io "$device" screenshot "$OUT/shots/${NAME:-iphone}-$1.png" > /dev/null 2>&1; }
 until_log() {
 	for _ in $(seq "$2"); do grep -q "$1" "$log" && return 0; sleep 1; done
-	echo "FAILED: '$1' did not happen"; cat "$log"; shot failed; exit 1
+	echo "FAILED: '$1' did not happen"; cat "$log"; shot failed
+	sample "$(pgrep -f Test.app/GeneralsXZH | head -1)" 3 -file "$OUT/stuck.log" > /dev/null 2>&1 || true
+	exit 1
 }
 start() { xcrun simctl terminate "$device" $ID 2>/dev/null || true; : > "$log"; xcrun simctl launch --stderr="$log" "$device" $ID; }
 
@@ -75,7 +77,7 @@ echo "$address"
 xcrun simctl openurl "$device" "zerohour${address#http}"
 sleep 2; shot 2-copy
 until_log "SETUP: done" 120
-until_log "TEST: window open" 30
+until_log "TEST: window open" 120
 sleep 2; shot 3-game
 wait $server || true
 grep -q "^done" "$OUT/server.log"
@@ -85,7 +87,7 @@ xattr "$data/Zero Hour" | grep -q com_apple_backup_excludeItem && echo "left out
 
 echo "== 3. The next start goes straight to the game"
 start
-until_log "TEST: window open" 30
+until_log "TEST: window open" 120
 if grep -q SETUP: "$log"; then echo "FAILED: the screen came up again"; exit 1; fi
 
 echo "== 4. A code that starts the app, with the game already there and no PC"

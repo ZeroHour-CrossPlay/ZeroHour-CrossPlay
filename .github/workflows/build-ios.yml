@@ -25,8 +25,9 @@ concurrency:
 jobs:
   build:
     name: generalsxzh
-    runs-on: macos-15
-    timeout-minutes: 150
+    # The arm64 Macs are often all busy. The app is for arm64 either way.
+    runs-on: macos-15-intel
+    timeout-minutes: 240
     steps:
       - name: Checkout Code
         uses: actions/checkout@v6
@@ -45,9 +46,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/vcpkg-bincache
-          key: vcpkg-bincache-ios-${{ hashFiles('vcpkg.json', 'cmake/ports/**', 'cmake/triplets/arm64-ios.cmake') }}
+          key: vcpkg-bincache-ios-intel-${{ hashFiles('vcpkg.json', 'cmake/ports/**', 'cmake/triplets/arm64-ios.cmake') }}
           restore-keys: |
-            vcpkg-bincache-ios-
+            vcpkg-bincache-ios-intel-
 
       - name: Install Dependencies
         run: |
@@ -87,7 +88,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/vcpkg-bincache
-          key: vcpkg-bincache-ios-${{ hashFiles('vcpkg.json', 'cmake/ports/**', 'cmake/triplets/arm64-ios.cmake') }}-${{ github.run_id }}
+          key: vcpkg-bincache-ios-intel-${{ hashFiles('vcpkg.json', 'cmake/ports/**', 'cmake/triplets/arm64-ios.cmake') }}-${{ github.run_id }}
 
       - name: Build
         env:

@@ -23,6 +23,12 @@ jobs:
     # The arm64 Macs are often all busy.
     runs-on: macos-15-intel
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: iphone, device: "iPhone 16 \\(" }
+          - { name: ipad, device: "iPad Pro 13" }
     steps:
       - uses: actions/checkout@v6
       - run: HOMEBREW_NO_AUTO_UPDATE=1 brew install ninja
@@ -31,11 +37,13 @@ jobs:
           path: build/ios-test/SDL
           key: ios-test-sdl-intel-${{ hashFiles('cmake/sdl3.cmake') }}
       - run: ios/test/run.sh
-      - run: DEVICE="iPad Pro 13" NAME=ipad ios/test/run.sh
+        env:
+          DEVICE: ${{ matrix.device }}
+          NAME: ${{ matrix.name }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: ios-start-screen
+          name: ios-start-screen-${{ matrix.name }}
           path: |
             build/ios-test/shots/
             build/ios-test/*.log
