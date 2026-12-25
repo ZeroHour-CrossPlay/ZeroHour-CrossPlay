@@ -113,6 +113,7 @@ static void drawFramerateBar();
 #include "WW3D2/hlod.h"
 #include "Common/OptionPreferences.h"
 #include "GraphicsDriver/GraphicsDriver.h"
+#include "Platform/PlatformMobile.h"
 #include "WW3D2/meshmatdesc.h"
 #include "WW3D2/meshmdl.h"
 #include "WW3D2/rddesc.h"
@@ -2033,6 +2034,11 @@ void W3DDisplay::draw()
 
 	if (TheGlobalData->m_headless)
 		return;
+
+#if GX_MOBILE
+	if (!GeneralsX::Graphics::canSubmitFrame())
+		return;
+#endif
 
 	// TheSuperHackers @feature bobtista 10/07/2026 Show messages for screenshots finished by the screenshot thread.
 	W3D_UpdateScreenshotMessages();

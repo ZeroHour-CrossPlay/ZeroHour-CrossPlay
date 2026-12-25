@@ -223,7 +223,7 @@ void SDL3GameEngine::update(void)
 	pollSDL3Events();
 #if GX_MOBILE
 	// GeneralsX @feature ClaudeCode 24/12/2026 The system takes the screen away while another app is in front.
-	// Drawing then crashes or hangs (VulkanBackend::canSubmitFrame), and without a match the game waits.
+	// Drawing then crashes or hangs (W3DDisplay::draw), and without a match the game waits.
 	if (GeneralsX::Platform::Mobile::shouldPauseGame(TheNetwork && TheGameLogic && TheGameLogic->isInMultiplayerGame()))
 	{
 		SDL_Delay(50);

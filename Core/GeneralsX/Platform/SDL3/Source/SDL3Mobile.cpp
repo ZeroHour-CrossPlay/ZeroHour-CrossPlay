@@ -63,14 +63,20 @@ std::atomic<Uint64> s_backgroundSince{0};
 
 constexpr Uint64 BACKGROUND_MATCH_MS = 3 * 60 * 1000;
 
+void suspend(std::atomic<bool> &reason)
+{
+	if (!isSuspended())
+		s_backgroundSince.store(SDL_GetTicks());
+	reason.store(true);
+}
+
 bool SDLCALL lifecycleWatcher(void *, SDL_Event *event)
 {
 	switch (event->type)
 	{
 		case SDL_EVENT_WILL_ENTER_BACKGROUND:
 		case SDL_EVENT_DID_ENTER_BACKGROUND:
-			if (!s_background.exchange(true))
-				s_backgroundSince.store(SDL_GetTicks());
+			suspend(s_background);
 			break;
 		case SDL_EVENT_DID_ENTER_FOREGROUND:
 			if (s_background.exchange(false))
@@ -324,5 +330,16 @@ unsigned int getResumeCount()
 } // namespace Mobile
 } // namespace Platform
 } // namespace GeneralsX
+
+#if GX_ANDROID
+extern "C" JNIEXPORT void JNICALL Java_eu_tigerware_zerohour_GameActivity_setPaused(JNIEnv *, jclass, jboolean paused)
+{
+	using namespace GeneralsX::Platform::Mobile;
+	if (paused)
+		suspend(s_inactive);
+	else
+		s_inactive.store(false);
+}
+#endif
 
 #endif // GX_MOBILE

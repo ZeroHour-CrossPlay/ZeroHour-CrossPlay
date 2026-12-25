@@ -53,8 +53,12 @@ public class GameActivity extends SDLActivity {
         });
     }
 
+    /** SDL reports the background only after the drawing surface is gone, and drawing without one crashes. */
+    private static native void setPaused(boolean paused);
+
     @Override
     protected void onPause() {
+        setPaused(true);
         if (matchRunning) {
             wakeLock.acquire(BACKGROUND_TIME_MS);
             if (wifiLock != null && !wifiLock.isHeld())
@@ -67,6 +71,7 @@ public class GameActivity extends SDLActivity {
     protected void onResume() {
         releaseLocks();
         super.onResume();
+        setPaused(false);
     }
 
     private void releaseLocks() {
