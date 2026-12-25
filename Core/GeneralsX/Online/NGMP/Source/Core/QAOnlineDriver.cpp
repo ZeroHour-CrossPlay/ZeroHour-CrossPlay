@@ -2,7 +2,8 @@
 // GeneralsX @feature ClaudeCode 23/12/2026 Janis: a test driver for two PCs online. With GX_QA_ONLINE=host or join it
 // presses the same buttons a player would: Online, Custom Match, Host or Join the lobby named GX_QA_LOBBY, Accept and
 // Start, then the guest surrenders after GX_QA_MATCH_SECONDS, both leave the score screen and play GX_QA_ROUNDS
-// matches in the lobby they come back to. Every few seconds it writes the lobby state to stderr as [GXQA] lines.
+// matches in the lobby they come back to. GX_QA_AI=<slot state> gives the host an AI teammate against the guest.
+// Every few seconds it writes the lobby state to stderr as [GXQA] lines.
 // Without GX_QA_ONLINE it does nothing.
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -259,6 +260,22 @@ void GXQAOnlineUpdate()
 			return;
 		if (host)
 		{
+			static const int aiState = qaEnvInt("GX_QA_AI", 0);
+			GameSlot *teammate = game->getSlot(2);
+			if (aiState && teammate->getTeamNumber() != 0)
+			{
+				NGMP_OnlineServices_LobbyInterface *lobby = NGMP_OnlineServicesManager::GetInterface<NGMP_OnlineServices_LobbyInterface>();
+				if (teammate->isAI())
+				{
+					teammate->setTeamNumber(0);
+					lobby->UpdateCurrentLobby_AITeam(2, 0);
+					lobby->UpdateCurrentLobby_MyTeam(0);
+				}
+				else
+					lobby->UpdateCurrentLobby_SetSlotState(2, aiState);
+				lastAction = now + 2.0;
+				return;
+			}
 			Bool everyoneAccepted = TRUE;
 			Int humans = 0;
 			for (Int i = 0; i < MAX_SLOTS; ++i)

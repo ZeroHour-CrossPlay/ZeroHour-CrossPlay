@@ -22,16 +22,22 @@
 
 using json = nlohmann::json;
 
-// GeneralsX @bugfix Bluejanis 15/12/2026 The server does not record matches with AI players, but it only knows the players in
-// the lobby. It does not know the AI players of a continued match.
+// GeneralsX @bugfix Bluejanis 15/12/2026 The server rates matches with AI players on their own, but it only knows the
+// players in the lobby. It does not know the AI players of a continued match.
 static uint64_t GetRecordedMatchID(NGMP_OnlineServices_LobbyInterface* pLobbyInterface)
 {
+	Int aiPlayersUnknownToServer = 0;
 	for (Int i = 0; ThePlayerList != nullptr && i < ThePlayerList->getPlayerCount(); ++i)
 	{
 		if (ThePlayerList->getNthPlayer(i)->isSkirmishAIPlayer())
-			return 0;
+			++aiPlayersUnknownToServer;
 	}
-	return pLobbyInterface->GetCurrentMatchID();
+	for (const LobbyMemberEntry &member : pLobbyInterface->GetCurrentLobby().members)
+	{
+		if (member.m_SlotState >= SLOT_EASY_AI && member.m_SlotState != SLOT_PLAYER)
+			--aiPlayersUnknownToServer;
+	}
+	return aiPlayersUnknownToServer > 0 ? 0 : pLobbyInterface->GetCurrentMatchID();
 }
 
 // GeneralsX @bugfix fbraz3 03/10/2026 Resolve local player's side/faction, falling back to in-game PlayerTemplate if Random
@@ -130,7 +136,7 @@ void NGMP_OnlineServices_StatsInterface::CommitMyOutcome(ScoreKeeper* pScoreKeep
 	uint64_t currentMatchID = GetRecordedMatchID(pLobbyInterface);
 	if (currentMatchID == 0)
 	{
-		fprintf(stderr, "[NGMP] CommitMyOutcome: matchID=0, skipping (AI game or no active match)\n");
+		fprintf(stderr, "[NGMP] CommitMyOutcome: matchID=0, skipping\n");
 		fflush(stderr);
 		if (TheNGMPGame)
 		{

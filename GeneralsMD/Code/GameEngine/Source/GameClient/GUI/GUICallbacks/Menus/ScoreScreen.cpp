@@ -1169,13 +1169,13 @@ void initInternetMultiPlayer()
 			if (lobby.match_id == 0)
 			{
 				buttonContinue->winHide(TRUE);
-				GadgetListBoxAddEntryText(listboxAcademyWindowScoreScreen, UnicodeString(L"\nMatch data is not available online because the match had AI present OR less than 2 human players."), GameSpyColor[GSCOLOR_DEFAULT], -1);
+				GadgetListBoxAddEntryText(listboxAcademyWindowScoreScreen, UnicodeString(L"\nMatch data is not available online because the match had less than 2 human players."), GameSpyColor[GSCOLOR_DEFAULT], -1);
 			}
 			else
 			{
 				buttonContinue->winHide(FALSE);
 				std::string matchUrl = NGMP::GetMatchViewURL(lobby.match_id);
-				strMatchURL = UnicodeString(L"\nView match data, participants, replays, anti-cheat data: ");
+				strMatchURL = UnicodeString(L"\nView this match online: ");
 				strMatchURL.concat(NGMP::UTF8ToUnicode(matchUrl));
 
 				buttonContinue->winSetText(UnicodeString(L"VIEW MATCH ONLINE"));
