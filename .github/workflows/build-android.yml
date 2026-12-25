@@ -135,9 +135,10 @@ jobs:
           stage="$GITHUB_WORKSPACE/build/apk"
           # 1.6.18 is 10618000 plus the commits since then, so every later build installs over an earlier one.
           tag=$(git describe --tags --abbrev=0)
-          version=$(grep -oE '^[0-9]+\.[0-9]+\.[0-9]+' <<< "$tag")
+          # A release from a release/ branch gets its tag at the end.
+          version=$(grep -oE '^[0-9]+\.[0-9]+\.[0-9]+' <<< "${GITHUB_REF_NAME#release/}" || grep -oE '^[0-9]+\.[0-9]+\.[0-9]+' <<< "$tag")
           IFS=. read -r major minor patch <<< "$version"
-          commits=$(git rev-list --count "$tag..HEAD")
+          commits=$([[ $tag == "$version"* ]] && git rev-list --count "$tag..HEAD" || echo 0)
           version_code=$(( (major * 10000 + minor * 100 + patch) * 1000 + (commits < 999 ? commits : 999) ))
           echo "Version $version ($version_code)"
           gradle -p android assembleRelease --no-daemon \
