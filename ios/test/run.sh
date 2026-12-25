@@ -13,19 +13,20 @@ version=$(grep -oE 'SDL3_VERSION "[0-9.]+' cmake/sdl3.cmake | grep -oE '[0-9.]+$
 if [ ! -f "$SDL/build/libSDL3.a" ]; then
 	mkdir -p "$SDL"
 	curl -fsSL "https://github.com/libsdl-org/SDL/releases/download/release-$version/SDL3-$version.tar.gz" | tar xz -C "$SDL" --strip-components 1
-	cmake -S "$SDL" -B "$SDL/build" -G Ninja -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES=arm64 \
+	cmake -S "$SDL" -B "$SDL/build" -G Ninja -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES="$(uname -m)" \
 		-DCMAKE_OSX_DEPLOYMENT_TARGET=16.3 -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TESTS=OFF -DSDL_CAMERA=OFF -DCMAKE_BUILD_TYPE=Release > "$OUT/sdl.log"
 	cmake --build "$SDL/build" >> "$OUT/sdl.log"
 fi
 
 rm -rf "$APP" && mkdir -p "$APP"
 source=Core/GeneralsX/Platform/iOS/Source
-xcrun -sdk iphonesimulator clang++ -target arm64-apple-ios16.3-simulator -std=c++20 -Wall -fobjc-arc -I"$SDL/include" \
+xcrun -sdk iphonesimulator clang++ -target "$(uname -m)-apple-ios16.3-simulator" -std=c++20 -Wall -fobjc-arc -I"$SDL/include" \
 	-x objective-c++ $source/SetupScreen.mm $source/PcDownload.cpp ios/test/main.cpp -x none "$SDL/build/libSDL3.a" -o "$APP/GeneralsXZH" \
 	-framework UIKit -framework Foundation -framework Metal -framework QuartzCore -framework CoreGraphics -framework AVFoundation -framework AudioToolbox \
 	-framework CoreAudio -framework CoreBluetooth -framework CoreMotion -framework GameController -framework OpenGLES -framework CoreHaptics -framework CoreMedia \
 	-framework CoreVideo -framework ImageIO -framework UniformTypeIdentifiers -framework IOKit -liconv
 cp ios/Info.plist.in "$APP/Info.plist"
+plutil -replace UIRequiredDeviceCapabilities -json '["metal"]' "$APP/Info.plist"
 plutil -replace CFBundleSupportedPlatforms -json '["iPhoneSimulator"]' "$APP/Info.plist"
 plutil -lint "$APP/Info.plist"
 codesign -s - "$APP"
