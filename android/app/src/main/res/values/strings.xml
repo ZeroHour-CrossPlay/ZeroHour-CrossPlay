@@ -11,6 +11,9 @@
     <string name="already_here">The game is already on this device. Do you want to copy it from your PC again? The files on this device are replaced.</string>
     <string name="copy_again">Copy again</string>
     <string name="start_game">Start the game</string>
+    <string name="update_available">ZeroHour CrossPlay %1$s is available. For online and LAN games everyone needs the same version.\n\nOpen the file after the download to install it. The game files and your settings stay.</string>
+    <string name="update_download">Download the update</string>
+    <string name="update_later">Play without updating</string>
     <string name="transfer_incomplete">Files of Zero Hour or Generals are missing.</string>
     <string name="setup_base_text">Zero Hour is copied. It also needs the files of the first game, and they were not in that folder.\n\nChoose the folder of Command &amp; Conquer Generals now.</string>
     <string name="choose_zero_hour">Choose the Zero Hour folder</string>

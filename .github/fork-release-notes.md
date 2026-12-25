@@ -10,7 +10,7 @@ All players need this release, otherwise matches with AI players go out of sync.
 - The AI also plays on maps that have no AI waypoints or were made without AI players.
 - AI players with bonus money no longer sell their whole base in the first minute.
 - Matches with only AI players no longer crash when an AI has no enemy left.
-- "Copy to phone" in the CrossPlay options: scan the QR code with an Android phone that has the ZeroHour CrossPlay app, and the game files are copied over the local network.
+- First version for Android phones and tablets, with touch controls. "Copy to phone" in the CrossPlay options shows a QR code: scan it with the phone, and the game files are copied over the local network.
 - The CrossPlay options also open when the game is installed in a folder of its own.
 
 Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/blob/main/CHANGELOG.md)
@@ -27,5 +27,6 @@ Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/
 - Windows x64 — extract `windows-x64-GeneralsXZH.zip` into an existing licensed Zero Hour installation. Keep the executable and bundled DLLs together.
 - macOS Apple Silicon — extract `macos-arm64-GeneralsXZH.zip` and move `GeneralsXZH.app` to Applications.
 - Linux x64 — run `flatpak install --user linux-x86_64-GeneralsXZH.flatpak` and put the Zero Hour game data into `~/GeneralsX/GeneralsZH`. It replaces an installed Flatpak of the original GeneralsX.
+- Android (64-bit, Android 9 or newer, Vulkan 1.1): install `android-arm64-GeneralsXZH.apk`, then copy the game from your PC with "Copy to phone".
 
 All builds require original Zero Hour game data. Follow the [installation guide](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/blob/main/docs/HOWTO/INSTALLATION.md).

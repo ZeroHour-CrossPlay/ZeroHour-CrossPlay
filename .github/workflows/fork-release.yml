@@ -33,8 +33,14 @@ jobs:
   linux:
     uses: ./.github/workflows/build-linux-flatpak.yml
 
+  android:
+    uses: ./.github/workflows/build-android.yml
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+
   release:
-    needs: [macos, windows, linux]
+    needs: [macos, windows, linux, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -66,6 +72,13 @@ jobs:
           path: dist
           skip-decompress: true
 
+      - name: Download Android app
+        uses: actions/download-artifact@v8
+        with:
+          name: android-arm64-GeneralsXZH.apk
+          path: dist
+          skip-decompress: true
+
       - name: Verify and publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -88,8 +101,13 @@ jobs:
           macos=dist/macos-arm64-GeneralsXZH.zip
           windows=dist/windows-x64-GeneralsXZH.zip
           linux=dist/linux-x86_64-GeneralsXZH.flatpak
+          android=dist/android-arm64-GeneralsXZH.apk
           unzip -tq "$macos"
           unzip -tq "$windows"
+          unzip -tq "$android"
+          unzip -Z1 "$android" | grep -Fx 'lib/arm64-v8a/libmain.so'
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
+          "$apksigner" verify --print-certs "$android" | grep -i 'SHA-256 digest: ca648450'
           unzip -Z1 "$macos" | grep -Fx 'GeneralsXZH.app/Contents/MacOS/GeneralsXZH'
           unzip -Z1 "$windows" | grep -Fx 'GeneralsXZH.exe'
           head -c 7 "$linux" | grep -Fx 'flatpak'
@@ -103,7 +121,7 @@ jobs:
             gh release create "$release_tag" "${tag_args[@]}" --draft \
               --title "ZeroHour CrossPlay ${release_tag%%-*}" --notes-file .github/fork-release-notes.md
           fi
-          gh release upload "$release_tag" "$macos" "$windows" "$linux" --clobber
+          gh release upload "$release_tag" "$macos" "$windows" "$linux" "$android" --clobber
           prerelease=false
           [[ $release_tag == *-preview* || $release_tag == *-rc* ]] && prerelease=true
           newest=$({ gh release list --exclude-drafts --exclude-pre-releases --limit 100 --json tagName --jq '.[].tagName'; echo "$release_tag"; } | sort -V | tail -1)

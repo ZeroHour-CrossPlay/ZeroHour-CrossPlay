@@ -10,6 +10,11 @@ on:
         required: false
         type: string
         default: ""
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
   workflow_dispatch:
   push:
     branches:
@@ -128,14 +133,24 @@ jobs:
             trap 'rm -f "$ANDROID_KEYSTORE_FILE"' EXIT
           fi
           stage="$GITHUB_WORKSPACE/build/apk"
-          version=$(git describe --tags --abbrev=0 | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+' || echo dev)
+          # 1.6.18 is 10618000 plus the commits since then, so every later build installs over an earlier one.
+          tag=$(git describe --tags --abbrev=0)
+          version=$(grep -oE '^[0-9]+\.[0-9]+\.[0-9]+' <<< "$tag")
+          IFS=. read -r major minor patch <<< "$version"
+          commits=$(git rev-list --count "$tag..HEAD")
+          version_code=$(( (major * 10000 + minor * 100 + patch) * 1000 + (commits < 999 ? commits : 999) ))
+          echo "Version $version ($version_code)"
           gradle -p android assembleRelease --no-daemon \
             -PnativeLibs="$stage/libs" -PgameAssets="$stage/assets" -PextraRes="$stage/res" \
             -PsdlJava="$GITHUB_WORKSPACE/build/android/_deps/sdl3-src/android-project/app/src/main/java" \
-            -PversionCode="$GITHUB_RUN_NUMBER" -PversionName="$version"
+            -PversionCode="$version_code" -PversionName="$version"
           cp android/app/build/outputs/apk/release/app-release.apk android-arm64-GeneralsXZH.apk
           ls -lh android-arm64-GeneralsXZH.apk
-          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs android-arm64-GeneralsXZH.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs android-arm64-GeneralsXZH.apk | tee logs/certificate.txt
+          # An app with another key would not install over the released one.
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            grep -qi 'SHA-256 digest: ca648450' logs/certificate.txt
+          fi
 
       - name: Upload logs
         if: always()

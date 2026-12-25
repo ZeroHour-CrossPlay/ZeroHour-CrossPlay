@@ -5,7 +5,7 @@
 <h1 align="center">ZeroHour CrossPlay</h1>
 
 <p align="center">
-  <strong>Play Command & Conquer: Generals – Zero Hour together on Windows, macOS and Linux, with multiplayer savegames and smarter AI players.</strong>
+  <strong>Play Command & Conquer: Generals – Zero Hour together on Windows, macOS, Linux and Android, with multiplayer savegames and smarter AI players.</strong>
 </p>
 
 <p align="center">
@@ -35,7 +35,7 @@ It is a free, open-source and independent fork of [GeneralsX](https://github.com
 - ⚖️ **They can play without cheats** (experimental): Pick a "no cheats" entry in the player list, and that AI gets no bonus money.
 
 ### Built on GeneralsX
-- 🌐 **Cross-play**: Online lobbies on [our own server](https://zerohour.tigerware.eu) and LAN lobbies, across Windows, macOS (Apple Silicon) and Linux (x86_64).
+- 🌐 **Cross-play**: Online lobbies on [our own server](https://zerohour.tigerware.eu) and LAN lobbies, across Windows, macOS (Apple Silicon), Linux (x86_64) and Android.
 - 🌋 **Modern graphics, audio and video**, without the old 32-bit and DirectX 8 parts.
 - 🎯 **The original game**: Campaigns, Generals Challenge and skirmish.
 
@@ -44,9 +44,9 @@ It is a free, open-source and independent fork of [GeneralsX](https://github.com
 ## 🚀 Getting Started
 
 ### Download & Play
-* 📦 **[Download the latest release](../../releases/latest)** for Windows (x64), macOS (Apple Silicon) or Linux (x64, Flatpak)
+* 📦 **[Download the latest release](../../releases/latest)** for Windows (x64), macOS (Apple Silicon), Linux (x64, Flatpak) or Android (APK)
 * 🎮 **[Get the original game on Steam](https://store.steampowered.com/app/2732960/Command__Conquer_Generals_Zero_Hour/)**, its game files are required (The First Decade, the EA App and retail CDs work too)
-* 📖 **[Installation guide](docs/HOWTO/INSTALLATION.md)** for Windows, macOS and Linux
+* 📖 **[Installation guide](docs/HOWTO/INSTALLATION.md)** for Windows, macOS, Linux and Android
 * 🌐 **[zerohour.tigerware.eu](https://zerohour.tigerware.eu)**, the project page
 * 🐞 **[Report a problem](../../issues)**, with your version from the options menu
 

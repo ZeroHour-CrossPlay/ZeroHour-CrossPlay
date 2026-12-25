@@ -1,6 +1,7 @@
 package eu.tigerware.zerohour;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.res.AssetManager;
 import android.database.Cursor;
@@ -72,9 +73,38 @@ public class SetupActivity extends Activity {
         if (openLink(getIntent()))
             return;
         if (findFolderWith("INIZH.big") != null)
-            startGame();
+            checkForUpdate();
         else
             askFor(CHOOSE_ZERO_HOUR);
+    }
+
+    /** Everyone in a match needs the same version. Without an answer the game simply starts. */
+    private void checkForUpdate() {
+        new Thread(() -> {
+            String version = UpdateCheck.findNewer(this);
+            runOnUiThread(() -> {
+                if (copying || isFinishing())
+                    return;
+                if (version == null) {
+                    startGame();
+                    return;
+                }
+                text.setText(getString(R.string.update_available, version));
+                choose.setText(R.string.update_download);
+                choose.setOnClickListener(view -> openPage(UpdateCheck.DOWNLOAD));
+                choose.setVisibility(View.VISIBLE);
+                skip.setText(R.string.update_later);
+                skip.setVisibility(View.VISIBLE);
+            });
+        }, "update-check").start();
+    }
+
+    private void openPage(String address) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(address)));
+        } catch (ActivityNotFoundException e) {
+            text.setText(address);
+        }
     }
 
     @Override
