@@ -14,6 +14,9 @@ on:
   push:
     branches:
       - mobile
+    paths-ignore:
+      - ios/test/**
+      - .github/workflows/**
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

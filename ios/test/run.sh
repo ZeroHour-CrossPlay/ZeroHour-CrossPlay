@@ -43,6 +43,11 @@ mkdir -p "$OUT/pc/zh/Data/Scripts" "$OUT/pc/gen"
 device=$(xcrun simctl list devices available | grep -E "${DEVICE:-iPhone 16 \(}" | head -1 | grep -oE '[0-9A-F-]{36}')
 xcrun simctl boot "$device" 2>/dev/null || true
 xcrun simctl bootstatus "$device" -b > /dev/null
+# Nobody is here to tap "Open" when iOS asks whether a link may open the app. It reads the answer when it starts.
+xcrun simctl spawn "$device" defaults write com.apple.launchservices.schemeapproval "com.apple.CoreSimulator.CoreSimulatorBridge-->zerohour" $ID
+xcrun simctl shutdown "$device"
+xcrun simctl boot "$device"
+xcrun simctl bootstatus "$device" -b > /dev/null
 shot() { xcrun simctl io "$device" screenshot "$OUT/shots/${NAME:-iphone}-$1.png" > /dev/null 2>&1; }
 until_log() {
 	for _ in $(seq "$2"); do grep -q "$1" "$log" && return 0; sleep 1; done
