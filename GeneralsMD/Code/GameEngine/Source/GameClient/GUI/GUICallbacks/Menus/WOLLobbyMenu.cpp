@@ -1137,11 +1137,6 @@ void WOLLobbyMenuInit( WindowLayout *layout, void *userData )
 	{
 		pLobbyInterface->RegisterForCreateLobbyCallback(NGMP_WOLLobbyMenu_CreateLobbyCallback);
 		pLobbyInterface->RegisterForJoinLobbyCallback(NGMP_WOLLobbyMenu_JoinLobbyCallback);
-		pRoomsInterface->RegisterForChatCallback([](UnicodeString strMessage, Color color)
-			{
-				if (listboxLobbyChat)
-					GadgetListBoxAddEntryText(listboxLobbyChat, strMessage, color, -1, -1);
-			});
 		pRoomsInterface->RegisterForRosterNeedsRefreshCallback([]()
 			{
 				refreshPlayerList(false);

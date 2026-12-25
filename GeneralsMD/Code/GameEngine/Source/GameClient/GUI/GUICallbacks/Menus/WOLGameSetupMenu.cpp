@@ -1778,13 +1778,8 @@ void WOLGameSetupMenuInit( WindowLayout *layout, void *userData )
 	if (TheNGMPGame) {
 		TheNGMPGame->enterGame();
 	}
-	// GeneralsX @feature fbraz3 23/08/2026 Register for staging room chat callback
 	NGMP_OnlineServices_LobbyInterface* pLobbyInterface = NGMP_OnlineServicesManager::GetInterface<NGMP_OnlineServices_LobbyInterface>();
 	if (pLobbyInterface) {
-		pLobbyInterface->RegisterForChatCallback([](UnicodeString strMessage, Color color) {
-			if (listboxGameSetupChat)
-				GadgetListBoxAddEntryText(listboxGameSetupChat, strMessage, color, -1, -1);
-		});
 		pLobbyInterface->RegisterForCannotConnectCallback([]() {
 			GSMessageBoxOk(TheGameText->fetch("GUI:Error"), TheGameText->fetch("GUI:CannotConnectDirectly"));
 			void PopBackToLobby(void);
