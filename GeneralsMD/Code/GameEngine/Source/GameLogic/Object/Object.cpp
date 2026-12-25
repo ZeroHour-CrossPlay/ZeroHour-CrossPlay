@@ -5965,7 +5965,6 @@ void Object::doCommandButtonAtPosition( const CommandButton *commandButton, cons
 {
 	if (isDisabled())
 		return;
-	// An AI unit's button, too, waits until No Rush lets it into that base.
 	if (cmdSource != CMD_FROM_PLAYER && pos && TheGameLogic->keepsOutOfNoRushBase(this, *pos))
 		return;
 

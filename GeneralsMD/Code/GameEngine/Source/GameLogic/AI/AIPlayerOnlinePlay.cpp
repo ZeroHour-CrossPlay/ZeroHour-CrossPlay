@@ -207,9 +207,8 @@ Bool insideMap(const Coord3D &p)
 }
 
 // The way to 'to' with the fewest guns along it: straight, or by a turn square to the line at its hottest point,
-// or beside the target, so the attack comes from the side. Online, Comanche and Helix flights met a half to a third
-// of the fire of the straight way; a turn is only taken when it saves a third of the fire and costs at most 80% more
-// flight.
+// or beside the target, so the attack comes from the side. A turn is only taken when it saves a third of the fire and
+// costs at most 80% more flight.
 Real airWay(const AirGuns &guns, const Coord3D &from, const Coord3D &to, Real dwell, Coord3D *turn, Bool *turned)
 {
 	const Real atTarget = dwell * gunsAt(guns, to.x, to.y);
@@ -519,10 +518,10 @@ Bool AIPlayer::inAirStrike(ObjectID id) const
 void AIPlayer::doAirStrikes()
 {
 	const UnsignedInt now = TheGameLogic->getFrame();
-	if (!TheGameLogic->followsAIRules(AI_RULES_AIR_STRIKES) || !isMaverickAI() || isRushAI() || !m_baseCenterSet ||
-	    TheGameLogic->isInSinglePlayerGame() || now % LOGICFRAMES_PER_SECOND != 7)
-		return;
 	const Int me = m_player->getPlayerIndex();
+	if (!TheGameLogic->followsAIRules(AI_RULES_AIR_STRIKES) || !isMaverickAI() || isRushAI() || !m_baseCenterSet ||
+	    TheGameLogic->isInSinglePlayerGame() || (now + 3 * me) % LOGICFRAMES_PER_SECOND != 7)
+		return;
 
 	// Strikes on their way to the turn: attack once the first aircraft is there, or after the deadline.
 	for (AirStrike &strike : m_airStrikes)
@@ -599,10 +598,21 @@ void AIPlayer::doAirStrikes()
 	if (!readyCount)
 		return;
 
+	// The enemy units, whose groups are worth a strike.
+	std::vector<Object *> armies;
+	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+		if (!o->isEffectivelyDead() && !o->isContained() && !o->isKindOf(KINDOF_STRUCTURE) && !o->isKindOf(KINDOF_AIRCRAFT) &&
+		    m_player->getRelationship(o->getTeam()) == ENEMIES)
+			armies.push_back(o);
+
 	// One strike a second: the first type with enough aircraft ready.
+	std::vector<const ThingTemplate *> tried;
 	for (Int lead = 0; lead < readyCount; ++lead)
 	{
 		const ThingTemplate *type = ready[lead]->getTemplate();
+		if (std::find(tried.begin(), tried.end(), type) != tried.end())
+			continue;
+		tried.push_back(type);
 		Object *flight[4];
 		Int size = 0;
 		for (Int i = lead; i < readyCount && size < 4; ++i)
@@ -615,9 +625,10 @@ void AIPlayer::doAirStrikes()
 		const Int wanted = min(strikeSize(ready[lead]), owned);
 		if (size < wanted)
 		{
-			// A helicopter left on its own far out waits at home for the others.
-			if (wingIsHelicopter(ready[lead]) && wingDist(*ready[lead]->getPosition(), m_baseCenter) > sqr(700.0f))
-				ready[lead]->getAI()->aiMoveToPosition(&m_baseCenter, CMD_FROM_AI);
+			// Helicopters left on their own far out wait at home for the others.
+			for (Int i = 0; i < size; ++i)
+				if (wingIsHelicopter(flight[i]) && wingDist(*flight[i]->getPosition(), m_baseCenter) > sqr(700.0f))
+					flight[i]->getAI()->aiMoveToPosition(&m_baseCenter, CMD_FROM_AI);
 			continue;
 		}
 		size = min(size, max(wanted, 1));
@@ -653,9 +664,8 @@ void AIPlayer::doAirStrikes()
 				else if (e->isKindOf(KINDOF_CAN_ATTACK))
 				{
 					// The group it stands in, as online MiG and Comanche players went for armies, not single units.
-					for (Object *n = TheGameLogic->getFirstObject(); n; n = n->getNextObject())
-						if (!n->isEffectivelyDead() && !n->isContained() && !n->isKindOf(KINDOF_STRUCTURE) && !n->isKindOf(KINDOF_AIRCRAFT) &&
-						    n->getControllingPlayer() == e->getControllingPlayer() && wingDist(*n->getPosition(), *e->getPosition()) < sqr(150.0f))
+					for (Object *n : armies)
+						if (n->getControllingPlayer() == e->getControllingPlayer() && wingDist(*n->getPosition(), *e->getPosition()) < sqr(150.0f))
 							worth += costOf(n);
 					if (kind == STRIKE_ECONOMY)
 						worth *= 0.5f;
@@ -713,6 +723,8 @@ void AIPlayer::doAirStrikes()
 		for (AirStrike &strike : m_airStrikes)
 			if (strike.target == INVALID_ID)
 				slot = &strike;
+		if (bestTurned && !slot)
+			continue; // The fire was only acceptable on the way with the turn.
 		for (Int i = 0; i < size; ++i)
 		{
 			if (bestTurned && slot)

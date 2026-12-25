@@ -623,7 +623,7 @@ protected:
 	};
 	enum { MAX_UNIT_SPEND = 48 };
 	std::vector<UnitSpend> m_unitSpend;	///< money spent on each army unit trained, in the order first trained
-	Real m_armySpend = 0;	///< all of it
+	Real m_armySpend = 0;	///< total of m_unitSpend
 	struct AirStrike
 	{
 		ObjectID unit[4] = { INVALID_ID, INVALID_ID, INVALID_ID, INVALID_ID };

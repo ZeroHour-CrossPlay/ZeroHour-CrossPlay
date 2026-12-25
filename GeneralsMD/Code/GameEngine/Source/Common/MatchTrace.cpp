@@ -28,8 +28,8 @@ FILE *s_out = nullptr;
 bool s_playersLogged = false;
 std::set<std::pair<int, const ThingTemplate *> > s_seen;
 
-// Names may hold spaces; the trace is space separated.
-void word(char *buf, size_t size, const char *s)
+// The trace is space separated.
+void copyWithoutSpaces(char *buf, size_t size, const char *s)
 {
 	size_t i = 0;
 	for (; s && s[i] && i + 1 < size; ++i)
@@ -58,10 +58,10 @@ void logPlayers()
 		AsciiString name;
 		name.translate(p->getPlayerDisplayName());
 		char n[64], side[64], base[64], tmpl[64];
-		word(n, sizeof(n), name.str());
-		word(side, sizeof(side), p->getSide().str());
-		word(base, sizeof(base), p->getBaseSide().str());
-		word(tmpl, sizeof(tmpl), p->getPlayerTemplate() ? p->getPlayerTemplate()->getName().str() : "");
+		copyWithoutSpaces(n, sizeof(n), name.str());
+		copyWithoutSpaces(side, sizeof(side), p->getSide().str());
+		copyWithoutSpaces(base, sizeof(base), p->getBaseSide().str());
+		copyWithoutSpaces(tmpl, sizeof(tmpl), p->getPlayerTemplate() ? p->getPlayerTemplate()->getName().str() : "");
 		fprintf(s_out, "RL_PLAYER %d %d %s %s %s %s %u\n", i, (int)p->getPlayerType(), side, base, tmpl, n,
 		    p->getMoney()->countMoney());
 	}
@@ -134,7 +134,7 @@ void logSightings(UnsignedInt frame)
 				continue;
 			s_seen.insert(key);
 			char t[96];
-			word(t, sizeof(t), o->getTemplate()->getName().str());
+			copyWithoutSpaces(t, sizeof(t), o->getTemplate()->getName().str());
 			fprintf(s_out, "RL_SEE %u %d %d %s %d %d\n", frame, i, indexOf(owner), t, (int)o->getPosition()->x,
 			    (int)o->getPosition()->y);
 		}
@@ -153,14 +153,11 @@ void MatchTrace::onReplayStart(const char *replayFile)
 			base = c + 1;
 	char path[1024];
 	snprintf(path, sizeof(path), "%s/%s.rl", dir, base);
-	path[sizeof(path) - 1] = 0;
 	s_out = fopen(path, "w");
 	s_playersLogged = false;
 	s_seen.clear();
 	if (s_out)
 	{
-		char map[256];
-		word(map, sizeof(map), TheGlobalData->m_mapName.str());
 		fprintf(s_out, "RL_START %s\n", base);
 	}
 }
@@ -173,7 +170,7 @@ void MatchTrace::onFrame()
 	if (!s_playersLogged && frame >= 2)
 	{
 		char map[256];
-		word(map, sizeof(map), TheGlobalData->m_mapName.str());
+		copyWithoutSpaces(map, sizeof(map), TheGlobalData->m_mapName.str());
 		fprintf(s_out, "RL_MAP %s\n", map);
 		logPlayers();
 		s_playersLogged = true;
@@ -222,7 +219,7 @@ void MatchTrace::onBuilt(const Player *player, const Object *obj, bool structure
 	if (!s_out || !obj)
 		return;
 	char t[96];
-	word(t, sizeof(t), obj->getTemplate()->getName().str());
+	copyWithoutSpaces(t, sizeof(t), obj->getTemplate()->getName().str());
 	fprintf(s_out, "RL_BUILT %u %d %s %d %c\n", TheGameLogic->getFrame(), indexOf(player), t,
 	    obj->getTemplate()->calcCostToBuild(player), structure ? 'S' : 'U');
 }
@@ -232,7 +229,7 @@ void MatchTrace::onUpgrade(const Player *player, const UpgradeTemplate *upgrade)
 	if (!s_out || !upgrade)
 		return;
 	char t[96];
-	word(t, sizeof(t), upgrade->getUpgradeName().str());
+	copyWithoutSpaces(t, sizeof(t), upgrade->getUpgradeName().str());
 	fprintf(s_out, "RL_UPGRADE %u %d %s\n", TheGameLogic->getFrame(), indexOf(player), t);
 }
 
@@ -242,8 +239,8 @@ void MatchTrace::onDie(const Object *victim, const DamageInfo *damage)
 		return;
 	const Object *killer = damage ? TheGameLogic->findObjectByID(damage->in.m_sourceID) : nullptr;
 	char v[96], k[96];
-	word(v, sizeof(v), victim->getTemplate()->getName().str());
-	word(k, sizeof(k), killer ? killer->getTemplate()->getName().str() : "");
+	copyWithoutSpaces(v, sizeof(v), victim->getTemplate()->getName().str());
+	copyWithoutSpaces(k, sizeof(k), killer ? killer->getTemplate()->getName().str() : "");
 	fprintf(s_out, "RL_DIE %u %d %s %d %s %d\n", TheGameLogic->getFrame(), indexOf(victim->getControllingPlayer()), v,
 	    killer ? indexOf(killer->getControllingPlayer()) : -1, k,
 	    victim->getTemplate()->calcCostToBuild(victim->getControllingPlayer()));
