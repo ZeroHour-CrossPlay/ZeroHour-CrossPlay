@@ -10,9 +10,16 @@ class DamageInfo;
 
 namespace MatchTrace
 {
+#if RTS_ZEROHOUR
 void onReplayStart(const char *replayFile);
 void onFrame();
 void onReplayEnd();
+#else
+// Only Zero Hour records traces.
+inline void onReplayStart(const char *) {}
+inline void onFrame() {}
+inline void onReplayEnd() {}
+#endif
 void onBuilt(const Player *player, const Object *obj, bool structure);
 void onUpgrade(const Player *player, const UpgradeTemplate *upgrade);
 void onDie(const Object *victim, const DamageInfo *damage);
