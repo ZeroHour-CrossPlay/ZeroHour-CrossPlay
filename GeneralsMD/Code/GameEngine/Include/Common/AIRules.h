@@ -336,7 +336,8 @@ enum AIRules
 	// stood at minute 2 instead of 3; the AI kept attacking those defenses, which killed 2-4 times their price (0.6
 	// against people). Behind them they had their tech as early as against people (86% by minute 8) and as much
 	// income. Now, when every enemy is a computer, the AI keeps its defenses at that share of what it spent, puts the
-	// first one up from minute 2, and holds money for its tech and income while they stand.
+	// first one up from minute 2, and holds money for its tech and income while they stand. Against people it no longer
+	// keeps money back for income or for the winners' buildings: without these defenses that lost to the older rules.
 	AI_RULES_DEFENSE_VS_AI,
 	AI_RULES_CURRENT = AI_RULES_DEFENSE_VS_AI
 };

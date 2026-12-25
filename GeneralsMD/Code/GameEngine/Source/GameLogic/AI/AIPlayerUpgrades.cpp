@@ -261,6 +261,9 @@ Int AIPlayer::winnersIncomeDue(Bool hackers) const
 {
 	if (!TheGameLogic->followsAIRules(AI_RULES_INCOME_LIKE_WINNERS) || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame())
 		return 0;
+	// Saving is safe behind the defenses built against computers; against people it is not proven.
+	if (TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_AI) && !facesOnlyComputers())
+		return 0;
 	const UnsignedInt *at = hackers ? kHackerTenths : kIncomeStructureTenths;
 	const Int count = hackers ? Int(sizeof(kHackerTenths) / sizeof(kHackerTenths[0])) :
 		Int(sizeof(kIncomeStructureTenths) / sizeof(kIncomeStructureTenths[0]));
@@ -338,12 +341,15 @@ Bool AIPlayer::trainsBesideIncomeHold(const ThingTemplate *unit) const
 }
 
 // GeneralsX @feature ClaudeCode 25/12/2026 Janis: against computers, people who won built more defenses than against
-// people, because the AI attacks into them. TRUE when every enemy still playing is a computer.
+// people, because the AI attacks into them.
 Bool AIPlayer::defendsAgainstComputers() const
 {
-	if (!TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_AI) || !isMaverickAI() || isRushAI() ||
-	    TheGameLogic->isInSinglePlayerGame() || !m_baseCenterSet)
-		return FALSE;
+	return TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_AI) && isMaverickAI() && !isRushAI() &&
+	    !TheGameLogic->isInSinglePlayerGame() && m_baseCenterSet && facesOnlyComputers();
+}
+
+Bool AIPlayer::facesOnlyComputers() const
+{
 	Bool any = FALSE;
 	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
 	{

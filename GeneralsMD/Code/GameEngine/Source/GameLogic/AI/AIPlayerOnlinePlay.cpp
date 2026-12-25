@@ -345,6 +345,9 @@ const ThingTemplate *AIPlayer::winnersBuildingDue()
 	// The opening (Barracks, supplies, the War Factory) is left as it is.
 	if (!TheGameLogic->followsAIRules(AI_RULES_INCOME_LIKE_WINNERS) || TheGameLogic->getFrame() < 120u * LOGICFRAMES_PER_SECOND)
 		return nullptr;
+	// Only against computers, as the money kept for income.
+	if (TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_AI) && !facesOnlyComputers())
+		return nullptr;
 	// The schedule's minutes are when the online players' buildings stood: saving and building take a minute and a half.
 	const UnsignedInt due = onlineBuildingsDue(0, 90u * LOGICFRAMES_PER_SECOND);
 	if (!due)
