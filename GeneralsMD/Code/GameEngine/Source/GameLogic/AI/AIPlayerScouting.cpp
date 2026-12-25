@@ -84,6 +84,9 @@ Object *AIPlayer::findMaverickUnitFactory( const ThingTemplate *thing )
 
 Bool AIPlayer::queueMaverickDefaultTeamUnit( const ThingTemplate *tmpl, Bool isScout, Int count, Bool extendRaidBatch )
 {
+	// GeneralsX @feature ClaudeCode 24/12/2026 Nothing is trained with the money kept for income.
+	if (!trainsBesideIncomeHold(tmpl))
+		return FALSE;
 	if (TheGameLogic->followsAIRules(AI_RULES_RAID_PROFILE) &&
 	    !TheGameLogic->followsAIRules(AI_RULES_VALIDATED_RAID_PROFILE) &&
 	    TheGameLogic->getFrame()<65u*LOGICFRAMES_PER_SECOND && m_earlyFootOrderFrame==0 &&

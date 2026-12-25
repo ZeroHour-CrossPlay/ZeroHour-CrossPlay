@@ -25,6 +25,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include <algorithm>
 #include "MaverickAI.h"
 
 using namespace MaverickAI;
@@ -310,9 +311,9 @@ Real costOf(const Object *o)
 
 // ---- Build order --------------------------------------------------------------------------------
 
-// The buildings of the online schedule that are due (late by 'late' frames) and not yet laid out: bit i for the
-// schedule's entry i.
-UnsignedInt AIPlayer::onlineBuildingsDue(UnsignedInt late) const
+// The buildings of the online schedule that are due (late by 'late' frames, or due within 'early' frames) and not yet
+// laid out: bit i for the schedule's entry i.
+UnsignedInt AIPlayer::onlineBuildingsDue(UnsignedInt late, UnsignedInt early) const
 {
 	if (!TheGameLogic->followsAIRules(AI_RULES_ONLINE_BUILD_ORDER) || !isMaverickAI() || isRushAI() ||
 	    m_wingRole == WingPocket || TheGameLogic->isInSinglePlayerGame() || TheGameLogic->isNoRushEconomyPhase())
@@ -322,7 +323,7 @@ UnsignedInt AIPlayer::onlineBuildingsDue(UnsignedInt late) const
 	const UnsignedInt now = TheGameLogic->getFrame();
 	UnsignedInt due = 0;
 	for (Int i = 0; i < count; ++i)
-		if (now >= UnsignedInt(schedule[i].tenths) * 6u * LOGICFRAMES_PER_SECOND + late)
+		if (now + early >= UnsignedInt(schedule[i].tenths) * 6u * LOGICFRAMES_PER_SECOND + late)
 			due |= 1u << i;
 	for (Object *o = TheGameLogic->getFirstObject(); o && due; o = o->getNextObject())
 	{
@@ -333,6 +334,48 @@ UnsignedInt AIPlayer::onlineBuildingsDue(UnsignedInt late) const
 				due &= ~(1u << i);
 	}
 	return due;
+}
+
+// GeneralsX @feature ClaudeCode 24/12/2026 Janis: without bonus money the AI had its Strategy Center, Palace or
+// Propaganda Center by minute 7 in a quarter of the games at best (GLA never), the winners online in three of four, at
+// minute 4-5: they hold its price. The earliest building of the schedule that is due, not standing and that a builder
+// of ours can put down now, so its price is kept back; null if none, or under older rules.
+const ThingTemplate *AIPlayer::winnersBuildingDue()
+{
+	// The opening (Barracks, supplies, the War Factory) is left as it is.
+	if (!TheGameLogic->followsAIRules(AI_RULES_INCOME_LIKE_WINNERS) || TheGameLogic->getFrame() < 120u * LOGICFRAMES_PER_SECOND)
+		return nullptr;
+	// The schedule's minutes are when the online players' buildings stood: saving and building take a minute and a half.
+	const UnsignedInt due = onlineBuildingsDue(0, 90u * LOGICFRAMES_PER_SECOND);
+	if (!due)
+		return nullptr;
+	Object *builder = findDozer(&m_baseCenter);
+	const CommandSet *set = builder ? TheControlBar->findCommandSet(builder->getCommandSetString()) : nullptr;
+	if (!set)
+		return nullptr;
+	DueBuilding schedule[8];
+	const Int count = onlineSchedule(m_player->getSide(), schedule);
+	const ThingTemplate *first = nullptr;
+	Int firstTenths = 0;
+	for (Int i = 0; i < count; ++i)
+	{
+		if (!(due & (1u << i)) || (first && schedule[i].tenths >= firstTenths))
+			continue;
+		for (Int b = 0; b < MAX_COMMANDS_PER_SET; ++b)
+		{
+			const CommandButton *button = set->getCommandButton(b);
+			const ThingTemplate *structure = button ? button->getThingTemplate() : nullptr;
+			if (structure && button->getCommandType() == GUI_COMMAND_DOZER_CONSTRUCT &&
+			    endsWith(structure->getName(), schedule[i].suffix) && m_player->canBuild(structure) &&
+			    std::find(m_winnersGivenUp.begin(), m_winnersGivenUp.end(), structure) == m_winnersGivenUp.end())
+			{
+				first = structure;
+				firstTenths = schedule[i].tenths;
+				break;
+			}
+		}
+	}
+	return first;
 }
 
 // Where a planned building stands in the online schedule when it is due (the earlier, the lower), else -1.
@@ -356,8 +399,36 @@ void AIPlayer::layOutOnlineBuildings(UnsignedInt cash)
 	const UnsignedInt now = TheGameLogic->getFrame();
 	const UnsignedInt minute = 60u * LOGICFRAMES_PER_SECOND;
 	const UnsignedInt late = onlineBuildingsDue(minute);
-	if (!late || cash < 2500 || now < m_onlineLayoutFrame + minute)
+	// GeneralsX @feature ClaudeCode 24/12/2026 With money kept back for a scheduled building, its price is enough: the
+	// AI held $1-2k for a $1000 Fire Base for 16 minutes, never the $2500 this asked for.
+	const UnsignedInt enough = m_winnersHeldBuilding ? min(2500u, UnsignedInt(m_winnersHeldBuilding->calcCostToBuild(m_player))) : 2500u;
+	if ((!late && !m_winnersHeldBuilding) || cash < enough || now < m_onlineLayoutFrame + minute)
 		return;
+	// The one saved for goes down as soon as its price is in hand: with $8k in the bank a GLA AI still had no Palace
+	// a minute after it was due, as the build list did not bring it.
+	if (m_winnersHeldBuilding)
+	{
+		Object *builder = findDozer(&m_baseCenter);
+		if (builder && TheBuildAssistant->canMakeUnit(builder, m_winnersHeldBuilding) == CANMAKE_OK)
+		{
+			Int givenUp = 0;
+			for (BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext())
+				if (info->isPriorityBuild() && info->getObjectID() == INVALID_ID && info->isBuildable() &&
+				    info->getTemplateName() == m_winnersHeldBuilding->getName())
+				{
+					info->setNumRebuilds(0);
+					++givenUp;
+				}
+			buildSpecificBuildingNearPosition(m_winnersHeldBuilding->getName(), &m_baseCenter);
+			m_buildDelay = 0;
+			m_onlineLayoutFrame = now;
+			if (TheGlobalData->m_aiTrace)
+				printf("GX_ONLINE_LAYOUT %u %d %s %u %d\n", now, m_player->getPlayerIndex(), m_winnersHeldBuilding->getName().str(), cash, givenUp);
+			return;
+		}
+		if (!late)
+			return;
+	}
 	DueBuilding schedule[8];
 	const Int count = onlineSchedule(m_player->getSide(), schedule);
 	for (Int i = 0; i < count; ++i)
@@ -398,6 +469,9 @@ Bool AIPlayer::holdDefenseForFactory(const ThingTemplate *plan) const
 	if (!plan || !plan->isKindOf(KINDOF_FS_BASE_DEFENSE) || !TheGameLogic->followsAIRules(AI_RULES_ONLINE_BUILD_ORDER) ||
 	    !isMaverickAI() || isRushAI() || !m_baseCenterSet || TheGameLogic->isInSinglePlayerGame() ||
 	    TheGameLogic->getFrame() >= 180u * LOGICFRAMES_PER_SECOND || maverickTemplateHasModule(plan, "TunnelContain"))
+		return FALSE;
+	// Against computers the winners' first defense stood at minute 2.
+	if (defendsAgainstComputers() && TheGameLogic->getFrame() >= 120u * LOGICFRAMES_PER_SECOND)
 		return FALSE;
 	const Int me = m_player->getPlayerIndex();
 	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())

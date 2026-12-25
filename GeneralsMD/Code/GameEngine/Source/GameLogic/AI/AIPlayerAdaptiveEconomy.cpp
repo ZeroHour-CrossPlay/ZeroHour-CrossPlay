@@ -357,7 +357,7 @@ void AIPlayer::doAdaptiveEconomy()
 		return;
 	}
 	if (withArmy)
-		m_incomeHold = powerPlantHold() + hqHold;
+		m_incomeHold = powerPlantHold() + hqHold + m_winnersIncomeHold;
 	addBusyBuilder();
 	if (pocketHasSurplus())
 	{

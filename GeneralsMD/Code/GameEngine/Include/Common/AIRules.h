@@ -324,5 +324,19 @@ enum AIRules
 	// AIs kept three supply vehicles per supply building, the winners two; GLA AIs worked one Supply Stash with 11-15
 	// workers, the winners put a second one down by minute 2 and a third by minute 8, with about eight workers each.
 	AI_RULES_WORKERS_LIKE_WINNERS,
-	AI_RULES_CURRENT = AI_RULES_WORKERS_LIKE_WINNERS
+	// GeneralsX @feature ClaudeCode 24/12/2026 Janis: income as the winners of online games grow it. Without bonus money
+	// the AI's income stayed at $4.5k a minute from minute 3 on, while the winners' grew to $7k by minute 10: from
+	// minute 6.5 to 10 they buy Supply Drop Zones, Black Markets or Hackers, about one more a minute (China: about
+	// three Hackers), and hold $3-4k before each. The AI bought them only with the whole price and $500 more in hand,
+	// which it never had without bonus money. Now, once it owns fewer than the winners had bought by that minute, it
+	// keeps the price back from its units, teams, buildings and upgrades until it can buy the next one.
+	AI_RULES_INCOME_LIKE_WINNERS,
+	// GeneralsX @feature ClaudeCode 25/12/2026 Janis: people who beat EA's Hard AI put 8-10% of their spending into
+	// defenses by minute 15 (USA 9-13%, China 8-9%, GLA 5-6%), twice their share against people, and their first one
+	// stood at minute 2 instead of 3; the AI kept attacking those defenses, which killed 2-4 times their price (0.6
+	// against people). Behind them they had their tech as early as against people (86% by minute 8) and as much
+	// income. Now, when every enemy is a computer, the AI keeps its defenses at that share of what it spent, puts the
+	// first one up from minute 2, and holds money for its tech and income while they stand.
+	AI_RULES_DEFENSE_VS_AI,
+	AI_RULES_CURRENT = AI_RULES_DEFENSE_VS_AI
 };

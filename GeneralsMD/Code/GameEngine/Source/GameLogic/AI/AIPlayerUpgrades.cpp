@@ -27,6 +27,7 @@
 #include "GameLogic/Module/UpgradeModule.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/WeaponSet.h"
+#include <algorithm>
 
 using namespace MaverickAI;
 
@@ -149,7 +150,7 @@ void AIPlayer::buyUpgradesThatPay()
 	const UnsignedInt now = TheGameLogic->getFrame();
 	if ((now + 13 * m_player->getPlayerIndex()) % (3 * LOGICFRAMES_PER_SECOND) != 0)
 		return;
-	const UnsignedInt cash = m_player->getMoney()->countMoney();
+	const UnsignedInt cash = spendableCash();
 
 	// Our army by money, per unit type.
 	std::vector<std::pair<const ThingTemplate *, Real> > units;
@@ -247,4 +248,146 @@ void AIPlayer::addWinnersSupplyStash(UnsignedInt cash)
 			printf("GX_WINNERS_STASH %u %d %d %d %u %d\n", now, m_player->getPlayerIndex(), have, wanted, cash, int(hasPlannedSupplyCenter()));
 		return;
 	}
+}
+
+// GeneralsX @feature ClaudeCode 24/12/2026 Janis: income as the winners online grow it. The minute, in tenths, by which
+// the winners had bought their n-th Supply Drop Zone or Black Market, and their n-th Hacker (medians of the winning
+// players of online games that lasted 15 minutes or more).
+static const UnsignedInt kIncomeStructureTenths[] = { 71, 82, 93, 104, 112, 120, 128, 136 };
+static const UnsignedInt kHackerTenths[] = { 65, 68, 72, 76, 80, 83, 87, 90, 94, 98, 105, 112, 120, 130 };
+
+// How many of them the winners had bought by now; 0 under older rules.
+Int AIPlayer::winnersIncomeDue(Bool hackers) const
+{
+	if (!TheGameLogic->followsAIRules(AI_RULES_INCOME_LIKE_WINNERS) || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame())
+		return 0;
+	const UnsignedInt *at = hackers ? kHackerTenths : kIncomeStructureTenths;
+	const Int count = hackers ? Int(sizeof(kHackerTenths) / sizeof(kHackerTenths[0])) :
+		Int(sizeof(kIncomeStructureTenths) / sizeof(kIncomeStructureTenths[0]));
+	const UnsignedInt now = TheGameLogic->getFrame();
+	Int due = 0;
+	while (due < count && now >= at[due] * 6u * LOGICFRAMES_PER_SECOND)
+		++due;
+	return due;
+}
+
+// The money left once the price of the income we are saving for is kept back.
+UnsignedInt AIPlayer::spendableCash() const
+{
+	const UnsignedInt cash = m_player->getMoney()->countMoney();
+	const UnsignedInt held = UnsignedInt(max(0, m_winnersIncomeHold));
+	return cash > held ? cash - held : 0;
+}
+
+// Winners invest while they are not behind: TRUE while our army and our allies' are worth at least the enemy army we
+// have seen. A unit seen once is counted until it dies, as a player remembers it after it leaves his sight.
+Bool AIPlayer::armyCoversKnownEnemies()
+{
+	const Int me = m_player->getPlayerIndex();
+	Int ours = 0;
+	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+	{
+		const Player *owner = o->getControllingPlayer();
+		if (!owner || o->isEffectivelyDead() || !o->isKindOf(KINDOF_CAN_ATTACK) || o->isKindOf(KINDOF_STRUCTURE) ||
+		    o->isKindOf(KINDOF_DOZER) || o->isKindOf(KINDOF_HARVESTER))
+			continue;
+		if (owner == m_player || m_player->getRelationship(o->getTeam()) == ALLIES)
+			ours += o->getTemplate()->calcCostToBuild(owner);
+		else if (m_player->getRelationship(o->getTeam()) == ENEMIES && !o->isContained() && maverickKnowsAbout(o, me))
+		{
+			std::vector<ObjectID>::iterator at = std::lower_bound(m_seenEnemyUnits.begin(), m_seenEnemyUnits.end(), o->getID());
+			if (at == m_seenEnemyUnits.end() || *at != o->getID())
+				m_seenEnemyUnits.insert(at, o->getID());
+		}
+	}
+	Int theirs = 0;
+	std::vector<ObjectID> alive;
+	for (ObjectID id : m_seenEnemyUnits)
+	{
+		const Object *o = TheGameLogic->findObjectByID(id);
+		if (!o || o->isEffectivelyDead() || m_player->getRelationship(o->getTeam()) != ENEMIES)
+			continue;
+		alive.push_back(id);
+		theirs += o->getTemplate()->calcCostToBuild(o->getControllingPlayer());
+	}
+	m_seenEnemyUnits.swap(alive);
+	return ours >= theirs;
+}
+
+// TRUE when building this has to leave the money kept for income in the bank: everything but income and power.
+Bool AIPlayer::keepsIncomeHold(const ThingTemplate *tmpl) const
+{
+	return m_winnersIncomeHold > 0 && tmpl && tmpl != m_winnersHeldBuilding && !tmpl->isKindOf(KINDOF_FS_SUPPLY_DROPZONE) && !tmpl->isKindOf(KINDOF_FS_BLACK_MARKET) &&
+	    !tmpl->isKindOf(KINDOF_FS_INTERNET_CENTER) && !tmpl->isKindOf(KINDOF_CASH_GENERATOR) && !tmpl->isKindOf(KINDOF_FS_POWER) &&
+	    !(tmpl->isKindOf(KINDOF_FS_BASE_DEFENSE) && defenseBelowShare());	// against computers the defenses come first
+}
+
+// TRUE unless training this would spend the money kept for income; workers and Hackers are income themselves.
+Bool AIPlayer::trainsBesideIncomeHold(const ThingTemplate *unit) const
+{
+	if (!unit || unit->isKindOf(KINDOF_DOZER) || unit->isKindOf(KINDOF_HARVESTER) || unit->isKindOf(KINDOF_MONEY_HACKER))
+		return TRUE;
+	// Against computers a defense we planned below the winners' share is bought before more units.
+	// It waits a minute at most, should the site never let it be built.
+	Int planned = 0;
+	if (m_defenseToppedUpAt && TheGameLogic->getFrame() < m_defenseToppedUpAt + 60u * LOGICFRAMES_PER_SECOND && defenseBelowShare())
+		defenseWorth(&planned);
+	if (m_winnersIncomeHold <= 0 && planned <= 0)
+		return TRUE;
+	return spendableCash() >= UnsignedInt(unit->calcCostToBuild(m_player) + planned);
+}
+
+// GeneralsX @feature ClaudeCode 25/12/2026 Janis: against computers, people who won built more defenses than against
+// people, because the AI attacks into them. TRUE when every enemy still playing is a computer.
+Bool AIPlayer::defendsAgainstComputers() const
+{
+	if (!TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_AI) || !isMaverickAI() || isRushAI() ||
+	    TheGameLogic->isInSinglePlayerGame() || !m_baseCenterSet)
+		return FALSE;
+	Bool any = FALSE;
+	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+	{
+		Player *other = ThePlayerList->getNthPlayer(i);
+		if (other == m_player || !other->isPlayableSide() || !other->isPlayerActive() ||
+		    m_player->getRelationship(other->getDefaultTeam()) != ENEMIES)
+			continue;
+		if (other->getPlayerType() != PLAYER_COMPUTER)
+			return FALSE;
+		any = TRUE;
+	}
+	return any;
+}
+
+// The price of our base defenses standing or being built; planned, if given, receives the price of one planned and not
+// yet started (the skirmish plan lists several ahead, which do not defend yet). A Tunnel Network is a transport first
+// and does not count.
+Int AIPlayer::defenseWorth(Int *planned) const
+{
+	Int worth = 0;
+	if (planned)
+		*planned = 0;
+	for (BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext())
+	{
+		const ThingTemplate *t = TheThingFactory->findTemplate(info->getTemplateName());
+		if (!t || !t->isKindOf(KINDOF_FS_BASE_DEFENSE) || maverickTemplateHasModule(t, "TunnelContain"))
+			continue;
+		const Object *o = info->getObjectID() != INVALID_ID ? TheGameLogic->findObjectByID(info->getObjectID()) : nullptr;
+		if (o && !o->isEffectivelyDead())
+			worth += t->calcCostToBuild(m_player);
+		else if (!o && planned && !*planned && info->isPriorityBuild() && info->isBuildable())
+			*planned = t->calcCostToBuild(m_player);
+	}
+	return worth;
+}
+
+// Defense share of all spending by minute 8-15 for the winners against Hard AI: USA 9-13%, China 8-9%, GLA 5-6%.
+Bool AIPlayer::defenseBelowShare() const
+{
+	if (!defendsAgainstComputers() || TheGameLogic->getFrame() < 120u * LOGICFRAMES_PER_SECOND)
+		return FALSE;
+	const AsciiString &side = m_player->getSide();
+	const Int percent = side.startsWith("America") ? 11 : side.startsWith("China") ? 9 : 6;
+	// The score keeper counts buildings and upgrades; the army is counted as the online army's shares are.
+	const Real spent = Real(m_player->getScoreKeeper()->getTotalMoneySpent()) + m_armySpend;
+	return Real(defenseWorth()) * 100.0f < spent * Real(percent);
 }

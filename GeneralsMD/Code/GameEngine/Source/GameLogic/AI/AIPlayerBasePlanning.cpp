@@ -612,6 +612,41 @@ Bool AIPlayer::rearSpot(Real behind, Real side, Coord3D *spot) const
 // receives the price it holds back.
 Bool AIPlayer::investInSecondaryIncome(Int *hold)
 {
+	// A building the winners had by now comes before more income: its price is kept back first, while our army is not
+	// behind the enemy's.
+	// Against computers, defenses at the winners' share are safety enough.
+	const Bool safe = TheGameLogic->followsAIRules(AI_RULES_INCOME_LIKE_WINNERS) && !TheGameLogic->isInSinglePlayerGame() &&
+		(armyCoversKnownEnemies() || (defendsAgainstComputers() && TheGameLogic->getFrame() >= 120u * LOGICFRAMES_PER_SECOND &&
+		                              !defenseBelowShare()));
+	m_winnersIncomeHold = 0;
+	m_winnersHeldBuilding = TheGameLogic->followsAIRules(AI_RULES_INCOME_LIKE_WINNERS) && m_baseCenterSet &&
+		!TheGameLogic->isInSinglePlayerGame() &&
+		safe && armedValueNear(m_baseCenter, max(300.0f, 1.5f * m_baseRadius), FALSE) <= 0 ? winnersBuildingDue() : nullptr;
+	// Two minutes of saving count only while saving goes on: behind again, the count starts over.
+	if (!m_winnersHeldBuilding)
+		m_winnersHeldLast = nullptr;
+	// One that two minutes of saving did not bring is given up, so the army is not held back for the rest of the game.
+	if (m_winnersHeldBuilding && m_winnersHeldBuilding != m_winnersHeldLast)
+	{
+		m_winnersHeldLast = m_winnersHeldBuilding;
+		m_winnersHeldSince = TheGameLogic->getFrame();
+	}
+	else if (m_winnersHeldBuilding && TheGameLogic->getFrame() > m_winnersHeldSince + 120u * LOGICFRAMES_PER_SECOND)
+	{
+		m_winnersGivenUp.push_back(m_winnersHeldBuilding);
+		if (TheGlobalData->m_aiTrace)
+			printf("GX_BUILDING_GIVEN_UP %u %d %s\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), m_winnersHeldBuilding->getName().str());
+		m_winnersHeldBuilding = winnersBuildingDue();
+		m_winnersHeldLast = m_winnersHeldBuilding;
+		m_winnersHeldSince = TheGameLogic->getFrame();
+	}
+	if (m_winnersHeldBuilding)
+	{
+		m_winnersIncomeHold = m_winnersHeldBuilding->calcCostToBuild(m_player);
+		if (TheGlobalData->m_aiTrace)
+			printf("GX_BUILDING_DUE %u %d %s %u\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(),
+			       m_winnersHeldBuilding->getName().str(), m_player->getMoney()->countMoney());
+	}
 	const UnsignedInt minute = TheGameLogic->getFrame() / (60u * LOGICFRAMES_PER_SECOND);
 	const Bool adaptive = TheGameLogic->usesTeamStrategy();
 	const UnsignedInt firstIncomeMinute = (adaptive ? TheGameLogic->getNoRushMinutes() != 0 : TheGameLogic->isNoRushActive()) ? 2u :
@@ -663,6 +698,16 @@ Bool AIPlayer::investInSecondaryIncome(Int *hold)
 	}
 	const ThingTemplate *savingFor = nullptr;
 	const Int hackers = m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_MONEY_HACKER), KINDOFMASK_NONE);
+	// GeneralsX @feature ClaudeCode 24/12/2026 Janis: what the winners online had bought by this minute is bought with
+	// no reserve, and its price is kept back from everything else until it is (zero under older rules).
+	const Int structuresDue = winnersIncomeDue(FALSE), hackersDue = winnersIncomeDue(TRUE);
+	const Bool structureDue = !m_winnersHeldBuilding && incomeStructures < structuresDue;
+	const Bool hackerDue = !m_winnersHeldBuilding && hackers < hackersDue;
+	if (structureDue || hackerDue)
+	{
+		target = max(target, structuresDue);
+		reserve = 0;
+	}
 	Object *builder = nullptr;
 
 	// The Internet Center keeps eight hackers safe at the back of the base; it is built once four hack.
@@ -705,7 +750,7 @@ Bool AIPlayer::investInSecondaryIncome(Int *hold)
 		if ((!isHacker && !isIncomeStructure(income)) || !m_player->canBuild(income))
 			continue;
 
-		const Bool wanted = isHacker ? hackers < 2*target : incomeStructures < target;
+		const Bool wanted = isHacker ? hackers < max(2*target, hackersDue) : incomeStructures < target;
 		if (cash < UnsignedInt(income->calcCostToBuild(m_player)) + reserve)
 		{
 			if (wanted && (!savingFor || income->calcCostToBuild(m_player) < savingFor->calcCostToBuild(m_player)))
@@ -729,7 +774,11 @@ Bool AIPlayer::investInSecondaryIncome(Int *hold)
 				info->isBuildable() && info->getObjectID() == INVALID_ID &&
 				isLocationSafe(info->getLocation(), planned) &&
 				(!planned->isKindOf(KINDOF_CASH_GENERATOR) || !isCloserToEnemy(info->getLocation())))
+			{
+				if (structureDue)
+					m_winnersIncomeHold = planned->calcCostToBuild(m_player);
 				return FALSE;
+			}
 		}
 
 		if (!builder)
@@ -739,12 +788,29 @@ Bool AIPlayer::investInSecondaryIncome(Int *hold)
 		if (TheBuildAssistant->canMakeUnit(builder, income) == CANMAKE_OK && isLocationSafe(&m_baseCenter, income))
 		{
 			buildSpecificBuildingNearPosition(income->getName(), &m_baseCenter);
+			if (structureDue)
+				m_winnersIncomeHold = income->calcCostToBuild(m_player);
 			if (steady && TheGlobalData->m_aiTrace)
 				printf("GX_INCOME_BUILD %u %d %s %u %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), income->getName().str(), cash, left);
 			return FALSE;
 		}
 	}
 
+	// What the winners would own by now is saved for while our army is not behind, nothing attacks the base and a
+	// builder could put it down.
+	const Bool dueNow = safe && savingFor && (savingFor->isKindOf(KINDOF_MONEY_HACKER) ? hackerDue : isIncomeStructure(savingFor) && structureDue);
+	if (dueNow && armedValueNear(m_baseCenter, max(300.0f, 1.5f * m_baseRadius), FALSE) <= 0 &&
+	    (savingFor->isKindOf(KINDOF_MONEY_HACKER) || m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_DOZER), KINDOFMASK_NONE) > 0))
+	{
+		m_winnersIncomeHold = savingFor->calcCostToBuild(m_player);
+		if (hold)
+			*hold = m_winnersIncomeHold;
+		if (TheGlobalData->m_aiTrace)
+			printf("GX_INCOME_DUE %u %d %s %u %d %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(),
+			       savingFor->getName().str(), cash, savingFor->isKindOf(KINDOF_MONEY_HACKER) ? hackers : incomeStructures,
+			       savingFor->isKindOf(KINDOF_MONEY_HACKER) ? hackersDue : structuresDue);
+		return TRUE;
+	}
 	// Hold the money back only while the supplies run low, nothing attacks the base, and the price can still be
 	// reached: with no supplies left at all, half of it in hand.
 	if (!runningLow || !savingFor ||

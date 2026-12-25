@@ -595,6 +595,9 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 	if (money->countMoney()<bldgPlan->calcCostToBuild(m_player)) {
 		return nullptr;
 	}
+	// GeneralsX @feature ClaudeCode 24/12/2026 Money kept back for income the winners online would own by now.
+	if (keepsIncomeHold(bldgPlan) && spendableCash() < UnsignedInt(bldgPlan->calcCostToBuild(m_player)))
+		return nullptr;
 	// An opening raid needs its transport and passengers before building
 	// several static defenses. Keep one defense and permit extras when
 	// threatened or when the remaining cash covers the whole raid.
@@ -1734,6 +1737,9 @@ Int AIPlayer::getPlayerSuperweaponValue(Coord3D *center, Int playerNdx, Real rad
 // ------------------------------------------------------------------------------------------------
 Bool AIPlayer::startTraining( WorkOrder *order, Bool busyOK, AsciiString teamName)
 {
+	// GeneralsX @feature ClaudeCode 24/12/2026 A team waits while its unit would spend the money kept for income.
+	if (!trainsBesideIncomeHold(order->m_thing))
+		return false;
 	Object *factory = findFactory(order->m_thing, busyOK);
 	if( factory )
 	{
@@ -1823,7 +1829,7 @@ Bool AIPlayer::isPossibleToBuildTeam( TeamPrototype *proto, Bool requireIdleFact
 		}
 	}
 	cost *= TheAI->getAiData()->m_teamResourcesToBuild;
-	if (m_player->getMoney()->countMoney() < cost)	{
+	if (m_player->getMoney()->countMoney() < cost || (m_winnersIncomeHold > 0 && spendableCash() < cost))	{
 		notEnoughMoney = true;
 		return false; // too expensive
 	}

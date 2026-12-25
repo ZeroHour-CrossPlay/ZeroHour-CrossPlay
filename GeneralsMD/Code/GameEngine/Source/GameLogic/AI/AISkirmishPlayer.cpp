@@ -498,6 +498,9 @@ Bool AISkirmishPlayer::startTraining( WorkOrder *order, Bool busyOK, AsciiString
 		queueRushUnit("VehicleQuadCannon");
 		return FALSE;
 	}
+	// GeneralsX @feature ClaudeCode 24/12/2026 A team waits while its unit would spend the money kept for income.
+	if (!trainsBesideIncomeHold(order->m_thing))
+		return FALSE;
 	Object *factory = findFactory(order->m_thing, busyOK);
 	if( factory )
 	{
@@ -1255,6 +1258,19 @@ void AISkirmishPlayer::doBaseBuilding()
 		// happens, like a building is added or a unit finished, the timers are shortcut.
 		m_buildDelay--;
 		if (m_buildDelay<1) {
+			// GeneralsX @feature ClaudeCode 25/12/2026 Against computers one more defense at the entrance while ours are
+			// worth less than the winners' share of our spending, one at a time: a planned one waits a minute at most.
+			if (defenseBelowShare()) {
+				Int planned = 0;
+				const Int worth = defenseWorth(&planned);
+				if (planned <= 0 || TheGameLogic->getFrame() >= m_defenseToppedUpAt + 60u * LOGICFRAMES_PER_SECOND) {
+					buildAIBaseDefense(FALSE);
+					m_defenseToppedUpAt = TheGameLogic->getFrame();
+					if (TheGlobalData->m_aiTrace)
+						printf("GX_DEFENSE_VS_AI %u %d %d %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(),
+						       worth, m_player->getScoreKeeper()->getTotalMoneySpent() + Int(m_armySpend));
+				}
+			}
 			if (m_readyToBuildStructure) {
 				processBaseBuilding();
 			}

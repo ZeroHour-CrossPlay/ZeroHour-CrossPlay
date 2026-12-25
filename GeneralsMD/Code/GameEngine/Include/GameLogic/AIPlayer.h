@@ -611,7 +611,7 @@ protected:
 	void tendPowerPlants();
 	Int m_incomeHold = 0;	///< money units leave for the next income building or power plant
 	// Playing like the people online (AIPlayerOnlinePlay.cpp): build order, army mix, air strikes.
-	UnsignedInt onlineBuildingsDue(UnsignedInt late = 0) const;
+	UnsignedInt onlineBuildingsDue(UnsignedInt late = 0, UnsignedInt early = 0) const;
 	void layOutOnlineBuildings(UnsignedInt cash);
 	Int onlineDueRank(const ThingTemplate *plan, UnsignedInt due) const;
 	Bool holdDefenseForFactory(const ThingTemplate *plan) const;
@@ -644,6 +644,22 @@ protected:
 	Bool improvedBy(const ThingTemplate *unit, const UpgradeTemplate *upgrade);
 	Bool improvesArmy(const UpgradeTemplate *upgrade);
 	Int winnersGatherers(Int scripted) const;
+	Int winnersIncomeDue(Bool hackers) const;
+	UnsignedInt spendableCash() const;
+	Bool keepsIncomeHold(const ThingTemplate *tmpl) const;
+	Bool trainsBesideIncomeHold(const ThingTemplate *unit) const;
+	Int m_winnersIncomeHold = 0;	///< price of the next income the winners would own by now (not saved: set every economy pass)
+	const ThingTemplate *m_winnersHeldBuilding = nullptr;	///< the scheduled building that money is kept for, if any
+	const ThingTemplate *winnersBuildingDue();
+	const ThingTemplate *m_winnersHeldLast = nullptr;	///< the building last saved for, and since when (not saved)
+	UnsignedInt m_winnersHeldSince = 0;
+	std::vector<const ThingTemplate *> m_winnersGivenUp;	///< buildings saved for two minutes that never went up
+	Bool armyCoversKnownEnemies();
+	std::vector<ObjectID> m_seenEnemyUnits;	///< enemy armed units seen so far, sorted (not saved)
+	Bool defendsAgainstComputers() const;	///< every enemy is a computer and the rule for that applies
+	Int defenseWorth(Int *planned = nullptr) const;	///< price of our base defenses standing
+	Bool defenseBelowShare() const;	///< our defenses are worth less than the share of our spending wanted against AIs
+	UnsignedInt m_defenseToppedUpAt = 0;	///< frame we last planned a defense against computers (not saved)
 	void addWinnersSupplyStash(UnsignedInt cash);
 	std::map<std::pair<const ThingTemplate *, const UpgradeTemplate *>, Bool> m_improvedBy;	///< not saved: game data
 	std::map<const UpgradeTemplate *, Bool> m_improvesArmy;	///< not saved: game data
