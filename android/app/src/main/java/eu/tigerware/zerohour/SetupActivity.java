@@ -144,7 +144,7 @@ public class SetupActivity extends Activity {
         skip.setVisibility(View.GONE);
         text.setText(R.string.connecting);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        File folder = new File(getExternalCacheDir(), "transfer");
+        File folder = new File(incomingFolder(), "transfer");
         folder.mkdirs();
         PcDownload current = new PcDownload(address, folder, (done, total) ->
                 show(getString(R.string.downloading, done >> 20, total >> 20)));
@@ -209,7 +209,7 @@ public class SetupActivity extends Activity {
     private String startServer() {
         try {
             if (server == null)
-                server = new TransferServer(readPage(), new File(getExternalCacheDir(), "transfer"), new TransferServer.Listener() {
+                server = new TransferServer(readPage(), new File(incomingFolder(), "transfer"), new TransferServer.Listener() {
                     @Override
                     public void onProgress(long receivedBytes) {
                         show(getString(R.string.receiving, receivedBytes >> 20));
@@ -235,6 +235,14 @@ public class SetupActivity extends Activity {
                 page.write(buffer, 0, count);
             return page.toByteArray();
         }
+    }
+
+    /**
+     * Where files wait until the game is complete. It must be in the same folder as the game: Android refuses to move
+     * whole folders from the cache to there. The game is one level deeper than findFolderWith looks.
+     */
+    private File incomingFolder() {
+        return new File(getExternalFilesDir(null), "incoming");
     }
 
     private String finishTransfer(File folder) {
@@ -378,7 +386,7 @@ public class SetupActivity extends Activity {
 
             // The final name only appears when everything is there, so a broken copy never counts as the game.
             File target = new File(root, zeroHour ? "Zero Hour" : "Generals");
-            File partial = new File(getExternalCacheDir(), "copy");
+            File partial = new File(incomingFolder(), "copy");
             delete(partial);
             long done = 0;
             byte[] buffer = new byte[1 << 20];
