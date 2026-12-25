@@ -306,13 +306,23 @@ enum AIRules
 	// GeneralsX @feature ClaudeCode 24/12/2026 Janis: the army mix of the people online. Spare money went to whichever
 	// vehicle came first in the unit list, never to aircraft: Toxin Trucks, Red Guards and Listening Outposts piled up,
 	// Rocket Buggies, Auroras and MiGs hardly came. Units are now weighed by how far our spending on them is below the
-	// online players' share for the general, spare money may buy aircraft, and a team asking for a unit we have 10 points
-	// too much of gets the one furthest below instead.
+	// share the winners online give them with that general, spare money may buy aircraft, and a team asking for a unit
+	// we have 10 points too much of gets the one furthest below instead.
 	AI_RULES_ONLINE_ARMY,
 	// GeneralsX @feature ClaudeCode 24/12/2026 Janis: aircraft that no team flies strike on their own, as online players
 	// do: Auroras at buildings and artillery, MiGs and Raptors at armies, helicopters at supply trucks, workers and
 	// armies, in pairs or threes. They take the way with the fewest known anti-air guns (online, Comanche and Helix
 	// flights met a half to a third of the fire of the straight way), and a helicopter below 40% health flies home round them.
 	AI_RULES_AIR_STRIKES,
-	AI_RULES_CURRENT = AI_RULES_AIR_STRIKES
+	// GeneralsX @feature ClaudeCode 24/12/2026 Janis: upgrades as the winners of online games buy them. The AI bought
+	// 6-11 upgrades by minute 15, nearly every one in every game and the first at minute 2-3 (Black Napalm with no
+	// Dragon or MiG); the winners bought 3-7. When winners buy, the units an upgrade improves are worth about twice its
+	// price and the army six times or more. The AI now picks its own upgrades by that measure, among all its buildings
+	// offer, and EA's skirmish scripts no longer order them.
+	AI_RULES_UPGRADES_THAT_PAY,
+	// GeneralsX @feature ClaudeCode 24/12/2026 Janis: workers as the winners of online games keep them. USA and China
+	// AIs kept three supply vehicles per supply building, the winners two; GLA AIs worked one Supply Stash with 11-15
+	// workers, the winners put a second one down by minute 2 and a third by minute 8, with about eight workers each.
+	AI_RULES_WORKERS_LIKE_WINNERS,
+	AI_RULES_CURRENT = AI_RULES_WORKERS_LIKE_WINNERS
 };

@@ -335,6 +335,7 @@ void AIPlayer::doAdaptiveEconomy()
 	    m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_INTERNET_CENTER), KINDOFMASK_NONE) == 0)
 		queueRushStructure(KINDOF_FS_INTERNET_CENTER, 1);
 
+	addWinnersSupplyStash(cashOnHand);
 	if( !TheGameLogic->isInSinglePlayerGame() && !isSavingForSupplyCenter() && isOutOfSupplies() )
 		queueNextSupplyCenter();
 	if( isSavingForSupplyCenter() )
@@ -986,7 +987,8 @@ void AIPlayer::doAdaptiveEconomy()
 		}
 	}
 
-	if( TheUpgradeCenter != nullptr && m_player->getMoney()->countMoney() >= 1000 )
+	// From the winners' upgrades on, buyUpgradesThatPay picks them instead of this list.
+	if( TheUpgradeCenter != nullptr && m_player->getMoney()->countMoney() >= 1000 && !plansOwnUpgrades() )
 	{
 		static const char *const kProUpgrades[] = {
 			"Upgrade_AmericaSupplyLines",

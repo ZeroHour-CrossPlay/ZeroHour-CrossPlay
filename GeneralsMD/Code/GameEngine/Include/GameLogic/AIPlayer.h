@@ -34,8 +34,12 @@
 
 enum { INVALID_SKILLSET_SELECTION = -1 };
 
+#include <map>
+
 class BuildListInfo;
 class SpecialPowerModuleInterface;
+class ThingTemplate;
+class UpgradeTemplate;
 namespace MaverickAI { struct TacticsScan; }
 
 /**
@@ -218,6 +222,8 @@ public:
 	void buildBySupplies(Int minimumCash, const AsciiString &thingName, Bool ownBaseOnly = FALSE ); ///< Builds a building by supplies.
 	void buildSpecificBuildingNearestTeam( const AsciiString &thingName, const Team *team );
 	Bool buildUpgrade(const AsciiString &upgrade ); ///< Builds an upgrade.
+	// GeneralsX @feature ClaudeCode 24/12/2026 The AI picks its own upgrades (AIPlayerUpgrades.cpp) instead of the scripts.
+	Bool plansOwnUpgrades() const;
 	/// A team is about to be destroyed.
 	void aiPreTeamDestroy( const Team *team );
 	/// Is the nearest supply source safe?
@@ -633,6 +639,15 @@ protected:
 	};
 	AirStrike m_airStrikes[4];	///< strikes on their way to a turn round the anti-air
 	UnsignedInt m_onlineLayoutFrame = 0;	///< when a late building of the online schedule was last laid out
+	// Upgrades and workers like the winners online (AIPlayerUpgrades.cpp).
+	void buyUpgradesThatPay();
+	Bool improvedBy(const ThingTemplate *unit, const UpgradeTemplate *upgrade);
+	Bool improvesArmy(const UpgradeTemplate *upgrade);
+	Int winnersGatherers(Int scripted) const;
+	void addWinnersSupplyStash(UnsignedInt cash);
+	std::map<std::pair<const ThingTemplate *, const UpgradeTemplate *>, Bool> m_improvedBy;	///< not saved: game data
+	std::map<const UpgradeTemplate *, Bool> m_improvesArmy;	///< not saved: game data
+	std::vector<const ThingTemplate *> m_factionUnits;	///< not saved: the units our buildings train
 	void buildSpecificBuildingNearPosition(const AsciiString &thingName, const Coord3D *location);
 	void rebuildInfluence();
 	void doTactics();

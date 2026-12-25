@@ -2484,7 +2484,15 @@ void Player::buildUpgrade( const AsciiString &upgrade)
 {
 	if (m_ai)
 	{
-		m_ai->buildUpgrade(upgrade);
+		// GeneralsX @feature ClaudeCode 24/12/2026 An AI that picks its own upgrades leaves the scripts' orders. Asked
+		// under its own QA rules, as in update(): scripts run outside it.
+		const Int qaRules = TheGameLogic->qaPlayerRules(getPlayerIndex());
+		const Int gameRules = qaRules >= 0 ? TheGameLogic->swapAIRules(qaRules) : 0;
+		const Bool ownUpgrades = m_ai->plansOwnUpgrades();
+		if (qaRules >= 0)
+			TheGameLogic->swapAIRules(gameRules);
+		if (!ownUpgrades)
+			m_ai->buildUpgrade(upgrade);
 	}
 }
 

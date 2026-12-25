@@ -315,7 +315,7 @@ void AIPlayer::queueSupplyTruck()
 	for( BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext() )
 	{
 		if (info->isSupplyBuilding() == false) continue;
-		Int desiredGatherers = info->getDesiredGatherers();
+		Int desiredGatherers = winnersGatherers(info->getDesiredGatherers());
 		if (m_wingRole==WingPocket)
 		{
 			const Bool shared = wingDist(*info->getLocation(),m_wingPocket)>sqr(425.0f) &&
@@ -3774,6 +3774,7 @@ void AIPlayer::update()
 		fixUnreachableGoals();
 		doTechnicalSafety();
 		doAirStrikes();
+		buyUpgradesThatPay();
 		if (m_player->getSide().startsWith("GLA"))
 		{
 			doScudTunnels();
