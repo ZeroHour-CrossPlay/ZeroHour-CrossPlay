@@ -152,7 +152,7 @@ static GameWindow *phoneWindow = nullptr;
 static GameWindow *phoneText = nullptr;
 static UnicodeString phoneShownText;
 static std::unique_ptr<PhoneTransfer> phoneTransfer;
-static std::unique_ptr<QrCode> phoneCode;
+static std::unique_ptr<QrCode> phoneQrCode;
 
 //-------------------------------------------------------------------------------------------------
 // The other three buttons move together to make room for a fourth one that looks the same.
@@ -199,21 +199,21 @@ static void createCopyToPhoneButton()
 //-------------------------------------------------------------------------------------------------
 static void drawPhoneCode(GameWindow *window, WinInstanceData *instData)
 {
-	if (!phoneCode || phoneCode->size() == 0)
+	if (!phoneQrCode || phoneQrCode->size() == 0)
 		return;
 	ICoord2D pos, size;
 	window->winGetScreenPosition(&pos.x, &pos.y);
 	window->winGetSize(&size.x, &size.y);
 	TheDisplay->drawFillRect(pos.x, pos.y, size.x, size.y, GameMakeColor(255, 255, 255, 255));
 
-	const Int modules = phoneCode->size();
+	const Int modules = phoneQrCode->size();
 	const Int scale = size.x / (modules + 8);		// a white border of 4 modules on each side
 	const Int border = (size.x - scale * modules) / 2;
 	for (Int y = 0; y < modules; ++y)
 		for (Int x = 0; x < modules; ++x)
 		{
 			Int run = 0;
-			while (x + run < modules && phoneCode->isDark(x + run, y))
+			while (x + run < modules && phoneQrCode->isDark(x + run, y))
 				++run;
 			if (run > 0)
 				TheDisplay->drawFillRect(pos.x + border + x * scale, pos.y + border + y * scale, run * scale, scale, GameMakeColor(0, 0, 0, 255));
@@ -229,7 +229,7 @@ static void stopPhoneTransfer()
 	phoneText = nullptr;
 	phoneShownText.clear();
 	phoneTransfer.reset();
-	phoneCode.reset();
+	phoneQrCode.reset();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -248,7 +248,11 @@ static void updatePhoneTransfer()
 			text = L"Done. The game is on your phone.";
 			break;
 		default:
-			text = L"Scan this code with the camera of your Android phone. The ZeroHour CrossPlay app has to be installed, and both devices have to be in the same network. If Windows asks about network access, allow it.";
+			text = L"Scan this code with the camera of your Android phone. The ZeroHour CrossPlay app has to be installed, and both devices have to be in the same network."
+#ifdef _WIN32
+				L" If Windows asks about network access, allow it."
+#endif
+				;
 			break;
 	}
 	if (text.compare(phoneShownText) != 0)
@@ -275,7 +279,7 @@ static void openPhoneWindow()
 		MessageBoxOk(L"Copy to phone", error, nullptr);
 		return;
 	}
-	phoneCode = std::make_unique<QrCode>(phoneTransfer->address());
+	phoneQrCode = std::make_unique<QrCode>(phoneTransfer->address());
 
 	phoneWindow = MessageBoxCancel(L"Copy to phone", UnicodeString::TheEmptyString, stopPhoneTransfer);
 	const auto find = [](const char *name) {

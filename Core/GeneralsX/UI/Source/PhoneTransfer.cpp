@@ -24,7 +24,8 @@
 #include <ws2tcpip.h>
 #else
 #include <arpa/inet.h>
-#include <netdb.h>
+#include <ifaddrs.h>
+#include <net/if.h>
 #include <netinet/in.h>
 #include <sys/select.h>
 #include <sys/socket.h>
@@ -85,7 +86,6 @@ const int SEND_FLAGS = 0;
 const int FIRST_PORT = 8090;
 const int LAST_PORT = 8110;
 const int MAX_CONNECTIONS = 12;
-const int MAX_WRONG_CODES = 20;
 const int TIMEOUT_SECONDS = 30;
 
 std::string lower(std::string text)
@@ -113,6 +113,36 @@ int rankAddress(uint32_t address)
 	return 0;
 }
 
+std::vector<uint32_t> listAddresses()
+{
+	std::vector<uint32_t> addresses;
+#ifdef _WIN32
+	char name[256] = {};
+	addrinfo hints = {};
+	hints.ai_family = AF_INET;
+	addrinfo *found = nullptr;
+	if (gethostname(name, sizeof(name) - 1) == 0 && getaddrinfo(name, nullptr, &hints, &found) == 0)
+	{
+		for (addrinfo *info = found; info; info = info->ai_next)
+			addresses.push_back(ntohl(((sockaddr_in *)info->ai_addr)->sin_addr.s_addr));
+		freeaddrinfo(found);
+	}
+#else
+	ifaddrs *found = nullptr;
+	if (getifaddrs(&found) == 0)
+	{
+		for (ifaddrs *info = found; info; info = info->ifa_next)
+		{
+			// VPNs are point-to-point.
+			if (info->ifa_addr && info->ifa_addr->sa_family == AF_INET && (info->ifa_flags & IFF_UP) && !(info->ifa_flags & IFF_POINTOPOINT))
+				addresses.push_back(ntohl(((sockaddr_in *)info->ifa_addr)->sin_addr.s_addr));
+		}
+		freeifaddrs(found);
+	}
+#endif
+	return addresses;
+}
+
 std::string findLocalAddress()
 {
 	uint32_t best = 0;
@@ -132,24 +162,11 @@ std::string findLocalAddress()
 		closeSocket(probe);
 	}
 
-	// A VPN can take that way. The phone still is in one of the other networks.
-	if (rankAddress(best) == 0)
+	// A VPN can take that way, so a more likely home network goes first.
+	for (const uint32_t address : listAddresses())
 	{
-		best = 0;
-		char name[256] = {};
-		addrinfo hints = {};
-		hints.ai_family = AF_INET;
-		addrinfo *found = nullptr;
-		if (gethostname(name, sizeof(name) - 1) == 0 && getaddrinfo(name, nullptr, &hints, &found) == 0)
-		{
-			for (addrinfo *info = found; info; info = info->ai_next)
-			{
-				const uint32_t address = ntohl(((sockaddr_in *)info->ai_addr)->sin_addr.s_addr);
-				if (rankAddress(address) > rankAddress(best))
-					best = address;
-			}
-			freeaddrinfo(found);
-		}
+		if (rankAddress(address) > rankAddress(best))
+			best = address;
 	}
 	if (rankAddress(best) == 0)
 		return std::string();
@@ -209,6 +226,18 @@ void collect(const fs::path &folder, const std::string &game, std::vector<Transf
 	}
 }
 
+void collectArchive(const fs::path &folder, const char *archive, const std::string &game, std::vector<TransferFile> &files)
+{
+	std::error_code error;
+	for (fs::directory_iterator it(folder, error), end; !error && it != end; it.increment(error))
+	{
+		std::error_code ignored;
+		const std::string name = utf8(it->path().filename());
+		if (lower(name) == archive)
+			files.push_back({ it->path(), game + "/" + name, it->file_size(ignored) });
+	}
+}
+
 const char PAGE[] = R"html(<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ZeroHour CrossPlay</title><style>
@@ -255,7 +284,6 @@ struct PhoneTransfer::Server
 	uint64_t total = 0;
 	std::atomic<uint64_t> sent{ 0 };
 	std::atomic<int> state{ STATE_WAITING };
-	std::atomic<int> wrongCodes{ 0 };
 	std::atomic<bool> stopping{ false };
 	Socket listener = NO_SOCKET;
 	std::thread thread;
@@ -290,18 +318,26 @@ struct PhoneTransfer::Server
 	{
 		bool zeroHour = false;
 		bool generals = false;
+		fs::path zeroHourFolder;
 		for (const std::string &folder : folders)
 		{
 			const fs::path path(folder.empty() ? "." : folder);
 			if (!zeroHour && hasFile(path, "inizh.big"))
 			{
 				zeroHour = true;
+				zeroHourFolder = path;
 				collect(path, "Zero Hour", files);
 			}
 			if (!generals && hasFile(path, "ini.big"))
 			{
 				generals = true;
-				collect(path, "Generals", files);
+				// With both games in one folder everything is there already. The app still asks for the
+				// second folder, so it gets the one archive it looks for.
+				std::error_code ignored;
+				if (zeroHour && fs::equivalent(path, zeroHourFolder, ignored))
+					collectArchive(path, "ini.big", "Generals", files);
+				else
+					collect(path, "Generals", files);
 			}
 		}
 		if (!zeroHour || !generals)
@@ -350,11 +386,11 @@ struct PhoneTransfer::Server
 		code = text;
 		host = ip + ":" + std::to_string(port);
 		address = "http://" + host + "/" + code;
-		thread = std::thread([this] { accept(); });
+		thread = std::thread([this] { acceptConnections(); });
 		return true;
 	}
 
-	void accept()
+	void acceptConnections()
 	{
 		while (!stopping)
 		{
@@ -480,14 +516,8 @@ struct PhoneTransfer::Server
 		}
 
 		const std::string base = "/" + code;
-		if (wrongCodes >= MAX_WRONG_CODES)
-			return sendText(client, 403, "text/plain", "Too many wrong codes. Open the window on the PC again.");
 		if (path != base && path.compare(0, base.size() + 1, base + "/") != 0)
-		{
-			if (path != "/favicon.ico")
-				++wrongCodes;
 			return sendText(client, 404, "text/plain", "Please scan the code on the PC again.");
-		}
 		const std::string action = path.substr(base.size());
 
 		if (method == "POST" && action == "/done")

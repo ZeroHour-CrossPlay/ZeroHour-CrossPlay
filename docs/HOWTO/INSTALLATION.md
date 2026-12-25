@@ -30,7 +30,7 @@ You need a 64-bit phone or tablet with Android 9 or newer and Vulkan 1.1, about 
 
 1. Open [android-arm64-GeneralsXZH.apk](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/releases/latest/download/android-arm64-GeneralsXZH.apk) on the phone and install it. Android asks once whether your browser may install apps.
 2. On the PC, open **CrossPlay** in the main menu and choose **Copy to phone**. If Windows asks about network access, allow it.
-3. Scan the code with the phone's camera, open the page and tap **Copy the game to this phone**.
+3. Scan the code with the phone's camera, open the page and tap **Copy the game to this device**.
 
 Without ZeroHour CrossPlay on the PC, open the app instead. It shows an address for the browser of a computer that has the game folder.
 
