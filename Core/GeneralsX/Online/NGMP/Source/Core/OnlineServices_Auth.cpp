@@ -604,12 +604,14 @@ bool NGMP_OnlineServicesManager::refreshSessionTokenSync(uint32_t knownVersion) 
         // Another thread already refreshed the session token
         return true;
     }
+    const uint32_t session = m_sessionGeneration.load();
     std::string refreshToken = NGMP::LoadRefreshToken();
     if (refreshToken.empty()) {
         return false;
     }
 
-    std::string url = NGMP::GetAPIEndpoint("LoginWithToken");
+    // LoginWithToken would start a new session, and the server removes the old one from its lobby or match.
+    std::string url = NGMP::GetAPIEndpoint("RefreshToken");
     bool isHttps = (url.rfind("https://", 0) == 0);
     bool isSafeLoopback = false;
     if (url.rfind("http://", 0) == 0) {
@@ -642,15 +644,6 @@ bool NGMP_OnlineServicesManager::refreshSessionTokenSync(uint32_t knownVersion) 
     fprintf(stderr, "[NGMP] Silently refreshing session token via %s...\n", NGMP::SanitizeURL(url).c_str());
     fflush(stderr);
 
-    json requestJson = {
-        { "reserved_0", "" },
-        { "reserved_1", "" },
-        { "reserved_2", "" },
-        { "exe_crc", TheGlobalData ? TheGlobalData->m_exeCRC : 0 },
-        { "ini_crc", TheGlobalData ? TheGlobalData->m_iniCRC : 0 }
-    };
-    std::string requestBody = requestJson.dump(-1, ' ', false, json::error_handler_t::replace);
-
     CURL* curl = curl_easy_init();
     if (!curl) return false;
 
@@ -661,7 +654,7 @@ bool NGMP_OnlineServicesManager::refreshSessionTokenSync(uint32_t knownVersion) 
 
     NGMP::Internal::CurlResponse response;
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
-    curl_easy_setopt(curl, CURLOPT_POSTFIELDS, requestBody.c_str());
+    curl_easy_setopt(curl, CURLOPT_POSTFIELDS, "{}");
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, NGMP::Internal::WriteCallback);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
@@ -682,7 +675,8 @@ bool NGMP_OnlineServicesManager::refreshSessionTokenSync(uint32_t knownVersion) 
             int pollResult = jsonObject.value("result", 0);
             std::string sessionToken = jsonObject.value("session_token", "");
             std::string newRefreshToken = jsonObject.value("refresh_token", "");
-            if (pollResult == 1 && !sessionToken.empty()) {
+            const bool loggedOutMeanwhile = session != m_sessionGeneration.load();
+            if (pollResult == 1 && !sessionToken.empty() && !loggedOutMeanwhile) {
                 {
                     std::lock_guard<std::mutex> lock(m_authMutex);
                     m_authToken = sessionToken;

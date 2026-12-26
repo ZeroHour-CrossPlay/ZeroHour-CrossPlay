@@ -354,6 +354,7 @@ private:
     // Restoring a lost connection to the server
     enum class ReconnectResult { FAILED, RESUMED, NEW_SESSION };
     void tickReconnect();
+    void tickTokenRenewal();
     void handleReconnected(bool sessionResumed);
     std::thread m_reconnectThread;
     std::atomic<bool> m_reconnectRunning{false};
@@ -366,6 +367,8 @@ private:
     std::string m_lobbyPassword; // guarded by m_eventMutex
 
     // GeneralsX @feature fbraz3 04/10/2026 Periodic match progress timer
+    std::chrono::steady_clock::time_point m_tokenRenewalTime{};
+    uint32_t m_tokenRenewalVersion = 0;
     std::chrono::steady_clock::time_point m_lastMatchProgressTime{};
     uint64_t m_lastMatchProgressMatchId{0};
 

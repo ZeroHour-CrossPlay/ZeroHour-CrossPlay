@@ -372,7 +372,8 @@ void NGMP_OnlineServicesManager::update() {
                                 fflush(stderr);
 
                                 // If the host disconnected and we are a guest in the staging room, exit the lobby immediately
-                                if (!m_isLobbyOwner && disconnectedUserId == m_hostUserId && m_currentLobbyId >= 0) {
+                                const bool inMatch = TheNGMPGame && TheNGMPGame->isGameInProgress();
+                                if (!inMatch && !m_isLobbyOwner && disconnectedUserId == m_hostUserId && m_currentLobbyId >= 0) {
                                     fprintf(stderr, "[NGMP] Host %lld left the lobby, exiting staging room to custom matches list\n", (long long)disconnectedUserId);
                                     fflush(stderr);
                                     m_currentLobbyId = -1;
@@ -464,6 +465,7 @@ void NGMP_OnlineServicesManager::update() {
     }
 
     tickReconnect();
+    tickTokenRenewal();
 
     // GeneralsX @bugfix fbraz3 22/12/2026 Hold m_eventMutex across mesh creation and TURN credential read
     // so workers storing new credentials cannot race with update().
@@ -1786,6 +1788,25 @@ void NGMP_OnlineServicesManager::tickReconnect() {
         m_reconnectResult = !connected ? ReconnectResult::FAILED : sessionResumed ? ReconnectResult::RESUMED : ReconnectResult::NEW_SESSION;
         m_reconnectRunning = false;
     });
+}
+
+// The server accepts a token for 15 minutes, and most requests do not renew an expired one.
+void NGMP_OnlineServicesManager::tickTokenRenewal() {
+    constexpr auto TOKEN_RENEWAL_INTERVAL = std::chrono::minutes(10);
+    constexpr auto RETRY_INTERVAL = std::chrono::minutes(1);
+
+    const auto now = std::chrono::steady_clock::now();
+    const uint32_t version = m_authTokenVersion.load();
+    if (!m_isLoggedIn || version != m_tokenRenewalVersion) {
+        m_tokenRenewalVersion = version;
+        m_tokenRenewalTime = now + TOKEN_RENEWAL_INTERVAL;
+        return;
+    }
+    if (now < m_tokenRenewalTime) {
+        return;
+    }
+    m_tokenRenewalTime = now + RETRY_INTERVAL;
+    std::thread([this, version]() { refreshSessionTokenSync(version); }).detach();
 }
 
 void NGMP_OnlineServicesManager::handleReconnected(bool sessionResumed) {

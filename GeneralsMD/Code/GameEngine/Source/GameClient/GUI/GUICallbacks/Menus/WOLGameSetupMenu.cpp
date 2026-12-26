@@ -2179,6 +2179,9 @@ void WOLGameSetupMenuUpdate( WindowLayout * layout, void *userData)
 		else if (ev.type == NGMPEvent::EVENT_LOBBY_LEFT || ev.type == NGMPEvent::EVENT_LOBBY_JOIN_FAILED) {
 			if (InterruptedMatch::isOnlineMatch() || isShuttingDown)
 				continue;
+			// The match goes on between the players, and its saves need the players of the lobby.
+			if (TheNGMPGame && TheNGMPGame->isGameInProgress())
+				continue;
 			buttonPushed = true;
 			GSMessageBoxOk(TheGameText->fetch("GUI:HostLeftTitle"), TheGameText->fetch("GUI:HostLeft"));
 			PopBackToLobby();
