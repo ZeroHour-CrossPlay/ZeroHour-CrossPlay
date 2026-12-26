@@ -2,6 +2,12 @@
 
 Changes in released versions, newest first. The notes of the next release are in [.github/fork-release-notes.md](.github/fork-release-notes.md).
 
+## 1.6.21
+
+- Online matches longer than 15 minutes no longer show "The host has left" while the match goes on.
+- Saves of such a match keep their players, so the match can be continued.
+- Waiting in the online lobby for more than 15 minutes no longer blocks joining or starting a match.
+
 ## 1.6.20
 
 - "Longest pause as host" shows all its choices without scrolling.

@@ -2,12 +2,6 @@ ZeroHour CrossPlay, an independent fork based on GeneralsX 1.5.1.
 
 Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/blob/main/CHANGELOG.md)
 
-## New in 1.6.21
-
-- Online matches longer than 15 minutes no longer show "The host has left" while the match goes on.
-- Saves of such a match keep their players, so the match can be continued.
-- Waiting in the online lobby for more than 15 minutes no longer blocks joining or starting a match.
-
 ## Good to know
 
 - Grid hotkeys and keyboard-layout-aware labels are enabled by default. Set `GridHotkeys = No` and `KeyboardOverlay = No` in `Options.ini` to turn them off.
