@@ -379,5 +379,14 @@ enum AIRules
 	// take the next one nearby after each kill; outmatched on the way they come home, but at a truck, worker or
 	// Chinook they stay until it is dead. Otherwise they come home when nothing is left or after two minutes.
 	AI_RULES_INCOME_RAIDS,
-	AI_RULES_CURRENT = AI_RULES_INCOME_RAIDS
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: players put infantry into buildings, rocket soldiers above all,
+	// where tanks come: inside they take little damage and their rockets outrange most guns. The AI left its own
+	// bunkers to EA's scripts and the civilian buildings empty. Every two seconds idle infantry fills our free bunkers
+	// and fire bases, and civilian buildings on the ways into the base as a player mans a map's fronts: 4 a front at
+	// first, 6 from minute 10, 4 more where enemies came by lately; 3 beside an outlying supply building. Rocket
+	// soldiers go first and are trained for seats nobody fills; past that share they stay in the army. They stay in,
+	// even in a building about to fall, and only leave before an enemy that clears buildings (flame, toxins,
+	// flash-bangs, Microwave, artillery) gets in reach.
+	AI_RULES_GARRISON_INFANTRY,
+	AI_RULES_CURRENT = AI_RULES_GARRISON_INFANTRY
 };

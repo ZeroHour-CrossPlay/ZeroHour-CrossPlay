@@ -675,6 +675,19 @@ public:
 protected:
 	void defendBuildings();
 	void protectWorkers();
+	void garrisonInfantry();
+	UnsignedInt m_garrisonerOrdered = 0;	///< not saved: last rocket soldier trained for an empty building
+	const ThingTemplate *m_garrisonTraineeType = nullptr;	///< not saved: rocket soldier trained for a seat, on its way
+	ObjectID m_garrisonTraineeFloor = INVALID_ID;	///< not saved: it has this id or a higher one
+	UnsignedInt m_frontAttacked[3] = {};	///< not saved: when enemies last came into the base by each way in
+	Int garrisonFront(const Coord3D &at, Real reach) const;
+	enum { GARRISON_MEMORY = 16 };
+	struct GarrisonSent { ObjectID unit = INVALID_ID; ObjectID building = INVALID_ID; UnsignedInt at = 0; };
+	struct GarrisonRefused { ObjectID building = INVALID_ID; UnsignedInt until = 0; };
+	GarrisonSent m_garrisonSent[GARRISON_MEMORY];	///< not saved: infantry sent into buildings lately
+	Int m_garrisonSentNext = 0;
+	GarrisonRefused m_garrisonRefused[GARRISON_MEMORY];	///< not saved: buildings infantry could not get into
+	Int m_garrisonRefusedNext = 0;
 	void doIncomeRaids(Bool defendingHome);
 	Object *incomeRaidTarget(const Coord3D &from, Real within, Real power, Bool piles, Bool antiAir) const;
 	void endIncomeRaid(const char *why);

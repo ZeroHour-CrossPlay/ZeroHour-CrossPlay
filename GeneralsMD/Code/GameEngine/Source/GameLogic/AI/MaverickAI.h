@@ -160,6 +160,7 @@ Bool maverickIsArtilleryTemplate( const ThingTemplate *tmpl );
 Bool maverickIsHeavyFrontliner( const Object *unit );
 Bool maverickIsBound( Object *unit );
 Bool maverickIsMobileAA( Object *unit );
+Bool maverickClearsGarrison( const Object *unit );	///< kills the people inside a building, or outranges it (artillery)
 Bool maverickTemplateMissileAA( const ThingTemplate *tmpl );
 Int wingWorth( const Object *target );
 Bool wingIsHelicopter(const Object *target);

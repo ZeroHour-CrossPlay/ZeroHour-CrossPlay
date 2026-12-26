@@ -1,0 +1,367 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2025 Electronic Arts Inc.
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+
+// AIPlayerGarrisonInfantry.cpp ////////////////////////////////////////////////////////////////////
+// Our infantry in bunkers, fire bases and civilian buildings at home and beside our income.
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "MaverickAI.h"
+#include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/Module/ContainModule.h"
+
+#include "GameLogic/TerrainLogic.h"
+#include "GameLogic/Scripts.h"
+
+using namespace MaverickAI;
+
+namespace
+{
+// Rocket soldiers: infantry with a missile against vehicles (Missile Defender, Tank Hunter, RPG trooper). The
+// PreferredAgainst field is rarely filled in for them.
+Bool isRocketInfantry(const ThingTemplate *t)
+{
+	if (!t->isKindOf(KINDOF_INFANTRY))
+		return FALSE;
+	const WeaponTemplateSetVector &sets = t->getWeaponTemplateSets();
+	for (Int slot = 0; !sets.empty() && slot < WEAPONSLOT_COUNT; ++slot)
+	{
+		const WeaponTemplate *w = sets[0].getNth((WeaponSlotType)slot);
+		if (w && w->getDamageType() == DAMAGE_INFANTRY_MISSILE)
+			return TRUE;
+	}
+	return FALSE;
+}
+
+Real healthShare(const Object *o)
+{
+	const BodyModuleInterface *body = o->getBodyModule();
+	return body && body->getMaxHealth() > 0.0f ? body->getHealth() / body->getMaxHealth() : 1.0f;
+}
+
+Bool hasLabel(const Waypoint *w, const AsciiString &label)
+{
+	return !label.compareNoCase(w->getPathLabel1()) || !label.compareNoCase(w->getPathLabel2()) ||
+	    !label.compareNoCase(w->getPathLabel3());
+}
+
+Real squaredToLeg(const Coord3D &p, const Coord3D &a, const Coord3D &b)
+{
+	const Real dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy;
+	Real t = len > 0.0f ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / len : 0.0f;
+	t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+	return sqr(a.x + t * dx - p.x) + sqr(a.y + t * dy - p.y);
+}
+
+// Squared distance from a point to a labelled path of the map, its legs included; -1 if the map has no such path.
+Real squaredToPath(const Coord3D &p, const AsciiString &label)
+{
+	Real best = -1.0f;
+	for (Waypoint *w = TheTerrainLogic->getFirstWaypoint(); w; w = w->getNext())
+	{
+		if (!hasLabel(w, label))
+			continue;
+		Real d = sqr(w->getLocation()->x - p.x) + sqr(w->getLocation()->y - p.y);
+		for (Int i = 0; i < w->getNumLinks(); ++i)
+			if (w->getLink(i) && hasLabel(w->getLink(i), label))
+				d = min(d, squaredToLeg(p, *w->getLocation(), *w->getLink(i)->getLocation()));
+		if (best < 0.0f || d < best)
+			best = d;
+	}
+	return best;
+}
+}
+
+// The way into our base (Center, Flank, Backdoor: the paths the map, or our own map data, lays for attackers) that
+// passes within reach of a point, the nearest if several do; -1 if none. On a map without them, any point toward an
+// enemy base counts as the first.
+Int AIPlayer::garrisonFront(const Coord3D &at, Real reach) const
+{
+	static const char *const ways[3] = { SKIRMISH_CENTER, SKIRMISH_FLANK, SKIRMISH_BACKDOOR };
+	Int front = -1;
+	Real best = 0.0f;
+	Bool anyPath = FALSE;
+	for (Int k = 0; k < 3; ++k)
+	{
+		AsciiString label;
+		label.format("%s%d", ways[k], m_player->getMpStartIndex() + 1);
+		const Real d = squaredToPath(at, label);
+		anyPath = anyPath || d >= 0.0f;
+		if (d >= 0.0f && d <= sqr(reach) && (front < 0 || d < best))
+		{
+			front = k;
+			best = d;
+		}
+	}
+	if (anyPath)
+		return front;
+	const Real ax = at.x - m_baseCenter.x, ay = at.y - m_baseCenter.y, al = sqrtf(ax * ax + ay * ay);
+	for (Int i = 0; i < ThePlayerList->getPlayerCount() && al > 0.0f; ++i)
+	{
+		Player *p = ThePlayerList->getNthPlayer(i);
+		Coord3D start;
+		if (!p || p == m_player || m_player->getRelationship(p->getDefaultTeam()) != ENEMIES ||
+		    !maverickStartPositionLoc(p->getMpStartIndex(), &start))
+			continue;
+		const Real ex = start.x - m_baseCenter.x, ey = start.y - m_baseCenter.y, el = sqrtf(ex * ex + ey * ey);
+		if (el > 0.0f && (ax * ex + ay * ey) / (al * el) >= 0.7f)
+			return 0;
+	}
+	return -1;
+}
+
+// GeneralsX @feature ClaudeCode 26/12/2026 Janis: see AI_RULES_GARRISON_INFANTRY. A building qualifies when it is
+// ours or empty and neutral, holds infantry, has room, stands at above half health, and is within 2.5 base radii of
+// home or 500 of one of our supply buildings or oil derricks. Our own bunkers and fire bases are filled. Civilian
+// buildings at home are used where a way into the base passes within 400, as a player puts rocket soldiers on the
+// fronts of a map: 4 a front at first, 6 from minute 10, and 4 more on a front enemies came by in the last four
+// minutes; one beside an outlying supply building takes 3. Rocket soldiers are trained for seats nobody nearby fills,
+// one at a time while none stands idle, and taken from whatever team picks them up; past the fronts' share they stay
+// in the army. Infantry gathering for an attack, heroes and units on a mission stay out. Inside is safer than
+// outside: only ground units that clear buildings empty them; a gunship overhead does not.
+void AIPlayer::garrisonInfantry()
+{
+	if (!isMaverickAI() || !m_baseCenterSet)
+		return;
+	const UnsignedInt now = TheGameLogic->getFrame();
+	const Int me = m_player->getPlayerIndex();
+	const Team *gathering[64];
+	Int numGathering = 0;
+	for (DLINK_ITERATOR<TeamInQueue> q = iterate_TeamBuildQueue(); !q.done() && numGathering < 64; q.advance())
+		if (!q.cur()->m_reinforcement)
+			gathering[numGathering++] = q.cur()->m_team;
+	for (DLINK_ITERATOR<TeamInQueue> q = iterate_TeamReadyQueue(); !q.done() && numGathering < 64; q.advance())
+		if (!q.cur()->m_reinforcement)
+			gathering[numGathering++] = q.cur()->m_team;
+
+	Coord3D income[32];
+	Int numIncome = 0;
+	for (Object *o = TheGameLogic->getFirstObject(); o && numIncome < 32; o = o->getNextObject())
+		if (o->getControllingPlayer() == m_player && !o->isEffectivelyDead() &&
+		    (o->isKindOf(KINDOF_CASH_GENERATOR) || (o->isKindOf(KINDOF_TECH_BUILDING) && o->getTemplate()->getName() == "TechOilDerrick")))
+			income[numIncome++] = *o->getPosition();
+
+	// Enemy ground units at home mark the way they came by.
+	const Real homeReach = m_baseRadius * 2.5f;
+	for (Object *e = TheGameLogic->getFirstObject(); e; e = e->getNextObject())
+		if (!e->isEffectivelyDead() && e->isKindOf(KINDOF_CAN_ATTACK) && !e->isKindOf(KINDOF_STRUCTURE) &&
+		    !e->isKindOf(KINDOF_AIRCRAFT) && !e->isKindOf(KINDOF_DOZER) && !e->isKindOf(KINDOF_HARVESTER) &&
+		    m_player->getRelationship(e->getTeam()) == ENEMIES && maverickKnowsAbout(e, me) &&
+		    wingDist(*e->getPosition(), m_baseCenter) <= sqr(homeReach))
+		{
+			const Int k = garrisonFront(*e->getPosition(), 500.0f);
+			if (k >= 0)
+				m_frontAttacked[k] = now;
+		}
+
+	Object *infantry[64];
+	Int numInfantry = 0;
+	for (Object *unit = TheGameLogic->getFirstObject(); unit && numInfantry < 64; unit = unit->getNextObject())
+	{
+		// The rocket soldier trained for a seat is taken from whatever team picked it up.
+		const Bool trainee = m_garrisonTraineeType && unit->getTemplate() == m_garrisonTraineeType &&
+		    unit->getID() >= m_garrisonTraineeFloor && now < m_garrisonerOrdered + 90u * LOGICFRAMES_PER_SECOND;
+		if (unit->getControllingPlayer() != m_player || unit->isEffectivelyDead() || unit->isContained() ||
+		    !unit->isKindOf(KINDOF_INFANTRY) || !unit->isKindOf(KINDOF_CAN_ATTACK) || unit->isKindOf(KINDOF_HERO) ||
+		    !unit->getAI() || (!trainee && !unit->getAI()->isIdle()) || maverickIsBound(unit) || healthShare(unit) < 0.6f ||
+		    (!trainee && maverickInTeamArray(unit->getTeam(), gathering, numGathering)) || maverickGroundReach(unit) <= 0.0f)
+			continue;
+		const ObjectID id = unit->getID();
+		if (id == m_capturerID || id == m_hijackerID || id == m_scoutID[0] || id == m_scoutID[1] || isIncomeRaider(id))
+			continue;
+		infantry[numInfantry++] = unit;
+		// Sent lately and idle outside again while it has room: the building could not be reached or entered (a
+		// tower on a cliff); it is left alone for ten minutes.
+		for (Int j = 0; j < GARRISON_MEMORY; ++j)
+			if (m_garrisonSent[j].unit == id && now < m_garrisonSent[j].at + 30u * LOGICFRAMES_PER_SECOND)
+			{
+				const Object *b = TheGameLogic->findObjectByID(m_garrisonSent[j].building);
+				m_garrisonSent[j].unit = INVALID_ID;
+				const ContainModuleInterface *contain = b ? b->getContain() : nullptr;
+				if (!contain || Int(contain->getContainCount()) >= contain->getContainMax())
+					continue;
+				m_garrisonRefused[m_garrisonRefusedNext].building = m_garrisonSent[j].building;
+				m_garrisonRefused[m_garrisonRefusedNext].until = now + 600u * LOGICFRAMES_PER_SECOND;
+				m_garrisonRefusedNext = (m_garrisonRefusedNext + 1) % GARRISON_MEMORY;
+				if (TheGlobalData->m_aiTrace)
+					printf("GX_GARRISON_UNREACHABLE %u %d %d %d\n", now, me, int(id), int(m_garrisonSent[j].building));
+			}
+	}
+
+	// The buildings: evacuate those an enemy is about to clear, list the others that take infantry.
+	struct Seat { Object *building; Int front; Int room; Bool civilian; Bool home; };
+	Seat seats[32];
+	Int numSeats = 0;
+	Int frontInside[4] = {}, frontRoom[4] = {};
+	for (Object *b = TheGameLogic->getFirstObject(); b; b = b->getNextObject())
+	{
+		ContainModuleInterface *contain = b->getContain();
+		if (!contain || !contain->isGarrisonable() || !b->isKindOf(KINDOF_STRUCTURE) || b->isEffectivelyDead() ||
+		    b->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+			continue;
+		const Bool ours = b->getControllingPlayer() == m_player;
+		// Inside is safer than outside, even in a building about to fall (Janis); only an enemy that kills the
+		// people inside or outranges the building (flame, toxins, flash-bangs, Microwave, artillery) coming within
+		// its reach and 200 more empties it.
+		Object *clearer = nullptr;
+		for (Object *e = ours && contain->getContainCount() > 0 ? TheGameLogic->getFirstObject() : nullptr; e && !clearer; e = e->getNextObject())
+			if (!e->isEffectivelyDead() && (e->isKindOf(KINDOF_INFANTRY) || e->isKindOf(KINDOF_VEHICLE)) && !e->isKindOf(KINDOF_AIRCRAFT) &&
+			    m_player->getRelationship(e->getTeam()) == ENEMIES &&
+			    maverickKnowsAbout(e, me) && maverickClearsGarrison(e) &&
+			    wingDist(*e->getPosition(), *b->getPosition()) <= sqr(maverickAttackRange(e) + 200.0f))
+				clearer = e;
+		if (clearer)
+		{
+			const ContainedItemsList *items = contain->getContainedItemsList();
+			for (ContainedItemsList::const_iterator it = items ? items->begin() : ContainedItemsList::const_iterator(); items && it != items->end(); ++it)
+				if ((*it)->getAI() && (*it)->getControllingPlayer() == m_player)
+					(*it)->getAI()->aiExit(b, CMD_FROM_AI);
+			if (TheGlobalData->m_aiTrace)
+				printf("GX_GARRISON_LEAVE %u %d %d %s %s\n", now, me, int(b->getID()), b->getTemplate()->getName().str(),
+				       clearer->getTemplate()->getName().str());
+			continue;
+		}
+		if (!ours && (contain->getContainCount() > 0 || m_player->getRelationship(b->getTeam()) == ENEMIES))
+			continue;
+		Bool refused = FALSE;
+		for (Int j = 0; j < GARRISON_MEMORY && !refused; ++j)
+			refused = m_garrisonRefused[j].building == b->getID() && now < m_garrisonRefused[j].until;
+		if (refused)
+			continue;
+		const Coord3D &at = *b->getPosition();
+		const Bool home = wingDist(at, m_baseCenter) <= sqr(homeReach);
+		Bool byIncome = FALSE;
+		for (Int i = 0; i < numIncome && !home && !byIncome; ++i)
+			byIncome = wingDist(at, income[i]) <= sqr(500.0f);
+		if (!home && !byIncome)
+			continue;
+		const AsciiString &side = b->getTemplate()->getDefaultOwningSide();
+		const Bool civilian = side.isEmpty() || !side.compareNoCase("Civilian");
+		const Int front = !civilian ? -1 : (home ? garrisonFront(at, 400.0f) : 3);
+		if (civilian && front < 0)
+			continue;	// a civilian building at the back of the base: its infantry is better in the army
+		const Int inside = ours ? Int(contain->getContainCount()) : 0;
+		const Int room = contain->getContainMax() - Int(contain->getContainCount());
+		if (civilian && front < 3)
+		{
+			frontInside[front] += inside;
+			frontRoom[front] += room;
+		}
+		if (room <= 0 || healthShare(b) < 0.5f || numSeats >= 32)
+			continue;
+		const Seat seat = { b, front, civilian && front == 3 ? max(0, 3 - inside) : room, civilian, home };
+		seats[numSeats++] = seat;
+	}
+
+	// Seats each front still wants: 4 at first, 6 from minute 10, and 4 more where enemies came by in the last 4 minutes.
+	Int frontWants[4] = {};
+	for (Int k = 0; k < 3; ++k)
+	{
+		const Bool attacked = m_frontAttacked[k] && now < m_frontAttacked[k] + 240u * LOGICFRAMES_PER_SECOND;
+		const Int share = (now >= 600u * LOGICFRAMES_PER_SECOND ? 6 : 4) + (attacked ? 4 : 0);
+		frontWants[k] = max(0, min(share - frontInside[k], frontRoom[k]));
+	}
+
+	// Civilian buildings on the fronts first, then those by outlying supplies, then our own.
+	Int wanted = 0;
+	for (Int pass = 0; pass < 3; ++pass)
+		for (Int s = 0; s < numSeats; ++s)
+		{
+			Seat &seat = seats[s];
+			if ((pass == 0) != (seat.civilian && seat.front < 3) || (pass == 1) != (seat.civilian && seat.front == 3))
+				continue;
+			Object *b = seat.building;
+			ContainModuleInterface *contain = b->getContain();
+			const Coord3D &at = *b->getPosition();
+			Int want = seat.room;
+			if (pass == 0)
+				want = min(want, frontWants[seat.front]);
+			Int sent = 0;
+			while (sent < want && numInfantry)
+			{
+				// Rocket soldiers first, then the nearest. A unit at home walks to any building near home; elsewhere
+				// only to one close by.
+				Int best = -1;
+				Real bestScore = 0.0f;
+				for (Int i = 0; i < numInfantry; ++i)
+				{
+					const Real d = wingDist(*infantry[i]->getPosition(), at);
+					const Bool bothHome = seat.home && wingDist(*infantry[i]->getPosition(), m_baseCenter) <= sqr(m_baseRadius * 1.5f);
+					if (d > sqr(bothHome ? m_baseRadius * 4.0f : 900.0f) || !contain->isValidContainerFor(infantry[i], TRUE))
+						continue;
+					const Real score = (isRocketInfantry(infantry[i]->getTemplate()) ? 2.0f : 1.0f) / (1.0f + sqrtf(d) / 300.0f);
+					if (score > bestScore)
+					{
+						bestScore = score;
+						best = i;
+					}
+				}
+				if (best < 0)
+					break;
+				Object *unit = infantry[best];
+				infantry[best] = infantry[--numInfantry];
+				// Out of its team, whose orders would call it away before it is in.
+				if (unit->getTeam() != m_player->getDefaultTeam())
+					unit->setTeam(m_player->getDefaultTeam());
+				unit->getAI()->aiEnter(b, CMD_FROM_AI);
+				++sent;
+				if (m_garrisonTraineeType && unit->getTemplate() == m_garrisonTraineeType && unit->getID() >= m_garrisonTraineeFloor)
+					m_garrisonTraineeType = nullptr;
+				m_garrisonSent[m_garrisonSentNext].unit = unit->getID();
+				m_garrisonSent[m_garrisonSentNext].building = b->getID();
+				m_garrisonSent[m_garrisonSentNext].at = now;
+				m_garrisonSentNext = (m_garrisonSentNext + 1) % GARRISON_MEMORY;
+				if (TheGlobalData->m_aiTrace)
+					printf("GX_GARRISON_ENTER %u %d %d %s %d %s %d\n", now, me, int(unit->getID()), unit->getTemplate()->getName().str(),
+					       int(b->getID()), b->getTemplate()->getName().str(), seat.front);
+			}
+			if (pass == 0)
+				frontWants[seat.front] -= sent;
+			if (pass == 1)
+				wanted += want - sent;
+		}
+	for (Int k = 0; k < 3; ++k)
+		wanted += frontWants[k];
+
+	// Seats on the fronts nobody nearby filled: train the cheapest rocket soldier for them, unless one stands idle
+	// already (it was not sent, so another would not be either).
+	for (Int i = 0; i < numInfantry; ++i)
+		if (isRocketInfantry(infantry[i]->getTemplate()))
+			return;
+	// One at a time: the next once the last went in, or after 90 s.
+	if (wanted <= 0 || now < m_garrisonerOrdered + 20u * LOGICFRAMES_PER_SECOND || m_player->getMoney()->countMoney() < 600 ||
+	    (m_garrisonTraineeType && now < m_garrisonerOrdered + 90u * LOGICFRAMES_PER_SECOND))
+		return;
+	const ThingTemplate *cheapest = nullptr;
+	for (const ThingTemplate *t = TheThingFactory->firstTemplate(); t; t = t->friend_getNextTemplate())
+		if (t->isKindOf(KINDOF_INFANTRY) && !t->isKindOf(KINDOF_HERO) && m_player->canBuild(t) &&
+		    isRocketInfantry(t) && findFactory(t, true) &&
+		    (!cheapest || t->calcCostToBuild(m_player) < cheapest->calcCostToBuild(m_player)))
+			cheapest = t;
+	const ObjectID floor = TheGameLogic->getObjectIDCounter();
+	if (cheapest && queueMaverickDefaultTeamUnit(cheapest))
+	{
+		m_garrisonerOrdered = now;
+		m_garrisonTraineeType = cheapest;
+		m_garrisonTraineeFloor = floor;
+		if (TheGlobalData->m_aiTrace)
+			printf("GX_GARRISON_TRAIN_ROCKET %u %d %s %d %d\n", now, me, cheapest->getName().str(), wanted,
+			       frontInside[0] + frontInside[1] + frontInside[2]);
+	}
+}
