@@ -339,5 +339,12 @@ enum AIRules
 	// first one up from minute 2, and holds money for its tech and income while they stand. Against people it no longer
 	// keeps money back for income or for the winners' buildings: without these defenses that lost to the older rules.
 	AI_RULES_DEFENSE_VS_AI,
-	AI_RULES_CURRENT = AI_RULES_DEFENSE_VS_AI
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: people who beat EA's Hard AI pick what their units shoot at: the
+	// most expensive unit near the target twice as often as by chance, a long-range one 55% of the time against 38%,
+	// and each kind of unit at what it is good against. Our army won its fights (1.2-1.6 times the value it lost) but
+	// lost 29 buildings a game to the tanks that reached them. Every half second each fighting ground unit now shoots
+	// the enemy in its reach it destroys the most value of per second: price times the share of health its weapons
+	// take after armor, a quarter more for long-range units and for units shooting at our buildings.
+	AI_RULES_TARGET_CHOICE,
+	AI_RULES_CURRENT = AI_RULES_TARGET_CHOICE
 };

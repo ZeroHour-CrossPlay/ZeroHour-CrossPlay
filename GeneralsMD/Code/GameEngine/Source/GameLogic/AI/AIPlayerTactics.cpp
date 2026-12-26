@@ -559,6 +559,8 @@ void AIPlayer::doTactics()
 		.assemble = assemble,
 	};
 	commandTeams(scan);
+	if (TheGameLogic->followsAIRules(AI_RULES_TARGET_CHOICE))
+		chooseTargets();
 
 	// GeneralsX @feature fbraz3 01/12/2026 Coordinated early rush & 70/30 balanced attack waves keeping home defense reserve
 	const Bool rushOpening = isRushAI() && now < 180u*LOGICFRAMES_PER_SECOND &&

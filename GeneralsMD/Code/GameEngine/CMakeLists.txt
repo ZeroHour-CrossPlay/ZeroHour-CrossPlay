@@ -851,6 +851,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/AIPlayerScouting.cpp
     Source/GameLogic/AI/AIPlayerSneakAttack.cpp
     Source/GameLogic/AI/AIPlayerTactics.cpp
+    Source/GameLogic/AI/AIPlayerTargetChoice.cpp
     Source/GameLogic/AI/AIPlayerTeamTactics.cpp
     Source/GameLogic/AI/AIPlayerTunnelNetwork.cpp
     Source/GameLogic/AI/AIPlayerUnitAbilities.cpp

@@ -669,6 +669,8 @@ protected:
 	void rebuildInfluence();
 	void doTactics();
 	void commandTeams(const MaverickAI::TacticsScan &scan);
+	void chooseTargets();
+	std::map<ObjectID, UnsignedInt> m_targetSwitched;	///< not saved: when each unit last changed its target
 	void useIdleArmy(const MaverickAI::TacticsScan &scan);
 	// The enemy army as last seen: units out of sight still count until they die or five minutes pass.
 	enum SightingKind { SEEN_VEHICLE = 1, SEEN_INFANTRY = 2, SEEN_AIRCRAFT = 4, SEEN_ARTILLERY = 8, SEEN_ANTI_AIR_ONLY = 16 };
