@@ -388,5 +388,10 @@ enum AIRules
 	// even in a building about to fall, and only leave before an enemy that clears buildings (flame, toxins,
 	// flash-bangs, Microwave, artillery) gets in reach.
 	AI_RULES_GARRISON_INFANTRY,
-	AI_RULES_CURRENT = AI_RULES_GARRISON_INFANTRY
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: money decides most games, and people who beat the Hard AI claim
+	// supplies early: their second supply center goes down at minute 1.9, a third by 3.5 and a fourth by 6, where ours
+	// built the second only once the first pile ran dry (minute 6). The AI now keeps that schedule on every side,
+	// replaces drained centers, and leaves a due center's price in the bank for up to a minute.
+	AI_RULES_CLAIM_SUPPLIES,
+	AI_RULES_CURRENT = AI_RULES_CLAIM_SUPPLIES
 };

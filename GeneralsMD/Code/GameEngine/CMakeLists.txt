@@ -856,6 +856,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/AIPlayerWorkerDefense.cpp
     Source/GameLogic/AI/AIPlayerIncomeRaids.cpp
     Source/GameLogic/AI/AIPlayerGarrisonInfantry.cpp
+    Source/GameLogic/AI/AIPlayerClaimSupplies.cpp
     Source/GameLogic/AI/AIPlayerTeamTactics.cpp
     Source/GameLogic/AI/AIPlayerTunnelNetwork.cpp
     Source/GameLogic/AI/AIPlayerUnitAbilities.cpp

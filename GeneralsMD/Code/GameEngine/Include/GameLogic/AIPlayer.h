@@ -662,6 +662,13 @@ protected:
 	Bool defenseBelowShare() const;	///< our defenses are worth less than the share of our spending wanted against AIs
 	UnsignedInt m_defenseToppedUpAt = 0;	///< frame we last planned a defense against computers (not saved)
 	void addWinnersSupplyStash(UnsignedInt cash);
+	void claimSupplies(UnsignedInt cash);
+	ObjectID m_expansionWalker = INVALID_ID;	///< not saved: builder on its way to a far supply pile
+	Coord3D m_expansionWalkTo = {};
+	UnsignedInt m_expansionWalkSince = 0;
+	Int m_claimHold = 0;	///< not saved: price of a supply center due by the winners' schedule, kept in the bank
+	Int m_claimDueLevel = 0;	///< not saved: supply centers wanted when the hold began
+	UnsignedInt m_claimDueSince = 0;	///< not saved
 	std::map<std::pair<const ThingTemplate *, const UpgradeTemplate *>, Bool> m_improvedBy;	///< not saved: game data
 	std::map<const UpgradeTemplate *, Bool> m_improvesArmy;	///< not saved: game data
 	std::vector<const ThingTemplate *> m_factionUnits;	///< not saved: the units our buildings train

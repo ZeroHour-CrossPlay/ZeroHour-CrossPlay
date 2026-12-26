@@ -463,6 +463,10 @@ void AIPlayer::queueNextSupplyCenter()
 	}
 	if( supplyCenterName.isEmpty() )
 		return;
+	// GeneralsX @bugfix ClaudeCode 26/12/2026 Janis: rich, the AI planned a new pile every few seconds, nine at a
+	// time, and its builders went back and forth between them. From AI_RULES_CLAIM_SUPPLIES one plan at a time.
+	if( TheGameLogic->followsAIRules( AI_RULES_CLAIM_SUPPLIES ) && isMaverickAI() && hasPlannedSupplyCenter() )
+		return;
 
 	if( findSupplyCenter( 1000 ) != nullptr )
 	{

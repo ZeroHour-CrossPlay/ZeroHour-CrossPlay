@@ -755,6 +755,15 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 			info->setObjectTimestamp(TheGameLogic->getFrame() + 1);
 			return nullptr;
 		}
+		// One far pile at a time: while a builder walks to one, the others wait (from AI_RULES_CLAIM_SUPPLIES).
+		if (TheGameLogic->followsAIRules(AI_RULES_CLAIM_SUPPLIES) && m_expansionWalker != INVALID_ID &&
+		    TheGameLogic->getFrame() < m_expansionWalkSince + 90u * LOGICFRAMES_PER_SECOND &&
+		    sqr(m_expansionWalkTo.x - pos.x) + sqr(m_expansionWalkTo.y - pos.y) > sqr(150.0f))
+		{
+			const Object *walker = TheGameLogic->findObjectByID(m_expansionWalker);
+			if (walker && !walker->isEffectivelyDead())
+				return nullptr;
+		}
 		// Walk to the final placement before spending money or exposing a foundation.
 		const Coord3D &from = *dozer->getPosition();
 		if (sqr(from.x - pos.x) + sqr(from.y - pos.y) > sqr(110.0f))
@@ -767,6 +776,12 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 				if (remoteSupply && m_influence.friendAt(pos.x, pos.y) <= 0.0f)
 					escortSupply(1);
 				ai->aiMoveToPosition(&pos, CMD_FROM_AI);
+			}
+			if (dozer->getID() != m_expansionWalker || sqr(m_expansionWalkTo.x - pos.x) + sqr(m_expansionWalkTo.y - pos.y) > sqr(150.0f))
+			{
+				m_expansionWalker = dozer->getID();
+				m_expansionWalkTo = pos;
+				m_expansionWalkSince = TheGameLogic->getFrame();
 			}
 			m_buildDelay = LOGICFRAMES_PER_SECOND / 2;
 			return nullptr;
@@ -1829,7 +1844,7 @@ Bool AIPlayer::isPossibleToBuildTeam( TeamPrototype *proto, Bool requireIdleFact
 		}
 	}
 	cost *= TheAI->getAiData()->m_teamResourcesToBuild;
-	if (m_player->getMoney()->countMoney() < cost || (m_winnersIncomeHold > 0 && spendableCash() < cost))	{
+	if (m_player->getMoney()->countMoney() < cost || ((m_winnersIncomeHold > 0 || m_claimHold > 0) && spendableCash() < cost))	{
 		notEnoughMoney = true;
 		return false; // too expensive
 	}
@@ -2714,7 +2729,10 @@ Object *AIPlayer::findSupplyCenter(Int minimumCash, Bool ownBaseOnly)
 					if (!m_influence.isBuilt())
 						rebuildInfluence();
 					if (ThePartitionManager && ThePartitionManager->getShroudStatusForPlayer(m_player->getPlayerIndex(), obj->getPosition()) == CELLSHROUD_SHROUDED &&
-						!(sites && distSqr < sqr(1200.0f)))
+						!(sites && distSqr < sqr(1200.0f)) &&
+						// GeneralsX @feature ClaudeCode 26/12/2026 Janis: people know where a map's piles lie; from
+						// AI_RULES_CLAIM_SUPPLIES the near ones count before anybody has seen them.
+						!(TheGameLogic->followsAIRules(AI_RULES_CLAIM_SUPPLIES) && distSqr < sqr(1800.0f)))
 						continue;
 					if (m_influence.enemyAt(center.x, center.y) > m_influence.friendAt(center.x, center.y))
 						continue;
@@ -4050,6 +4068,15 @@ Object * AIPlayer::findDozer( const Coord3D *pos )
 					}
 					if (obj->getID() == m_repairDozer) {
 						continue; // don't steal the repair dozer.
+					}
+					// GeneralsX @bugfix ClaudeCode 26/12/2026 Janis: a builder on its way to a far supply pile was
+					// taken for other work on the way, and the next one set out from the base: planned supply centers
+					// waited for minutes. From AI_RULES_CLAIM_SUPPLIES it builds nothing else until it gets there.
+					if (obj->getID() == m_expansionWalker && TheGameLogic->followsAIRules(AI_RULES_CLAIM_SUPPLIES) &&
+					    TheGameLogic->getFrame() < m_expansionWalkSince + 90u * LOGICFRAMES_PER_SECOND &&
+					    sqr(pos->x - m_expansionWalkTo.x) + sqr(pos->y - m_expansionWalkTo.y) > sqr(150.0f)) {
+						needDozer = false;
+						continue;
 					}
 					needDozer = false; // dozer exists, may be busy.
 					if (dozerAI->isTaskPending(DOZER_TASK_BUILD)) {

@@ -351,13 +351,13 @@ void AIPlayer::doAdaptiveEconomy()
 			m_strategy = "Saving for income";
 		if (!withArmy)
 			return;
-		m_incomeHold = hold + powerPlantHold() + hqHold;
+		m_incomeHold = hold + powerPlantHold() + hqHold + m_claimHold;
 		if (m_wingRole != WingPocket && adaptive)
 			trainCounters(m_incomeHold);
 		return;
 	}
 	if (withArmy)
-		m_incomeHold = powerPlantHold() + hqHold + m_winnersIncomeHold;
+		m_incomeHold = powerPlantHold() + hqHold + m_winnersIncomeHold + m_claimHold;
 	addBusyBuilder();
 	if (pocketHasSurplus())
 	{
