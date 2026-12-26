@@ -22,7 +22,7 @@
 //   drag                   selection box, sliders
 //   hold                   right click: deselect; shows the tooltip
 //   tap with two fingers   right click
-//   drag with two fingers  move the camera
+//   drag with two fingers  move the camera; in menus and over a list, scroll
 //   pinch                  zoom
 //   tap with three fingers Escape: menu, skip a video
 //
@@ -38,7 +38,10 @@
 #include "SDL3Platform/SDL3Keyboard.h"
 #include "Common/GlobalData.h"
 #include "GameClient/Display.h"
+#include "GameClient/Gadget.h"
 #include "GameClient/GameClient.h"
+#include "GameClient/GameWindow.h"
+#include "GameClient/GameWindowManager.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/View.h"
 #include "GameLogic/GameLogic.h"
@@ -93,6 +96,9 @@ float s_centerX = 0.0f;
 float s_centerY = 0.0f;
 float s_distance = 0.0f;
 bool s_moved = false;
+bool s_scrolling = false;
+float s_scrollX = 0.0f;
+float s_scrollY = 0.0f;
 
 // About two millimetres on every screen: window units are points on iOS and pixels on Android.
 float tapRadius(SDL_Window *window)
@@ -184,9 +190,56 @@ void measureTwoFingers(float &centerX, float &centerY, float &distance)
 	distance = SDL_sqrtf(dx * dx + dy * dy);
 }
 
+GameWindow *findWindow(SDL_Window *window, float x, float y)
+{
+	int windowWidth = 0;
+	int windowHeight = 0;
+	SDL_GetWindowSize(window, &windowWidth, &windowHeight);
+	if (!TheWindowManager || !TheDisplay || windowWidth <= 0 || windowHeight <= 0)
+		return nullptr;
+	return TheWindowManager->getWindowUnderCursor(static_cast<Int>(x * TheDisplay->getWidth() / windowWidth),
+		static_cast<Int>(y * TheDisplay->getHeight() / windowHeight));
+}
+
+const ListboxData *findList(SDL_Window *window, float x, float y)
+{
+	GameWindow *target = findWindow(window, x, y);
+	return target && BitIsSet(target->winGetStyle(), GWS_SCROLL_LISTBOX) ? static_cast<const ListboxData *>(target->winGetUserData()) : nullptr;
+}
+
+// Sends the mouse wheel to where the fingers landed. A step moves a list by one row, so the rows follow the fingers.
+void scrollMenu(SDL3Mouse *mouse, SDL_Window *window, float centerY)
+{
+	int windowWidth = 0;
+	int windowHeight = 0;
+	SDL_GetWindowSize(window, &windowWidth, &windowHeight);
+	if (!TheDisplay || windowHeight <= 0)
+		return;
+	float step = windowHeight / 30.0f;
+	const ListboxData *list = findList(window, s_scrollX, s_scrollY);
+	if (list && list->endPos > 0 && list->totalHeight > 0)
+		step = static_cast<float>(list->totalHeight) / list->endPos * windowHeight / TheDisplay->getHeight();
+	step = SDL_max(step, 1.0f);
+
+	while (SDL_fabsf(centerY - s_centerY) >= step)
+	{
+		const float direction = centerY > s_centerY ? 1.0f : -1.0f;
+		SDL_Event event;
+		SDL_zero(event);
+		event.type = SDL_EVENT_MOUSE_WHEEL;
+		event.wheel.timestamp = SDL_GetTicksNS();
+		event.wheel.windowID = SDL_GetWindowID(window);
+		event.wheel.y = direction;
+		event.wheel.mouse_x = s_scrollX;
+		event.wheel.mouse_y = s_scrollY;
+		mouse->addSDLEvent(&event);
+		s_centerY += direction * step;
+	}
+}
+
 // The ground follows the fingers. scrollBy() moves by 1/250 of the distance between camera and ground
 // for every screen pixel, and the camera looks down at about 37.5 degrees.
-void moveCamera(SDL_Window *window)
+void moveTwoFingers(SDL3Mouse *mouse, SDL_Window *window)
 {
 	float centerX, centerY, distance;
 	measureTwoFingers(centerX, centerY, distance);
@@ -199,6 +252,11 @@ void moveCamera(SDL_Window *window)
 		s_moved = true;
 	}
 
+	if (s_scrolling)
+	{
+		scrollMenu(mouse, window, centerY);
+		return;
+	}
 	if (canMoveCamera())
 	{
 		int windowWidth = 0;
@@ -268,6 +326,9 @@ void handleTouchEvent(SDL3Mouse *mouse, SDL_Window *window, const SDL_Event &eve
 				s_fingers[1] = { event.tfinger.fingerID, true, x, y };
 				measureTwoFingers(s_centerX, s_centerY, s_distance);
 				s_moved = s_phase == Phase::Dragging;
+				s_scrollX = s_centerX;
+				s_scrollY = s_centerY;
+				s_scrolling = !canMoveCamera() || findList(window, s_scrollX, s_scrollY) != nullptr;
 				s_phase = Phase::TwoFingers;
 			}
 			else if (s_fingerCount == 3)
@@ -299,7 +360,7 @@ void handleTouchEvent(SDL3Mouse *mouse, SDL_Window *window, const SDL_Event &eve
 			else if (s_phase == Phase::Dragging)
 				sendMotion(mouse, window, x, y);
 			else if (s_phase == Phase::TwoFingers)
-				moveCamera(window);
+				moveTwoFingers(mouse, window);
 			break;
 		}
 
