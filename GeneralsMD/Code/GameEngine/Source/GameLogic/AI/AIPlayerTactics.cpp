@@ -563,6 +563,8 @@ void AIPlayer::doTactics()
 		protectWorkers();
 	if (TheGameLogic->followsAIRules(AI_RULES_DEFEND_BUILDINGS))
 		defendBuildings();
+	if (TheGameLogic->followsAIRules(AI_RULES_INCOME_RAIDS))
+		doIncomeRaids(defendingHome);
 	if (TheGameLogic->followsAIRules(AI_RULES_TARGET_CHOICE))
 		chooseTargets();
 	if (TheGameLogic->followsAIRules(AI_RULES_WAVES_FROM_RESULTS))

@@ -675,6 +675,17 @@ public:
 protected:
 	void defendBuildings();
 	void protectWorkers();
+	void doIncomeRaids(Bool defendingHome);
+	Object *incomeRaidTarget(const Coord3D &from, Real within, Real power, Bool piles, Bool antiAir) const;
+	void endIncomeRaid(const char *why);
+	Bool startIncomeRaid(Object **pick, Int picks);
+	void raidFromTeam(Team *team);
+	struct IncomeRaid { ObjectID members[4] = {}; Int count = 0; ObjectID target = INVALID_ID; ObjectID pile = INVALID_ID; UnsignedInt started = 0; UnsignedInt arrived = 0; };
+	IncomeRaid m_incomeRaid;	///< not saved: the income raid out now (count 0: none)
+	UnsignedInt m_lastIncomeRaid = 0;
+public:
+	Bool isIncomeRaider(ObjectID id) const;
+protected:
 	struct WorkerAway { UnsignedInt threatened; Coord3D spot; ObjectID threats[3]; };
 	std::map<ObjectID, WorkerAway> m_workersAway;	///< not saved: workers moved out of a threat: when last threatened, where they worked
 	void rememberHit(const Object *target, ObjectID attacker);

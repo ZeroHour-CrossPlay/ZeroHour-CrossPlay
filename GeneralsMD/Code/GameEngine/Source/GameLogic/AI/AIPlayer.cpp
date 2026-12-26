@@ -3336,6 +3336,8 @@ void AIPlayer::checkReadyTeams()
 				} else {
 					// mark our completed team as "active" - this will invoke any OnCreate scripts, etc.
 					team->m_team->setActive();
+					if (isMaverickAI() && TheGameLogic->followsAIRules(AI_RULES_INCOME_RAIDS) && isAttackTeam(team->m_team))
+						raidFromTeam(team->m_team);
 					if (isMaverickAI() && TheGameLogic->followsAIRules(AI_RULES_WAVES_FROM_RESULTS))
 						startedAttackTeam(team->m_team);
 					if (isSkirmishAI()) {

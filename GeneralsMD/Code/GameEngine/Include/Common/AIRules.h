@@ -371,5 +371,13 @@ enum AIRules
 	// worker calls for help too. Where we are weaker there, the worker moves away (a Chinook below 60% health only)
 	// and returns once the threats are dead.
 	AI_RULES_PROTECT_WORKERS,
-	AI_RULES_CURRENT = AI_RULES_PROTECT_WORKERS
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: money decides games. People who beat EA's Hard AI killed 10.4 of
+	// its workers and supply trucks and 1.3 supply buildings a game before minute 20; our AI killed 2.9 and 0.2. From
+	// minute 4, every 75 s at most, the two to four fastest healthy units waiting at home raid the most valuable income
+	// in sight that is not guarded much and not in an enemy's main base: trucks, workers, dozers, supply buildings and
+	// oil derricks, also the supply piles the enemy gathers at, and Chinooks when a raider can shoot aircraft. They
+	// take the next one nearby after each kill; outmatched on the way they come home, but at a truck, worker or
+	// Chinook they stay until it is dead. Otherwise they come home when nothing is left or after two minutes.
+	AI_RULES_INCOME_RAIDS,
+	AI_RULES_CURRENT = AI_RULES_INCOME_RAIDS
 };

@@ -97,7 +97,7 @@ void AIPlayer::chooseTargets()
 		    !unit->isKindOf(KINDOF_CAN_ATTACK) || !unit->isAbleToAttack() || maverickIsBound(unit))
 			continue;
 		const ObjectID id = unit->getID();
-		if (id == m_capturerID || id == m_hijackerID || id == m_scoutID[0] || id == m_scoutID[1])
+		if (id == m_capturerID || id == m_hijackerID || id == m_scoutID[0] || id == m_scoutID[1] || isIncomeRaider(id))
 			continue;
 		AIUpdateInterface *ai = unit->getAI();
 		if (!ai)
@@ -243,7 +243,7 @@ void AIPlayer::defendBuildings()
 			    !unit->isAbleToAttack() || maverickIsBound(unit) || !unit->getAI())
 				continue;
 			const ObjectID id = unit->getID();
-			if (id == m_capturerID || id == m_hijackerID || id == m_scoutID[0] || id == m_scoutID[1])
+			if (id == m_capturerID || id == m_hijackerID || id == m_scoutID[0] || id == m_scoutID[1] || isIncomeRaider(id))
 				continue;
 			const BodyModuleInterface *body = unit->getBodyModule();
 			const Real worth = Real(max(100, unit->getTemplate()->friend_getBuildCost())) *
