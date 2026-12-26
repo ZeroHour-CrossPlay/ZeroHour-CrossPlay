@@ -601,6 +601,7 @@ private:
 	void drawRenderFps(Int &x, Int &y);
 	void drawSystemTime(Int &x, Int &y);
 	void drawGameTime();
+	void drawMatchPause();
 	void drawPlayerInfoList();
 
 public:
@@ -799,6 +800,9 @@ protected:
 	Coord2D												m_systemTimePosition;
 	Color												m_systemTimeColor;
 	Color												m_systemTimeDropColor;
+
+	DisplayString *										m_matchPauseString = nullptr;
+	DisplayString *										m_matchPauseHintString = nullptr;
 
 	// Game Time
 	DisplayString *										m_gameTimeString;

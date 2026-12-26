@@ -170,6 +170,8 @@ public:
 	// GeneralsX @feature Captain97r 12/12/2026 Set the simulation rate for new offline games independently of skirmish speed.
 	Int getNativeSimulationRate() const;
 	void setNativeSimulationRate(Int rate);
+	Int getHostPauseLimitMinutes() const;	///< 0 chooses automatically
+	void setHostPauseLimitMinutes(Int minutes);
 
 	// GeneralsX @feature fbraz3 08/10/2026 Enhanced graphics & lighting options
 	Bool getAdvancedShadows(Bool defaultVal = TRUE) const;

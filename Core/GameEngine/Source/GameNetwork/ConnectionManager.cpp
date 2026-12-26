@@ -755,15 +755,31 @@ void ConnectionManager::processDisconnectChat(NetDisconnectChatCommandMsg *msg)
 // has this signature. A resume must be deliverable while simulation is stopped.
 static constexpr UnsignedInt pauseTag = 0x47580000u;
 
-void ConnectionManager::toggleMatchPause(UnsignedInt frame)
+static constexpr WideChar pausePrefix[] = L"GX pause ";
+static constexpr WideChar resumePrefix[] = L"GX resume ";
+static constexpr Int maxPauseSeconds = 10 * 60;
+
+static Bool readSeconds(const UnicodeString &text, const WideChar *prefix, Int &seconds)
 {
-	if (m_localSlot != 0)
-	{
-		if (TheInGameUI)
-			TheInGameUI->message(L"Only the host can pause or resume.");
-		return;
-	}
-	sendChat(UnicodeString(L"GX pause"), pauseTag | (m_pauseRevision + 1), frame);
+	const size_t length = wcslen(prefix);
+	if (wcsncmp(text.str(), prefix, length) != 0)
+		return FALSE;
+	seconds = clamp<Int>(0, wcstol(text.str() + length, nullptr, 10), maxPauseSeconds);
+	return TRUE;
+}
+
+void ConnectionManager::announceMatchPause(UnsignedInt frame, Int limitSeconds)
+{
+	UnicodeString text;
+	text.format(L"%ls%d", pausePrefix, limitSeconds);
+	sendChat(text, pauseTag | (m_pauseRevision + 1), frame);
+}
+
+void ConnectionManager::announceMatchResume(UnsignedInt frame, Int countdownSeconds)
+{
+	UnicodeString text;
+	text.format(L"%ls%d", resumePrefix, countdownSeconds);
+	sendChat(text, pauseTag | (m_pauseRevision + 1), frame);
 }
 
 void ConnectionManager::processChat(NetChatCommandMsg *msg)
@@ -775,9 +791,15 @@ void ConnectionManager::processChat(NetChatCommandMsg *msg)
 		if (msg->getPlayerID() == 0 && revision > m_pauseRevision)
 		{
 			m_pauseRevision = revision;
-			m_pauseFrame = (revision & 1) ? msg->getExecutionFrame() : 0;
-			if (TheInGameUI)
-				TheInGameUI->message(m_pauseFrame ? L"Match paused by host (Pause/Break to resume, 2 minute limit)" : L"Match resumed");
+			if (readSeconds(msg->getText(), pausePrefix, m_pauseLimitSeconds))
+			{
+				m_pauseFrame = msg->getExecutionFrame();
+				m_resumeCountdownSeconds = -1;
+			}
+			else
+			{
+				readSeconds(msg->getText(), resumePrefix, m_resumeCountdownSeconds);
+			}
 		}
 		return;
 	}

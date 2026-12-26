@@ -11,8 +11,8 @@ import org.libsdl.app.SDLActivity;
 
 /** Runs the game (libmain.so) in the activity that comes with SDL. */
 public class GameActivity extends SDLActivity {
-    /** The game stops after three minutes in the background (SDL3Mobile.cpp); a little more to say goodbye. */
-    private static final long BACKGROUND_TIME_MS = 200 * 1000;
+    /** Three minutes in the background (SDL3Mobile.cpp), the longest pause by the host, and a little more to say goodbye. */
+    private static final long BACKGROUND_TIME_MS = (3 + 10 + 1) * 60 * 1000;
 
     private WifiManager.MulticastLock multicastLock;
     private WifiManager.WifiLock wifiLock;

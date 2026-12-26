@@ -2290,6 +2290,10 @@ void InGameUI::freeCustomUiResources()
 	m_gameTimeString = nullptr;
 	TheDisplayStringManager->freeDisplayString(m_gameTimeFrameString);
 	m_gameTimeFrameString = nullptr;
+	TheDisplayStringManager->freeDisplayString(m_matchPauseString);
+	m_matchPauseString = nullptr;
+	TheDisplayStringManager->freeDisplayString(m_matchPauseHintString);
+	m_matchPauseHintString = nullptr;
 
 	m_playerInfoList.clear();
 }
@@ -3764,6 +3768,11 @@ void InGameUI::postWindowDraw()
 		(TheGameLogic->isInReplayGame() && TheKeyboard && (TheKeyboard->getModifierFlags() & KEY_STATE_ALT))))
 	{
 		drawPlayerInfoList();
+	}
+
+	if (TheNetwork && TheNetwork->getMatchPauseSecondsLeft() > 0 && TheGameLogic->isInMultiplayerGame())
+	{
+		drawMatchPause();
 	}
 }
 
@@ -6347,6 +6356,44 @@ void InGameUI::drawGameTime()
 
 	m_gameTimeString->draw(horizontalTimerOffset, m_gameTimePosition.y, m_gameTimeColor, m_gameTimeDropColor);
 	m_gameTimeFrameString->draw(horizontalFrameOffset, m_gameTimePosition.y, GameMakeColor(180,180,180,255), m_gameTimeDropColor);
+}
+
+void InGameUI::drawMatchPause()
+{
+	if (!m_matchPauseString)
+	{
+		m_matchPauseString = TheDisplayStringManager->newDisplayString();
+		m_matchPauseString->setFont(TheWindowManager->winFindFont("Tahoma", TheGlobalLanguageData->adjustFontSize(24), TRUE));
+	}
+	if (!m_matchPauseHintString)
+	{
+		m_matchPauseHintString = TheDisplayStringManager->newDisplayString();
+		m_matchPauseHintString->setFont(TheWindowManager->winFindFont("Tahoma", TheGlobalLanguageData->adjustFontSize(12), TRUE));
+	}
+
+	const Int seconds = TheNetwork->getMatchPauseSecondsLeft();
+	const Bool continuing = seconds <= MATCH_RESUME_COUNTDOWN_SECONDS;
+	const Bool isHost = TheGameInfo && TheGameInfo->getLocalSlotNum() == 0;
+
+	UnicodeString text;
+	if (continuing)
+		text.format(L"Match continues in %d", seconds);
+	else
+		text.format(L"Match paused  %d:%02d", seconds / 60, seconds % 60);
+	m_matchPauseString->setText(text);
+
+	const Color color = GameMakeColor(255, 255, 255, 255);
+	const Color dropColor = GameMakeColor(0, 0, 0, 255);
+	const Int y = TheDisplay->getHeight() / 5;
+	m_matchPauseString->draw((TheDisplay->getWidth() - m_matchPauseString->getWidth()) / 2, y, color, dropColor);
+	if (continuing)
+		return;
+
+	m_matchPauseHintString->setText(isHost
+		? L"Continue with the Pause key or in the menu"
+		: L"The host can continue the match at any time");
+	m_matchPauseHintString->draw((TheDisplay->getWidth() - m_matchPauseHintString->getWidth()) / 2,
+		y + m_matchPauseString->getFont()->height * 3 / 2, color, dropColor);
 }
 
 void InGameUI::drawPlayerInfoList()

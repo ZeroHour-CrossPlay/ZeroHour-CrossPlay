@@ -2,7 +2,9 @@ ZeroHour CrossPlay, an independent fork based on GeneralsX 1.5.1.
 
 ## New in 1.6.19
 
-- 
+- When the host pauses a match, everyone sees a countdown. After resuming, the match continues after 3 seconds.
+- The host can pause for up to 5 minutes, or 2 minutes in online lobbies without a password. Choose 2, 5, or 10 minutes under "Longest pause as host" in the CrossPlay options (Gameplay).
+- Android: a long pause by the host no longer stops the match on a locked phone.
 
 Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/blob/main/CHANGELOG.md)
 

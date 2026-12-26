@@ -118,9 +118,12 @@ public:
 
 	void flushConnections();
 
-	void toggleMatchPause(UnsignedInt frame);
+	void announceMatchPause(UnsignedInt frame, Int limitSeconds);
+	void announceMatchResume(UnsignedInt frame, Int countdownSeconds);
 	UnsignedInt pauseFrame() const { return m_pauseFrame; }
-	void expireMatchPause() { m_pauseFrame = 0; }
+	Int pauseLimitSeconds() const { return m_pauseLimitSeconds; }
+	Int resumeCountdownSeconds() const { return m_resumeCountdownSeconds; }	///< negative until the host resumes
+	void endMatchPause() { m_pauseFrame = 0; }
 	void processChat(NetChatCommandMsg *msg); // this actually needs to be public because it is frame-synchronized
 
 	void updateLoadProgress( Int progress );
@@ -187,6 +190,8 @@ private:
 	Transport *m_transport;
 	UnsignedInt m_pauseFrame = 0;
 	UnsignedInt m_pauseRevision = 0;
+	Int m_pauseLimitSeconds = 0;
+	Int m_resumeCountdownSeconds = -1;
 	UnsignedInt m_localSlot;
 	UnsignedInt m_packetRouterSlot;
 	UnsignedInt m_packetRouterFallback[MAX_SLOTS];

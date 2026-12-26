@@ -34,6 +34,7 @@
 
 #include "Common/GameEngine.h"
 #include "Common/MessageStream.h"
+#include "Common/OptionPreferences.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "GameNetwork/NetworkInterface.h"
@@ -51,6 +52,10 @@
 #include "GameLogic/ScriptActions.h"
 #include "GameLogic/ScriptEngine.h"
 #include "Common/Recorder.h"
+#include "GameClient/InGameUI.h"
+#if defined(SAGE_USE_NGMP)
+#include "GameNetwork/GeneralsOnline/NGMPGame.h"
+#endif
 #include "GameClient/MessageBox.h"
 
 
@@ -120,7 +125,8 @@ public:
 	virtual UnsignedInt getPacketArrivalCushion() override;								///< Returns the smallest packet arrival cushion since this was last called.
 	void toggleMatchPause() override;
 	Bool isMatchPaused() const override { return m_conMgr && m_conMgr->pauseFrame() != 0; }
-	std::chrono::steady_clock::time_point m_pauseStart{};
+	Int getMatchPauseSecondsLeft() const override;
+	std::chrono::steady_clock::time_point m_pauseEnd{};
 	virtual Bool isFrameDataReady() override;
 	virtual Bool isStalling() override;
 	virtual void parseUserList( const GameInfo *game ) override;
@@ -338,7 +344,7 @@ void Network::init()
 		return;
 	}
 
-	m_pauseStart = {};
+	m_pauseEnd = {};
 	m_conMgr = NEW ConnectionManager;
 	m_conMgr->init();
 
@@ -599,8 +605,8 @@ Bool Network::processCommand(GameMessage *msg)
 		if (m_conMgr->pauseFrame())
 		{
 			if (TheGameInfo && TheGameInfo->getLocalSlotNum() == 0)
-				toggleMatchPause();
-			m_conMgr->expireMatchPause();
+				m_conMgr->announceMatchResume(executionFrame, 0);
+			m_conMgr->endMatchPause();
 			for (Int i = m_lastFrameCompleted + 1; i < executionFrame; ++i)
 				m_conMgr->processFrameTick(i);
 		}
@@ -793,16 +799,15 @@ void Network::update()
 		// consume a command frame during the pause. Recover if the host drops.
 		using Clock = std::chrono::steady_clock;
 		const auto now = Clock::now();
-		if (m_pauseStart == Clock::time_point{})
-			m_pauseStart = now;
-		if (now - m_pauseStart < std::chrono::seconds(120))
+		if (m_pauseEnd == Clock::time_point{})
+			m_pauseEnd = now + std::chrono::seconds(m_conMgr->pauseLimitSeconds());
+		if (m_conMgr->resumeCountdownSeconds() >= 0)
+			m_pauseEnd = std::min(m_pauseEnd, now + std::chrono::seconds(m_conMgr->resumeCountdownSeconds()));
+		if (now < m_pauseEnd)
 			return;
-		if (TheGameInfo && TheGameInfo->getLocalSlotNum() == 0)
-			toggleMatchPause();
-		else
-			m_conMgr->expireMatchPause();
+		m_conMgr->endMatchPause();
 	}
-	m_pauseStart = {};
+	m_pauseEnd = {};
 
 	if (AllCommandsReady(TheGameLogic->getFrame())) {
 		// If all the commands are ready for the next frame...
@@ -913,15 +918,48 @@ Bool Network::timeForNewFrame() {
 	return FALSE;
 }
 
+static Int getPauseLimitSeconds()
+{
+	constexpr Int PAUSE_MINUTES = 5;
+	constexpr Int PAUSE_MINUTES_WITH_STRANGERS = 2;
+
+	const Int chosenMinutes = OptionPreferences().getHostPauseLimitMinutes();
+	if (chosenMinutes > 0)
+		return chosenMinutes * 60;
+#if defined(SAGE_USE_NGMP)
+	if (TheNGMPGame && !TheNGMPGame->getHasPassword())
+		return PAUSE_MINUTES_WITH_STRANGERS * 60;
+#endif
+	return PAUSE_MINUTES * 60;
+}
+
+void Network::toggleMatchPause()
+{
+	if (!m_conMgr || m_localStatus != NETLOCALSTATUS_INGAME)
+		return;
+	if (!TheGameInfo || TheGameInfo->getLocalSlotNum() != 0)
+	{
+		if (TheInGameUI)
+			TheInGameUI->message(L"Only the host can pause or resume.");
+		return;
+	}
+	if (isMatchPaused())
+		m_conMgr->announceMatchResume(getExecutionFrame(), MATCH_RESUME_COUNTDOWN_SECONDS);
+	else
+		m_conMgr->announceMatchPause(getExecutionFrame(), getPauseLimitSeconds());
+}
+
+Int Network::getMatchPauseSecondsLeft() const
+{
+	using Clock = std::chrono::steady_clock;
+	if (m_pauseEnd == Clock::time_point{})
+		return 0;
+	return std::max<Int>(0, std::chrono::ceil<std::chrono::seconds>(m_pauseEnd - Clock::now()).count());
+}
+
 /**
  * Returns true if the game commands for the next frame have been put on the command list.
  */
-void Network::toggleMatchPause()
-{
-	if (m_conMgr && m_localStatus == NETLOCALSTATUS_INGAME)
-		m_conMgr->toggleMatchPause(getExecutionFrame());
-}
-
 Bool Network::isFrameDataReady() {
 	return (m_frameDataReady || (m_localStatus == NETLOCALSTATUS_LEFT));
 }

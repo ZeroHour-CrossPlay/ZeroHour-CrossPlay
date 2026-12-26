@@ -1704,7 +1704,7 @@ UnicodeString GameTextManager::fetch( const Char *label, Bool *exists )
 		{
 			if ( exists )
 				*exists = TRUE;
-			static UnicodeString s_simulationSettings(L"SIMULATION SETTINGS");
+			static UnicodeString s_simulationSettings(L"GAMEPLAY OPTIONS");
 			return s_simulationSettings;
 		}
 
@@ -1714,6 +1714,22 @@ UnicodeString GameTextManager::fetch( const Char *label, Bool *exists )
 				*exists = TRUE;
 			static UnicodeString s_simulationRate(L"SIMULATION RATE");
 			return s_simulationRate;
+		}
+
+		if ( stricmp(label, "GUI:HostPauseLimit") == 0 )
+		{
+			if ( exists )
+				*exists = TRUE;
+			static UnicodeString s_hostPauseLimit(L"LONGEST PAUSE AS HOST");
+			return s_hostPauseLimit;
+		}
+
+		if ( stricmp(label, "GUI:HostPauseLimitNote") == 0 )
+		{
+			if ( exists )
+				*exists = TRUE;
+			static UnicodeString s_hostPauseLimitNote(L"Automatic: 5 minutes, or 2 minutes in online lobbies without a password.");
+			return s_hostPauseLimitNote;
 		}
 
 		// GeneralsX @bugfix Captain97r 20/12/2026 Explain why the selected rate could not be saved.

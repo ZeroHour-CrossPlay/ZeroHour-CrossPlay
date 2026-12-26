@@ -135,6 +135,8 @@ static GameWindow *comboAudioDriver = nullptr;
 static GameWindow *labelAudioDriverActive = nullptr;
 static GameWindow *labelControlsEmpty = nullptr;
 static GameWindow *comboSimulationRate = nullptr;
+static GameWindow *comboHostPauseLimit = nullptr;
+static constexpr Int hostPauseLimitMinutes[] = { 0, 2, 5, 10 };
 
 static GameWindow *buttonDefaults = nullptr;
 static GameWindow *buttonAccept = nullptr;
@@ -716,6 +718,14 @@ static Bool saveOptions()
 			pref->setNativeSimulationRate(selectedIndex == 1 ? 60 : 30);
 	}
 
+	if (comboHostPauseLimit)
+	{
+		Int selectedIndex = -1;
+		GadgetComboBoxGetSelectedPos(comboHostPauseLimit, &selectedIndex);
+		if (selectedIndex >= 0 && selectedIndex < ARRAY_SIZE(hostPauseLimitMinutes))
+			pref->setHostPauseLimitMinutes(hostPauseLimitMinutes[selectedIndex]);
+	}
+
 	return pref->write();
 }
 
@@ -760,6 +770,9 @@ static void setDefaults()
 
 	if (comboSimulationRate && comboSimulationRate->winGetEnabled())
 		GadgetComboBoxSetSelectedPos(comboSimulationRate, DefaultSimulationRate == 60 ? 1 : 0);
+
+	if (comboHostPauseLimit)
+		GadgetComboBoxSetSelectedPos(comboHostPauseLimit, 0);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -820,6 +833,7 @@ void GeneralsXMenuInit(WindowLayout *layout, void *userData)
 	labelAudioDriverActive = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:LabelAudioDriverActive"));
 	labelControlsEmpty = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:LabelControlsEmpty"));
 	comboSimulationRate = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:ComboSimulationRate"));
+	comboHostPauseLimit = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:ComboHostPauseLimit"));
 
 	buttonDefaults = TheWindowManager->winGetWindowFromId(nullptr, buttonDefaultsID);
 	buttonAccept = TheWindowManager->winGetWindowFromId(nullptr, buttonAcceptID);
@@ -921,6 +935,23 @@ void GeneralsXMenuInit(WindowLayout *layout, void *userData)
 		comboSimulationRate->winEnable(!inMatch);
 	}
 
+	if (comboHostPauseLimit)
+	{
+		GadgetComboBoxReset(comboHostPauseLimit);
+		Int selected = 0;
+		for (Int i = 0; i < ARRAY_SIZE(hostPauseLimitMinutes); ++i)
+		{
+			const Int minutes = hostPauseLimitMinutes[i];
+			UnicodeString text(L"Automatic");
+			if (minutes > 0)
+				text.format(L"%d minutes", minutes);
+			GadgetComboBoxAddEntry(comboHostPauseLimit, text, GameMakeColor(255, 255, 255, 255));
+			if (minutes == pref->getHostPauseLimitMinutes())
+				selected = i;
+		}
+		GadgetComboBoxSetSelectedPos(comboHostPauseLimit, selected);
+	}
+
 	// Localized texts
 	setStaticTextSafe("GeneralsXMenu.wnd:LabelTitle", "GUI:GeneralsXTitle");
 	setButtonTextSafe("GeneralsXMenu.wnd:ButtonTabCamera", "GUI:GeneralsXTabCamera");
@@ -954,6 +985,8 @@ void GeneralsXMenuInit(WindowLayout *layout, void *userData)
 	setStaticTextSafe("GeneralsXMenu.wnd:LabelGameplayTitle", "GUI:SimulationSettings");
 	setStaticTextSafe("GeneralsXMenu.wnd:LabelSimulationRate", "GUI:SimulationRate");
 	setStaticTextSafe("GeneralsXMenu.wnd:LabelSimulationRateNote", "GUI:SimulationRateNote");
+	setStaticTextSafe("GeneralsXMenu.wnd:LabelHostPauseLimit", "GUI:HostPauseLimit");
+	setStaticTextSafe("GeneralsXMenu.wnd:LabelHostPauseLimitNote", "GUI:HostPauseLimitNote");
 
 	setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckUltrawideHorPlus", "GUI:UltrawideHorPlus");
 	setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckUltrawideUI", "GUI:UltrawideUI");
@@ -1015,6 +1048,7 @@ void GeneralsXMenuShutdown(WindowLayout *layout, void *userData)
 	labelAudioDriverActive = nullptr;
 	labelControlsEmpty = nullptr;
 	comboSimulationRate = nullptr;
+	comboHostPauseLimit = nullptr;
 
 #ifdef GX_COPY_TO_PHONE
 	stopPhoneTransfer();

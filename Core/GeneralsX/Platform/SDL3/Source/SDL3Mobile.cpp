@@ -312,7 +312,7 @@ bool shouldPollEvents()
 	return !(s_background.load() && s_activityPaused.load());
 }
 
-bool shouldPauseGame(bool inNetworkMatch)
+bool shouldPauseGame(bool inNetworkMatch, bool pausedByHost)
 {
 	s_updateCount.fetch_add(1);
 #if GX_ANDROID
@@ -324,10 +324,13 @@ bool shouldPauseGame(bool inNetworkMatch)
 	}
 	if (!s_activityPaused.load())
 		s_inactive.store(false);
+	if (pausedByHost)
+		s_backgroundSince.store(SDL_GetTicks());
 	if (inNetworkMatch && isSuspended())
 		return SDL_GetTicks() - s_backgroundSince.load() > BACKGROUND_MATCH_MS;
 #else
 	(void)inNetworkMatch;
+	(void)pausedByHost;
 #endif
 	return isSuspended();
 }

@@ -1340,6 +1340,17 @@ void OptionPreferences::setNativeSimulationRate(Int rate)
 	(*this)["NativeSimulationRate"] = rate == 60 ? "60" : "30";
 }
 
+Int OptionPreferences::getHostPauseLimitMinutes() const
+{
+	const_iterator it = find("HostPauseLimitMinutes");
+	return it != end() ? clamp<Int>(0, atoi(it->second.str()), 10) : 0;
+}
+
+void OptionPreferences::setHostPauseLimitMinutes(Int minutes)
+{
+	(*this)["HostPauseLimitMinutes"].format("%d", minutes);
+}
+
 // GeneralsX @feature fbraz3 08/10/2026 Enhanced graphics & lighting options helpers
 static Bool parsePrefBool(OptionPreferences::const_iterator it, OptionPreferences::const_iterator endIt, Bool defaultVal)
 {
