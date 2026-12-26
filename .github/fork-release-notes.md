@@ -1,5 +1,9 @@
 ZeroHour CrossPlay, an independent fork based on GeneralsX 1.5.1.
 
+## New in 1.6.20
+
+- "Longest pause as host" shows all its choices without scrolling.
+
 Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/blob/main/CHANGELOG.md)
 
 ## Good to know
