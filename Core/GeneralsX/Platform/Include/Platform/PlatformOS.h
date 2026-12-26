@@ -37,6 +37,12 @@ namespace Platform
 bool openBrowserURL(const char *url);
 
 /**
+ * Show an error and wait until the player closes it. A button opens the folder of
+ * the file with the details. All texts use the encoding of the game's narrow strings.
+ */
+void showErrorWithDetails(const char *title, const char *text, const char *detailsFile);
+
+/**
  * Return true if launching URLs in a system browser is supported on this build.
  */
 bool canOpenBrowser();

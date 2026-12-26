@@ -38,10 +38,15 @@
 #include "Common/Debug.h"
 #include "Common/CRCDebug.h"
 #include "Common/UnicodeString.h"
+#include "Common/BIGFileSystem.h"
+#include "Common/version.h"
 #include "GameClient/ClientInstance.h"
 #include "GameClient/GameText.h"
 #include "GameClient/Keyboard.h"
 #include "GameClient/Mouse.h"
+#if defined(SAGE_USE_SDL3)
+#include "Platform/PlatformOS.h"
+#endif
 #if defined(DEBUG_STACKTRACE) || defined(IG_DEBUG_STACKTRACE)
 	#include "Common/StackDump.h"
 #endif
@@ -197,6 +202,40 @@ static const char *getCurrentTimeString()
 }
 
 
+static AsciiString describeInstallation()
+{
+	AsciiString text;
+	if (TheVersion)
+	{
+		AsciiString version;
+		version.translate(TheVersion->getUnicodeProductVersion());
+		text.format("Version: %s\n", version.str());
+	}
+	if (BIGFileSystem::getAssetDirectories().empty())
+	{
+		text.concat("Zero Hour was not found. Extract ZeroHour CrossPlay into the Zero Hour folder, the one with INIZH.big.\n");
+	}
+	for (const AsciiString &directory : BIGFileSystem::getAssetDirectories())
+	{
+		text.concat("Game files: ");
+		text.concat(directory);
+		text.concat('\n');
+	}
+	return text;
+}
+
+static void showCrashMessage(const char *reason, const char *detailsFile)
+{
+	AsciiString text;
+	text.format("The game has to close because of an error:\n\n%s\n\n%s\nDetails are in the file %s.",
+		reason, describeInstallation().str(), RELEASECRASH_FILE_NAME);
+#if defined(SAGE_USE_SDL3)
+	GeneralsX::Platform::showErrorWithDetails("ZeroHour CrossPlay", text.str(), detailsFile);
+#else
+	::MessageBox(nullptr, text.str(), "ZeroHour CrossPlay", MB_OK|MB_SYSTEMMODAL|MB_ICONERROR);
+#endif
+}
+
 static void TriggerMiniDump()
 {
 #ifdef RTS_ENABLE_CRASHDUMP
@@ -260,6 +299,7 @@ void ReleaseCrash(const char *reason)
 	if (theReleaseCrashLogFile)
 	{
 		fprintf(theReleaseCrashLogFile, "Release Crash at %s; Reason %s\n", getCurrentTimeString(), reason);
+		fprintf(theReleaseCrashLogFile, "\n%s", describeInstallation().str());
 		fprintf(theReleaseCrashLogFile, "\nLast error:\n%s\n\nCurrent stack:\n", g_LastErrorDump.str());
 		const int STACKTRACE_SIZE	= 12;
 		const int STACKTRACE_SKIP = 6;
@@ -278,28 +318,10 @@ void ReleaseCrash(const char *reason)
 		}
 	}
 
-#if defined(RTS_DEBUG)
-	/* static */ char buff[8192]; // not so static so we can be threadsafe
-	snprintf(buff, 8192, "Sorry, a serious error occurred. (%s)", reason);
 	if (crashHandler == nullptr && !(TheGlobalData && TheGlobalData->m_headless))
 	{
-		::MessageBox(nullptr, buff, "Technical Difficulties...", MB_OK|MB_SYSTEMMODAL|MB_ICONERROR);
+		showCrashMessage(reason, curbuf);
 	}
-#else
-// crash error messaged changed 3/6/03 BGC
-//	::MessageBox(nullptr, "Sorry, a serious error occurred.", "Technical Difficulties...", MB_OK|MB_TASKMODAL|MB_ICONERROR);
-//	::MessageBox(nullptr, "You have encountered a serious error.  Serious errors can be caused by many things including viruses, overheated hardware and hardware that does not meet the minimum specifications for the game. Please visit the forums at www.generals.ea.com for suggested courses of action or consult your manual for Technical Support contact information.", "Technical Difficulties...", MB_OK|MB_TASKMODAL|MB_ICONERROR);
-
-// crash error message changed again 8/22/03 M Lorenzen... made this message box modal to the system so it will appear on top of any task-modal windows, splash-screen, etc.
-	if (crashHandler == nullptr && !(TheGlobalData && TheGlobalData->m_headless))
-	{
-		::MessageBox(nullptr, "You have encountered a serious error.  Serious errors can be caused by many things including viruses, overheated hardware and hardware that does not meet the minimum specifications for the game. Please visit the forums at www.generals.ea.com for suggested courses of action or consult your manual for Technical Support contact information.",
-			"Technical Difficulties...",
-			MB_OK|MB_SYSTEMMODAL|MB_ICONERROR);
-	}
-
-
-#endif
 
 	_exit(1);
 }

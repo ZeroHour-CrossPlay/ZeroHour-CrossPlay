@@ -801,6 +801,10 @@ static LONG WINAPI UnHandledExceptionFilter( struct _EXCEPTION_POINTERS* e_info 
 
 	MiniDumper::shutdownMiniDumper();
 #endif
+	char reason[64];
+	snprintf(reason, ARRAY_SIZE(reason), "Windows error 0x%08lX at address %p",
+		e_info->ExceptionRecord->ExceptionCode, e_info->ExceptionRecord->ExceptionAddress);
+	ReleaseCrash(reason);
 	return EXCEPTION_EXECUTE_HANDLER;
 }
 

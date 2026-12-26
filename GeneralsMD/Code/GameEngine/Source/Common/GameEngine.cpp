@@ -41,6 +41,7 @@
 #include "Common/GameEngine.h"
 #include "Common/INI.h"
 #include "Common/INIException.h"
+#include <typeinfo>
 #include "Common/MessageStream.h"
 #include "Common/ThingFactory.h"
 #include "Common/file.h"
@@ -157,6 +158,44 @@ GameEngine *TheGameEngine = nullptr;
 
 //-------------------------------------------------------------------------------------------------
 SubsystemInterfaceList* TheSubsystemList = nullptr;
+
+static AsciiString describeCurrentException()
+{
+	AsciiString description;
+	try
+	{
+		throw;
+	}
+	catch (const INIException &e)
+	{
+		description = e.mFailureMessage ? e.mFailureMessage : "A game file could not be read.";
+	}
+	catch (const std::exception &e)
+	{
+		description.format("%s (%s)", e.what(), typeid(e).name());
+	}
+	catch (ErrorCode code)
+	{
+		description.format("Error code 0x%08X", static_cast<UnsignedInt>(code));
+	}
+	catch (...)
+	{
+		description = "Unknown error";
+	}
+	return description;
+}
+
+static AsciiString describeStartupError()
+{
+	AsciiString description = describeCurrentException();
+	if (TheSubsystemList && TheSubsystemList->getStartingSubsystem().isNotEmpty())
+	{
+		description.concat("\nThe game was starting ");
+		description.concat(TheSubsystemList->getStartingSubsystem());
+		description.concat('.');
+	}
+	return description;
+}
 
 //-------------------------------------------------------------------------------------------------
 template<class SUBSYSTEM>
@@ -866,18 +905,11 @@ void GameEngine::init()
 		{
 			RELEASE_CRASHLOCALIZED("ERROR:D3DFailurePrompt", "ERROR:D3DFailureMessage");
 		}
-	}
-	catch (INIException e)
-	{
-		if (e.mFailureMessage)
-			RELEASE_CRASH((e.mFailureMessage));
-		else
-			RELEASE_CRASH(("Uncaught Exception during initialization."));
-
+		RELEASE_CRASH(describeStartupError().str());
 	}
 	catch (...)
 	{
-		RELEASE_CRASH(("Uncaught Exception during initialization."));
+		RELEASE_CRASH(describeStartupError().str());
 	}
 
 	resetSubsystems();
@@ -1117,16 +1149,9 @@ void GameEngine::executeFrame()
 				// compute a frame
 				update();
 			}
-			catch (INIException e)
-			{
-				// Release CRASH doesn't return, so don't worry about executing additional code.
-				if (e.mFailureMessage)
-					RELEASE_CRASH((e.mFailureMessage));
-				else
-					RELEASE_CRASH(("Uncaught Exception in GameEngine::update"));
-			}
 			catch (...)
 			{
+				const AsciiString error = describeCurrentException();
 				// try to save info off
 				try
 				{
@@ -1136,7 +1161,7 @@ void GameEngine::executeFrame()
 				catch (...)
 				{
 				}
-				RELEASE_CRASH(("Uncaught Exception in GameEngine::update"));
+				RELEASE_CRASH(error.str());
 			}
 		}
 

@@ -83,6 +83,13 @@
 
 static Xfer *s_xfer = nullptr;
 
+[[noreturn]] static void throwGameFileMissing(const AsciiString &filename)
+{
+	AsciiString message;
+	message.format("The game file '%s' is missing.", filename.str());
+	throw INIException(message.str());
+}
+
 //-------------------------------------------------------------------------------------------------
 /** This is the table of data types we can have in INI files.  To add a new data type
 	* block make a new entry in this table and add an appropriate parsing function */
@@ -242,7 +249,7 @@ UnsignedInt INI::loadFileDirectory( AsciiString fileDirName, INILoadType loadTyp
 	{
 		fprintf(stderr, "[INI] ERROR: No files read from directory '%s'\n", fileDirName.str());
 		fflush(stderr);
-		throw INI_CANT_OPEN_FILE;
+		throwGameFileMissing(iniFile);
 	}
 
 	fprintf(stderr, "[INI] loadFileDirectory('%s') END - filesRead=%d\n", fileDirName.str(), filesRead);
@@ -331,7 +338,7 @@ void INI::prepFile( AsciiString filename, INILoadType loadType )
 	{
 
 		DEBUG_CRASH(( "INI::load, cannot open file '%s'", filename.str() ));
-		throw INI_CANT_OPEN_FILE;
+		throwGameFileMissing(filename);
 
 	}
 
@@ -473,7 +480,9 @@ UnsignedInt INI::load( AsciiString filename, INILoadType loadType, Xfer *pXfer )
 				{
 					DEBUG_CRASH( ("[LINE: %d - FILE: '%s'] Unknown block '%s'",
 														 getLineNum(), getFilename().str(), token ) );
-					throw INI_UNKNOWN_TOKEN;
+					char buff[1024];
+					snprintf(buff, ARRAY_SIZE(buff), "Unknown block '%s' in '%s', line %d", token, m_filename.str(), getLineNum());
+					throw INIException(buff);
 				}
 
 			}

@@ -166,6 +166,7 @@ void SubsystemInterfaceList::initSubsystem(SubsystemInterface* sys, const char* 
 	fflush(stderr);
 
 	sys->setName(name);
+	m_startingSubsystem = name;
 	
 	fprintf(stderr, "[SUBSYS] initSubsystem('%s') - About to call sys->init()\n", name.str());
 	fflush(stderr);
@@ -189,6 +190,7 @@ void SubsystemInterfaceList::initSubsystem(SubsystemInterface* sys, const char* 
 		fflush(stderr);
 	}
 
+	m_startingSubsystem.clear();
 	m_subsystems.push_back(sys);
 	fprintf(stderr, "[SUBSYS] initSubsystem('%s') END\n", name.str());
 	fflush(stderr);

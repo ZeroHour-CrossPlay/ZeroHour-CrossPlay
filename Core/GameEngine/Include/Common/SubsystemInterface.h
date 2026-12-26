@@ -153,6 +153,7 @@ public:
 	void postProcessLoadAll();
 	void resetAll();
 	void shutdownAll();
+	const AsciiString &getStartingSubsystem() const { return m_startingSubsystem; }	///< empty when none is being initialized
 #ifdef DUMP_PERF_STATS
 	AsciiString dumpTimesForAll();
 #endif
@@ -162,6 +163,7 @@ private:
 	typedef std::vector<SubsystemInterface*> SubsystemList;
 	SubsystemList m_subsystems;
 	SubsystemList m_allSubsystems;
+	AsciiString m_startingSubsystem;
 
 };
 

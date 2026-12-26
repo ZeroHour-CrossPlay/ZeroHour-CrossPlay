@@ -3,6 +3,8 @@ ZeroHour CrossPlay, an independent fork based on GeneralsX 1.5.1.
 ## New in 1.6.20
 
 - "Longest pause as host" shows all its choices without scrolling.
+- When the game has to close because of an error, it says what went wrong and opens the folder with the details.
+- Windows: a map, replay or other file with characters that Windows cannot convert no longer stops the game from starting.
 
 Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/blob/main/CHANGELOG.md)
 
