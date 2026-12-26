@@ -70,7 +70,7 @@ void dismissSplashScreen();
 /**
  * Show the main application window and dismiss the startup splash screen.
  */
-void showWindowAndDismissSplash();
+void showWindowAndDismissSplash(bool windowed);
 
 /**
  * Query the current display's native pixel dimensions and pixel density factor.
@@ -86,6 +86,11 @@ bool getWindowSizeInPixels(int &outW, int &outH, float &outDensity);
  * Apply windowed/fullscreen mode and logical window sizing for the given render resolution.
  */
 void applyWindowMode(bool windowed, int renderWidth, int renderHeight);
+
+/**
+ * Put a fullscreen window back in place when it no longer covers its display.
+ */
+void keepFullscreenOnDisplay();
 
 } // namespace Platform
 } // namespace GeneralsX

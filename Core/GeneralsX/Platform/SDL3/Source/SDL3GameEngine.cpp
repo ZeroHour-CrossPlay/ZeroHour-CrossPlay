@@ -31,6 +31,7 @@
 
 #include "SDL3Platform/SDL3GameEngine.h"
 #include "Platform/PlatformMobile.h"
+#include "Platform/PlatformWindow.h"
 #include "AudioDriver/AudioDriver.h"
 #include "Common/AudioSettings.h"
 #include "Common/GameAudio.h"
@@ -394,7 +395,9 @@ void SDL3GameEngine::pollSDL3Events(void)
 				}
 				break;
 
+			case SDL_EVENT_WINDOW_MOVED:
 			case SDL_EVENT_WINDOW_RESIZED:
+				GeneralsX::Platform::keepFullscreenOnDisplay();
 				handleWindowEvent(event.window);
 				break;
 

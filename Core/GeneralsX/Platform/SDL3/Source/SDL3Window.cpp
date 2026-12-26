@@ -46,6 +46,10 @@
 // CompatLib, and MapEditorEngine.
 SDL_Window *TheSDL3Window = nullptr;
 
+#ifdef _WIN32
+static bool s_fullscreen = false;
+#endif
+
 namespace
 {
 
@@ -276,10 +280,18 @@ void dismissSplashScreen()
 	gx::SDL3SplashScreen::dismiss();
 }
 
-void showWindowAndDismissSplash()
+void showWindowAndDismissSplash(bool windowed)
 {
 	if (TheSDL3Window)
 	{
+#ifdef _WIN32
+		if (!windowed)
+		{
+			SDL_SetWindowFullscreen(TheSDL3Window, true);
+		}
+#else
+		(void)windowed;
+#endif
 		fprintf(stderr, "DEBUG: Showing SDL3 window after WW3D init...\n");
 		SDL_ShowWindow(TheSDL3Window);
 	}
@@ -335,9 +347,15 @@ void applyWindowMode(bool windowed, int renderWidth, int renderHeight)
 	return;
 #endif
 
+#ifdef _WIN32
+	s_fullscreen = !windowed;
+	const bool leaveFullscreen = false;
+#else
+	const bool leaveFullscreen = true;
+#endif
 	if (!windowed)
 	{
-		if (!SDL_SetWindowFullscreen(TheSDL3Window, false))
+		if (leaveFullscreen && !SDL_SetWindowFullscreen(TheSDL3Window, false))
 		{
 			fprintf(stderr, "WARNING: SDL_SetWindowFullscreen(false) failed: %s\n", SDL_GetError());
 		}
@@ -400,6 +418,39 @@ void applyWindowMode(bool windowed, int renderWidth, int renderHeight)
 		}
 		ensureNativeFullscreen(TheSDL3Window);
 	}
+}
+
+void keepFullscreenOnDisplay()
+{
+#ifdef _WIN32
+	const SDL_WindowFlags flags = SDL_GetWindowFlags(TheSDL3Window);
+	if (!s_fullscreen || (flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN)) != 0)
+	{
+		return;
+	}
+
+	// SDL reports the display's bounds as the position of a fullscreen window, wherever it really is.
+	const HWND hwnd = static_cast<HWND>(SDL_GetPointerProperty(
+		SDL_GetWindowProperties(TheSDL3Window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
+	RECT window{};
+	MONITORINFO monitor{ sizeof(MONITORINFO) };
+	if (!GetWindowRect(hwnd, &window) ||
+		!GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitor) ||
+		EqualRect(&window, &monitor.rcMonitor))
+	{
+		return;
+	}
+
+	// Another program can keep moving the window. Do not fight with it forever.
+	static int corrections = 0;
+	if (++corrections > 10)
+	{
+		return;
+	}
+	fprintf(stderr, "WARNING: fullscreen window was at %ld,%ld to %ld,%ld and did not cover its display\n",
+		window.left, window.top, window.right, window.bottom);
+	SDL_SetWindowFullscreen(TheSDL3Window, true);
+#endif
 }
 
 } // namespace Platform

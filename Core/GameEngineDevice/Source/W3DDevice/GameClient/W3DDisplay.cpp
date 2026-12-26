@@ -907,7 +907,7 @@ void W3DDisplay::init()
 
 		// GeneralsX @bugfix felipebraz 16/02/2026 Show window after DirectX8/DXVK initialized
 		#ifdef SAGE_USE_SDL3
-		GeneralsX::Platform::showWindowAndDismissSplash();
+		GeneralsX::Platform::showWindowAndDismissSplash(TheGlobalData->m_windowed != FALSE);
 		#endif
 
 		WW3D::Set_Prelit_Mode( WW3D::PRELIT_MODE_LIGHTMAP_MULTI_PASS );
