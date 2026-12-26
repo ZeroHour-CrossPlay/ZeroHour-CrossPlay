@@ -8,6 +8,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.DocumentsContract;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -30,6 +31,7 @@ import java.util.Locale;
 public class SetupActivity extends Activity {
     private static final int CHOOSE_ZERO_HOUR = 1;
     private static final int CHOOSE_GENERALS = 2;
+    private static final int ALLOW_UPDATES = 3;
 
     private static class Entry {
         Uri uri;
@@ -43,6 +45,7 @@ public class SetupActivity extends Activity {
     private volatile boolean copying;
     private TransferServer server;
     private PcDownload download;
+    private AppUpdate update;
     private boolean resumed;
     private boolean startWhenResumed;
     private volatile boolean destroyed;
@@ -101,14 +104,98 @@ public class SetupActivity extends Activity {
                     startGame();
                     return;
                 }
-                text.setText(getString(R.string.update_available, version));
-                primaryButton.setText(R.string.update_download);
-                primaryButton.setOnClickListener(view -> openPage(UpdateCheck.DOWNLOAD));
-                primaryButton.setVisibility(View.VISIBLE);
-                secondaryButton.setText(R.string.update_later);
-                secondaryButton.setVisibility(View.VISIBLE);
+                offerUpdate(getString(R.string.update_available, version));
             });
         }, "update-check").start();
+    }
+
+    private void offerUpdate(String message) {
+        stopUpdate();
+        text.setText(message);
+        primaryButton.setText(R.string.update_install);
+        primaryButton.setOnClickListener(view -> installUpdate());
+        primaryButton.setVisibility(View.VISIBLE);
+        secondaryButton.setText(R.string.update_later);
+        secondaryButton.setVisibility(View.VISIBLE);
+    }
+
+    private void installUpdate() {
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            Uri app = Uri.fromParts("package", getPackageName(), null);
+            try {
+                startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, app), ALLOW_UPDATES);
+            } catch (ActivityNotFoundException e) {
+                openPage(UpdateCheck.DOWNLOAD);
+            }
+            return;
+        }
+        primaryButton.setVisibility(View.GONE);
+        text.setText(R.string.update_connecting);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        update = new AppUpdate(this, new AppUpdate.Listener() {
+            @Override
+            public void onProgress(long doneBytes, long totalBytes) {
+                showUpdate(() -> text.setText(getString(R.string.update_downloading, doneBytes >> 20, totalBytes >> 20)));
+            }
+
+            @Override
+            public void onInstalling() {
+                showUpdate(() -> {
+                    text.setText(R.string.update_installing);
+                    // Android would end the game in the middle of a match.
+                    secondaryButton.setVisibility(View.GONE);
+                });
+            }
+
+            @Override
+            public void onConfirmationNeeded(Intent dialog) {
+                showUpdate(() -> {
+                    text.setText(R.string.update_confirm);
+                    primaryButton.setText(R.string.update_install);
+                    primaryButton.setOnClickListener(view -> startActivity(dialog));
+                    primaryButton.setVisibility(View.VISIBLE);
+                    secondaryButton.setVisibility(View.VISIBLE);
+                    if (resumed)
+                        startActivity(dialog);
+                });
+            }
+
+            @Override
+            public void onCancelled() {
+                showUpdate(() -> offerUpdate(getString(R.string.update_cancelled)));
+            }
+
+            @Override
+            public void onDownloadFailed(String reason) {
+                showUpdate(() -> offerUpdate(getString(R.string.update_download_failed, reason)));
+            }
+
+            @Override
+            public void onInstallFailed(String reason) {
+                showUpdate(() -> {
+                    offerUpdate(getString(R.string.update_install_failed, reason));
+                    primaryButton.setText(R.string.update_browser);
+                    primaryButton.setOnClickListener(view -> openPage(UpdateCheck.DOWNLOAD));
+                });
+            }
+        });
+        update.start();
+    }
+
+    /** The player may have started the game in the meantime. */
+    private void showUpdate(Runnable change) {
+        runOnUiThread(() -> {
+            if (update != null)
+                change.run();
+        });
+    }
+
+    private void stopUpdate() {
+        if (update == null)
+            return;
+        update.stop();
+        update = null;
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     private void openPage(String address) {
@@ -135,6 +222,7 @@ public class SetupActivity extends Activity {
         String address = PcDownload.parse(intent.getData());
         if (address == null)
             return false;
+        stopUpdate();
         if (findFolderWith("INIZH.big") == null) {
             downloadFrom(address);
             return true;
@@ -215,6 +303,7 @@ public class SetupActivity extends Activity {
     protected void onDestroy() {
         destroyed = true;
         stopServer();
+        stopUpdate();
         if (download != null)
             download.stop();
         super.onDestroy();
@@ -314,6 +403,7 @@ public class SetupActivity extends Activity {
 
     private void startGame() {
         ++screenNumber;
+        stopUpdate();
         primaryButton.setVisibility(View.GONE);
         secondaryButton.setVisibility(View.GONE);
         text.setText("");
@@ -384,6 +474,11 @@ public class SetupActivity extends Activity {
     @Override
     protected void onActivityResult(int step, int result, Intent data) {
         super.onActivityResult(step, result, data);
+        if (step == ALLOW_UPDATES) {
+            if (getPackageManager().canRequestPackageInstalls())
+                installUpdate();
+            return;
+        }
         if (result != RESULT_OK || data == null || data.getData() == null || copying)
             return;
         Uri tree = data.getData();

@@ -2,6 +2,10 @@ ZeroHour CrossPlay, an independent fork based on GeneralsX 1.5.1.
 
 Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/blob/main/CHANGELOG.md)
 
+## New in 1.6.22
+
+- Android: the app downloads and installs updates itself. The first time, Android asks you to allow it.
+
 ## Good to know
 
 - Grid hotkeys and keyboard-layout-aware labels are enabled by default. Set `GridHotkeys = No` and `KeyboardOverlay = No` in `Options.ini` to turn them off.

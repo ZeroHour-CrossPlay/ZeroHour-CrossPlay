@@ -9,7 +9,7 @@ import java.net.URL;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Asks GitHub for the latest release. Android itself installs the app, so this only leads to the download. */
+/** Asks GitHub for the latest release. */
 final class UpdateCheck {
     private static final String RELEASES = "https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/releases/latest";
     static final String DOWNLOAD = RELEASES + "/download/android-arm64-GeneralsXZH.apk";
