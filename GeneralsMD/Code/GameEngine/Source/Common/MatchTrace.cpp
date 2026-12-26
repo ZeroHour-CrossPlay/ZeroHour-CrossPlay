@@ -312,6 +312,10 @@ void MatchTrace::onBuilt(const Player *player, const Object *obj, bool structure
 	word(t, sizeof(t), obj->getTemplate()->getName().str());
 	fprintf(s_out, "RL_BUILT %u %d %s %d %c\n", TheGameLogic->getFrame(), indexOf(player), t,
 	    obj->getTemplate()->calcCostToBuild(player), structure ? 'S' : 'U');
+	// Where buildings stand: expansions, base defences.
+	if (s_positions && structure)
+		fprintf(s_out, "RL_PLACE %u %d %s %d %d\n", TheGameLogic->getFrame(), indexOf(player), t, (int)obj->getPosition()->x,
+		    (int)obj->getPosition()->y);
 }
 
 void MatchTrace::onUpgrade(const Player *player, const UpgradeTemplate *upgrade)
