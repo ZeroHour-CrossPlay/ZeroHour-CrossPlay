@@ -4,6 +4,8 @@ Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/
 
 ## New in 1.6.22
 
+- Online: a new game starts with the settings of the last one you hosted: map, computer players, armies, teams, colors, positions, money and No Rush. A player who joins again gets the same army and team back.
+- Android: scroll lists and menus with two fingers.
 - Android: the app downloads and installs updates itself. The first time, Android asks you to allow it.
 
 ## Good to know

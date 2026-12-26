@@ -4,6 +4,7 @@
 #include "GameNetwork/GeneralsOnline/NetworkMesh.h"
 #include "GameNetwork/GeneralsOnline/NextGenTransport.h"
 #include "GameLogic/VictoryConditions.h"
+#include "Common/CustomMatchPreferences.h"
 #include "Common/FileSystem.h"
 #include "Common/GameState.h"
 #include "Common/InterruptedMatch.h"
@@ -19,6 +20,7 @@
 #include "GameNetwork/GameSpyOverlay.h"
 #include "Common/RandomValue.h"
 #include "Common/PlayerTemplate.h"
+#include "Common/QuotedPrintable.h"
 #include "Common/MultiplayerSettings.h"
 #include "GameNetwork/NetworkInterface.h"
 #include "Common/GlobalData.h"
@@ -306,7 +308,7 @@ void NGMPGame::UpdateSlotsFromCurrentLobby()
 			}
 		}
 	}
-	restoreRematchSettings();
+	restoreHostSettings();
 	updateMapAvailability();
 }
 
@@ -816,40 +818,164 @@ AsciiString NGMPGame::generateLadderGameResultsPacket(void)
 	return AsciiString();
 }
 
-void NGMPGame::restoreRematchSettings()
+// GeneralsX @feature ClaudeCode 26/12/2026 Janis: a new lobby starts with the settings of the last one the player hosted.
+// One text for all slots: state, side, color, team, start position, cheats and user ID, slots separated by a slash.
+NGMPGame::HostedSlots NGMPGame::readHostedSlots(const AsciiString &text)
 {
-	if (m_rematchLobby < 0 || m_lobbyRulesLobbyID < 0 || getMap().isEmpty())
-		return;
-	if (m_rematchLobby != m_lobbyRulesLobbyID || m_rematchOwner != m_hostUserID ||
-	    !amIHost() || m_rematchMap.compareNoCase(getMap()) != 0 || MultiplayerSave::hasSelectedSave(*this))
+	HostedSlots slots{};
+	const char *position = text.str();
+	for (HostedSlot &slot : slots)
 	{
-		m_rematchLobby = -1;
+		HostedSlot read;
+		Int state = 0, cheats = 0, length = 0;
+		if (sscanf(position, "%d,%d,%d,%d,%d,%d,%lld%n", &state, &read.side, &read.color, &read.team, &read.startPos,
+			&cheats, &read.userID, &length) != 7)
+			break;
+		position += length;
+		if (*position == '/')
+			++position;
+
+		// The file can come from a game with other armies or have been edited.
+		if (state < SLOT_OPEN || state > SLOT_RUSH_AI || read.side < PLAYERTEMPLATE_MIN || read.side >= ThePlayerTemplateStore->getPlayerTemplateCount() ||
+			read.color < -1 || read.color >= TheMultiplayerSettings->getNumColors() || read.team < -1 || read.team >= MAX_SLOTS / 2 ||
+			read.startPos < -1 || read.startPos >= MAX_SLOTS)
+			continue;
+		read.state = static_cast<SlotState>(state);
+		read.aiCheats = cheats != 0;
+		slot = read;
+	}
+	return slots;
+}
+
+Bool NGMPGame::isHostedMap(const AsciiString &rememberedMap) const
+{
+	return getMapBaseName(rememberedMap).compareNoCase(getMapBaseName(getMap())) == 0;
+}
+
+void NGMPGame::rememberHostSettings() const
+{
+	const Int localSlot = getLocalSlotNum();
+	if (!amIHost() || localSlot < 0 || m_inProgress || m_startHostedRestore || MultiplayerSave::hasSelectedSave(*this))
 		return;
+
+	CustomMatchPreferences pref;
+	const HostedSlots previous = readHostedSlots(pref.getAsciiString("HostedSlots", AsciiString::TheEmptyString));
+	AsciiString text;
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		const NGMPGameSlot &slot = m_Slots[i];
+		HostedSlot current;
+		current.state = slot.getState();
+		if (slot.isOccupied())
+		{
+			current.side = slot.getPlayerTemplate();
+			current.color = slot.getColor();
+			current.team = slot.getTeamNumber();
+			current.startPos = slot.getStartPos();
+			current.aiCheats = slot.isAI() && slot.hasAICheats();
+			current.userID = slot.isHuman() ? slot.m_userID : -1;
+		}
+		else if (current.state == SLOT_OPEN && previous[i].state == SLOT_PLAYER)
+		{
+			// Somebody who is missing this time gets the old settings back the next time.
+			const long long missingID = previous[i].userID;
+			if (std::none_of(std::begin(m_Slots), std::end(m_Slots), [missingID](const NGMPGameSlot &other) {
+				return other.isHuman() && other.m_userID == missingID; }))
+				current = previous[i];
+		}
+		AsciiString slotText;
+		slotText.format("%s%d,%d,%d,%d,%d,%d,%lld", i ? "/" : "", current.state, current.side, current.color, current.team,
+			current.startPos, current.aiCheats ? 1 : 0, current.userID);
+		text.concat(slotText);
+	}
+	pref.setAsciiString("HostedSlots", text);
+	pref.setPreferredMap(getMap());
+	pref.setStartingCash(getStartingCash());
+	pref.setSuperweaponRestricted(getSuperweaponRestriction() != 0);
+	pref.write();
+}
+
+void NGMPGame::restoreHostSettings()
+{
+	NGMP_OnlineServicesManager &services = NGMP_OnlineServicesManager::getInstance();
+	const auto now = std::chrono::steady_clock::now();
+	if (m_startHostedRestore)
+	{
+		if (getLocalSlotNum() < 0 || getMap().isEmpty() || m_lobbyRulesLobbyID != services.getCurrentLobbyId())
+			return;		// The details of the new lobby are not here yet.
+		m_startHostedRestore = FALSE;
+
+		CustomMatchPreferences pref;
+		if (pref.getSuperweaponRestricted() != (getSuperweaponRestriction() != 0))
+			services.updateLobbyLimitSuperweapons(pref.getSuperweaponRestricted());
+
+		m_hostedMap = QuotedPrintableToAsciiString(pref.getAsciiString("Map", AsciiString::TheEmptyString));
+		m_hostedSlots = {};
+		if (isHostedMap(m_hostedMap))
+			m_hostedSlots = readHostedSlots(pref.getAsciiString("HostedSlots", AsciiString::TheEmptyString));
+		m_hostedAIDeadline = now + std::chrono::seconds(10);
+		for (Int i = 0; i < MAX_SLOTS; ++i)
+		{
+			HostedSlot &hosted = m_hostedSlots[i];
+			hosted.isPending = hosted.state != SLOT_OPEN && hosted.state != SLOT_CLOSED;
+			if (hosted.state != SLOT_OPEN && hosted.state != SLOT_PLAYER && m_Slots[i].getState() == SLOT_OPEN)
+				services.updateLobbySlotState(i, hosted.state);
+		}
 	}
 
-	// Wait for all computer slots. Never restore over a human, a replacement
-	// AI or a partially delivered roster. Broadcast as a fresh host revision.
-	Bool changed = FALSE;
-	if (!applyAISettings(m_rematchSettings.data(), changed))
+	if (!amIHost() || MultiplayerSave::hasSelectedSave(*this) || !isHostedMap(m_hostedMap))
 		return;
-	m_rematchLobby = -1;
-	if (changed)
+
+	std::vector<NGMP_OnlineServicesManager::LobbySlotChoice> choices;
+	for (Int i = 0; i < MAX_SLOTS; ++i)
 	{
-		m_lobbyRulesAcknowledgements.clear();
-		m_lastAISettings = {};
+		NGMPGameSlot &slot = m_Slots[i];
+		HostedSlot *hosted = nullptr;
+		if (slot.isAI() && now < m_hostedAIDeadline && m_hostedSlots[i].state == slot.getState())
+			hosted = &m_hostedSlots[i];
+		else if (slot.isHuman())
+		{
+			const auto found = std::find_if(m_hostedSlots.begin(), m_hostedSlots.end(), [&slot](const HostedSlot &candidate) {
+				return candidate.state == SLOT_PLAYER && candidate.userID == slot.m_userID; });
+			hosted = found == m_hostedSlots.end() ? nullptr : &*found;
+		}
+		if (!hosted || !hosted->isPending)
+			continue;
+		hosted->isPending = FALSE;
+
+		Int side = hosted->side;
+		const PlayerTemplate *army = side >= 0 ? ThePlayerTemplateStore->getNthPlayerTemplate(side) : nullptr;
+		if ((oldFactionsOnly() && army && !army->isOldFaction()) || (side == PLAYERTEMPLATE_OBSERVER && !getAllowObservers()))
+			side = PLAYERTEMPLATE_RANDOM;
+		Int color = hosted->color;
+		const MapMetaData *map = TheMapCache->findMap(getMap());
+		Int startPos = map && hosted->startPos < map->m_numPlayers ? hosted->startPos : -1;
+		for (Int other = 0; other < MAX_SLOTS; ++other)
+		{
+			if (other == i || !m_Slots[other].isOccupied())
+				continue;
+			if (m_Slots[other].getColor() == color)
+				color = -1;
+			if (m_Slots[other].getStartPos() == startPos)
+				startPos = -1;
+		}
+		slot.setPlayerTemplate(side);
+		slot.setColor(color);
+		slot.setTeamNumber(hosted->team);
+		slot.setStartPos(startPos);
+		if (slot.isAI())
+			slot.setAICheats(hosted->aiCheats);
+		choices.push_back({ i, side, color, hosted->team, startPos });
+	}
+	if (!choices.empty())
+	{
+		fprintf(stderr, "[NGMP] Restored the last settings of %d slot(s)\n", static_cast<int>(choices.size()));
+		services.updateLobbySlotChoices(choices);
 	}
 }
 
 void NGMPGame::launchGame(void)
 {
-	m_rematchLobby = -1;
-	if (amIHost() && !MultiplayerSave::hasSelectedSave(*this))
-	{
-		m_rematchLobby = m_lobbyRulesLobbyID;
-		m_rematchOwner = m_hostUserID;
-		m_rematchMap = getMap();
-		m_rematchSettings = getAISettings();
-	}
 	setGameInProgress(TRUE);
 
 	if (TheNetwork != NULL) {
@@ -961,6 +1087,8 @@ void NGMPGame::reset(void)
 	m_passwordHintShownForCRC = 0;
 	m_lobbyRulesLobbyID = -1;
 	m_hostUserID = -1;
+	m_startHostedRestore = FALSE;
+	m_hostedSlots = {};
 	resetLobbyRules();
 	GameInfo::reset();
 }

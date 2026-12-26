@@ -372,7 +372,9 @@ void PopupHostGameInit( WindowLayout *layout, void *userData )
 	buttonCreateGame = TheWindowManager->winGetWindowFromId(parentPopup, buttonCreateGameID);
 
 #if defined(SAGE_USE_NGMP)
-	noRushMinutes = 0;
+	noRushMinutes = CustomMatchPreferences().getInt("NoRushMinutes", 0);
+	if (noRushMinutes < 0 || noRushMinutes > GameInfo::NO_RUSH_MAX_MINUTES || noRushMinutes % GameInfo::NO_RUSH_STEP_MINUTES != 0)
+		noRushMinutes = 0;
 	Int x, y, width, height;
 	textEntryGamePassword->winGetPosition(&x, &y);
 	textEntryGamePassword->winGetSize(&width, &height);
@@ -708,6 +710,12 @@ void createGame()
 	if (TheNGMPGame)
 		TheNGMPGame->setGameName(gameName);
 
+	pref.setAllowsObserver(bAllowObservers);
+	pref.setFactionsLimited(limitArmies);
+	pref.setUseStats(useStats);
+	pref.setInt("NoRushMinutes", noRushMinutes);
+	pref.write();
+
 	AsciiString passwd;
 	passwd.translate(GadgetTextEntryGetText(textEntryGamePassword));
 
@@ -726,7 +734,7 @@ void createGame()
 	bool isOfficial = md ? md->m_isOfficial : true;
 	int numPlayers = md ? md->m_numPlayers : 8;
 
-	pLobbyInterface->CreateLobby(gameName, mapDisplayName, mapPath, isOfficial, numPlayers, limitArmies, useStats, TheGlobalData->m_defaultStartingCash.countMoney(), passwd.isNotEmpty(), std::string(passwd.str()), bAllowObservers);
+	pLobbyInterface->CreateLobby(gameName, mapDisplayName, mapPath, isOfficial, numPlayers, limitArmies, useStats, pref.getStartingCash().countMoney(), passwd.isNotEmpty(), std::string(passwd.str()), bAllowObservers);
 
 	// GeneralsX @bugfix fbraz3 17/08/2026 Use GSMessageBoxCancel with literal strings for non-blocking dismissible lobby creation popup
 	GSMessageBoxCancel(UnicodeString(L"Creating Lobby"), UnicodeString(L"Lobby Creation is in progress..."), nullptr);

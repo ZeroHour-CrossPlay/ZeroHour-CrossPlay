@@ -220,6 +220,8 @@ public:
     void updateLobbyMyTeam(int team);
     void updateLobbyMyStartPos(int startPos);
     void updateLobbySlotState(int slotIndex, int slotState);
+    struct LobbySlotChoice { int slot; int side; int color; int team; int startPos; };
+    void updateLobbySlotChoices(const std::vector<LobbySlotChoice>& choices);
     void updateLobbyAISide(int slot, int side, int startPos = -1);
     void updateLobbyAIColor(int slot, int color);
     void updateLobbyAITeam(int slot, int team);

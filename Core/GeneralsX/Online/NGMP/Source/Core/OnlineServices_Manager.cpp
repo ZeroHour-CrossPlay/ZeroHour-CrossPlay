@@ -1281,6 +1281,24 @@ void NGMP_OnlineServicesManager::updateLobbySlotState(int slotIndex, int slotSta
     sendLobbyPostUpdate(getAuthToken(), m_currentLobbyId, payload);
 }
 
+void NGMP_OnlineServicesManager::updateLobbySlotChoices(const std::vector<LobbySlotChoice>& choices) {
+    json slots = json::array();
+    for (const LobbySlotChoice& choice : choices) {
+        slots.push_back({
+            {"slot_index", choice.slot},
+            {"side", choice.side},
+            {"color", choice.color},
+            {"start_pos", choice.startPos},
+            {"team", choice.team}
+        });
+    }
+    json payload = {
+        {"field", 19}, // HOST_ACTION_BULK_SLOT_UPDATE
+        {"slots", slots}
+    };
+    sendLobbyPostUpdate(getAuthToken(), m_currentLobbyId, payload);
+}
+
 void NGMP_OnlineServicesManager::updateLobbyAISide(int slotIndex, int side, int updatedStartPos) {
     json payload = {
         {"field", 13}, // AI_SIDE

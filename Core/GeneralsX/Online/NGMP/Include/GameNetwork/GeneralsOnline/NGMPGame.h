@@ -97,12 +97,27 @@ private:
 	static constexpr Int aiStride = 6;
 	using AISettings = std::array<uint8_t, MAX_SLOTS * aiStride>;
 	AISettings m_lastAISettings{};
-	// GameInfo::enterGame resets every slot on return to the staging room.
-	// Keep the host's pre-randomization choices separate from live sync state.
-	AISettings m_rematchSettings{};
-	int64_t m_rematchLobby = -1;
-	int64_t m_rematchOwner = -1;
-	AsciiString m_rematchMap;
+
+	// The host's last lobby, from the preferences.
+	struct HostedSlot
+	{
+		SlotState state = SLOT_OPEN;
+		Int side = PLAYERTEMPLATE_RANDOM;
+		Int color = -1;
+		Int team = -1;
+		Int startPos = -1;
+		Bool aiCheats = FALSE;
+		long long userID = -1;
+		Bool isPending = FALSE;		///< Not applied to the new lobby yet
+	};
+	using HostedSlots = std::array<HostedSlot, MAX_SLOTS>;
+	static HostedSlots readHostedSlots(const AsciiString &text);
+	Bool isHostedMap(const AsciiString &rememberedMap) const;
+	HostedSlots m_hostedSlots{};
+	AsciiString m_hostedMap;
+	Bool m_startHostedRestore = FALSE;
+	std::chrono::steady_clock::time_point m_hostedAIDeadline;
+	void restoreHostSettings();
 	AsciiString m_postedMap;
 	std::chrono::steady_clock::time_point m_postedMapExpiry;
 	void applyLobbyMap(LobbyEntry& lobby);
@@ -168,7 +183,8 @@ public:
 	// Returns TRUE if the lobby changed. The message is for the chat window and can be empty.
 	Bool updateLobbyTransfer(UnicodeString &message);
 	Int getLobbyNoRushMinutes() const;
-	void restoreRematchSettings();
+	void prepareHostSettings() { m_startHostedRestore = TRUE; }		///< For a lobby the local player has just created
+	void rememberHostSettings() const;
 	Bool hasLobbyRulesAgreement() const;
 	UnicodeString getPlayersWithoutRulesAgreement() const;		///< For the host, comma-separated names
 	// For the online test driver's log.

@@ -360,6 +360,10 @@ static void savePlayerInfo()
 			}
 		}
 	}
+#if defined(SAGE_USE_NGMP)
+	if (TheNGMPGame)
+		TheNGMPGame->rememberHostSettings();
+#endif
 }
 
 // Tooltips -------------------------------------------------------------------------------
@@ -1777,6 +1781,8 @@ void WOLGameSetupMenuInit( WindowLayout *layout, void *userData )
 #if defined(SAGE_USE_NGMP)
 	if (TheNGMPGame) {
 		TheNGMPGame->enterGame();
+		if (TheNGMPGame->amIHost())
+			TheNGMPGame->prepareHostSettings();
 	}
 	NGMP_OnlineServices_LobbyInterface* pLobbyInterface = NGMP_OnlineServicesManager::GetInterface<NGMP_OnlineServices_LobbyInterface>();
 	if (pLobbyInterface) {
