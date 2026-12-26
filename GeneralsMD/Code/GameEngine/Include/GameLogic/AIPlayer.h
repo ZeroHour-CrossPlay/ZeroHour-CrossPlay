@@ -674,6 +674,9 @@ public:
 	void onBuildingHit(Object *building, ObjectID attacker);	///< called by the building's body when it loses health
 protected:
 	void defendBuildings();
+	void tunnelAntiAir();
+	struct TunnelSortie { ObjectID unit; ObjectID tunnel; ObjectID aircraft; UnsignedInt frame; UnsignedInt quiet; };
+	std::vector<TunnelSortie> m_tunnelSorties;	///< not saved: anti-air units out of a tunnel against aircraft
 	struct BuildingHit { ObjectID attacker; ObjectID building; UnsignedInt frame; };
 	std::vector<BuildingHit> m_buildingHits;	///< not saved: hits of the last seconds, one per attacker
 	std::map<ObjectID, UnsignedInt> m_defenderSent;	///< not saved: when each unit was last sent to defend

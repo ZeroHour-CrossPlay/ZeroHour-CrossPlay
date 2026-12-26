@@ -353,5 +353,10 @@ enum AIRules
 	// who hit it, and within half a second the nearest home units, and any of ours within 1500, go for that attacker:
 	// enough of them to outweigh the enemy force there by half again.
 	AI_RULES_DEFEND_BUILDINGS,
-	AI_RULES_CURRENT = AI_RULES_DEFEND_BUILDINGS
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: a GLA player pulls Quad Cannons out of a tunnel when enemy aircraft
+	// come near it, and sends them back in afterwards; not when the aircraft are shooting at that tunnel, where tunnel
+	// and Quads would die together. The AI now does the same with the anti-air units waiting in its network, and from
+	// this rule on, units sent against an attacker they cannot see go to where its shots come from, not to the building.
+	AI_RULES_TUNNEL_ANTI_AIR,
+	AI_RULES_CURRENT = AI_RULES_TUNNEL_ANTI_AIR
 };

@@ -206,6 +206,12 @@ void AIPlayer::defendBuildings()
 		const Bool flying = attacker->isKindOf(KINDOF_AIRCRAFT);
 		if (flying && !seen)
 			continue;
+		// From 287: planes a power calls in (strikes, drops, barrages) pass on a fixed path and are gone in seconds.
+		if (flying && attacker->isKindOf(KINDOF_IGNORED_IN_GUI) && TheGameLogic->followsAIRules(AI_RULES_TUNNEL_ANTI_AIR))
+			continue;
+		// From 287: a player sees the incoming shells or missiles and where they come from, so units go there and
+		// find the artillery instead of waiting at the building it shells.
+		const Bool towardShots = !seen && TheGameLogic->followsAIRules(AI_RULES_TUNNEL_ANTI_AIR);
 		const Coord3D &at = seen ? *attacker->getPosition() : *building->getPosition();
 		Real ours = 0.0f, theirs = 0.0f;
 		localGroundPower(m_player, at, 450.0f, &ours, &theirs);
@@ -273,7 +279,7 @@ void AIPlayer::defendBuildings()
 			if (seen)
 				unit->getAI()->aiAttackObject(attacker, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
 			else
-				unit->getAI()->aiAttackMoveToPosition(building->getPosition(), NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
+				unit->getAI()->aiAttackMoveToPosition(towardShots ? attacker->getPosition() : building->getPosition(), NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
 			m_defenderSent[unit->getID()] = now;
 			m_targetSwitched[unit->getID()] = now;
 			const BodyModuleInterface *body = unit->getBodyModule();

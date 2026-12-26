@@ -3795,6 +3795,8 @@ void AIPlayer::update()
 		prepareSneakAttack();
 		if (isMaverickAI())
 			reinforceThroughTunnels();
+		if (isMaverickAI() && TheGameLogic->followsAIRules(AI_RULES_TUNNEL_ANTI_AIR))
+			tunnelAntiAir();
 	}
 }
 
