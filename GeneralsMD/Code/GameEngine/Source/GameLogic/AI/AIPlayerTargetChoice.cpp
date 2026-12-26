@@ -159,8 +159,21 @@ void AIPlayer::chooseTargets()
 // Called from the building's body as it loses health: keeps the latest hit of each attacker for defendBuildings.
 void AIPlayer::onBuildingHit(Object *building, ObjectID attacker)
 {
-	if (!TheGameLogic->followsAIRules(AI_RULES_DEFEND_BUILDINGS) || !isMaverickAI())
+	if (!TheGameLogic->followsAIRules(AI_RULES_DEFEND_BUILDINGS) || !isMaverickAI() ||
+	    (!building->isKindOf(KINDOF_STRUCTURE) && !TheGameLogic->followsAIRules(AI_RULES_PROTECT_WORKERS)))
 		return;
+	// From the worker rule on, fields and other things that are not units call no defenders.
+	if (TheGameLogic->followsAIRules(AI_RULES_PROTECT_WORKERS))
+	{
+		const Object *source = TheGameLogic->findObjectByID(attacker);
+		if (!source || !source->getAI())
+			return;
+	}
+	rememberHit(building, attacker);
+}
+
+void AIPlayer::rememberHit(const Object *building, ObjectID attacker)
+{
 	const UnsignedInt now = TheGameLogic->getFrame();
 	for (size_t i = 0; i < m_buildingHits.size(); ++i)
 		if (m_buildingHits[i].attacker == attacker)

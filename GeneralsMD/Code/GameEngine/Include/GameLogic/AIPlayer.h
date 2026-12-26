@@ -674,6 +674,10 @@ public:
 	void onBuildingHit(Object *building, ObjectID attacker);	///< called by the building's body when it loses health
 protected:
 	void defendBuildings();
+	void protectWorkers();
+	struct WorkerAway { UnsignedInt threatened; Coord3D spot; ObjectID threats[3]; };
+	std::map<ObjectID, WorkerAway> m_workersAway;	///< not saved: workers moved out of a threat: when last threatened, where they worked
+	void rememberHit(const Object *target, ObjectID attacker);
 	void tunnelAntiAir();
 	struct TunnelSortie { ObjectID unit; ObjectID tunnel; ObjectID aircraft; UnsignedInt frame; UnsignedInt quiet; };
 	std::vector<TunnelSortie> m_tunnelSorties;	///< not saved: anti-air units out of a tunnel against aircraft

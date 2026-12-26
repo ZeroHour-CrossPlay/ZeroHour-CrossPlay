@@ -624,7 +624,8 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 			}
 			// GeneralsX @feature ClaudeCode 26/12/2026 Janis: a computer player hears at once which enemy hits its buildings.
 			Player *owner = obj->getControllingPlayer();
-			if( obj->isKindOf( KINDOF_STRUCTURE ) && m_currentHealth > 0.0f && owner && owner->getComputerController() &&
+			if( (obj->isKindOf( KINDOF_STRUCTURE ) || obj->isKindOf( KINDOF_HARVESTER ) || obj->isKindOf( KINDOF_DOZER )) &&
+				m_currentHealth > 0.0f && owner && owner->getComputerController() &&
 				damageInfo->in.m_sourceID != INVALID_ID )
 				owner->getComputerController()->onBuildingHit( obj, damageInfo->in.m_sourceID );
 		}

@@ -1,0 +1,162 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2025 Electronic Arts Inc.
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+
+// AIPlayerWorkerDefense.cpp ///////////////////////////////////////////////////////////////////////
+// Enemy fighters closing on our workers and supply trucks are met before they fire.
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "MaverickAI.h"
+#include "GameLogic/PartitionManager.h"
+#include "GameLogic/Module/AIUpdate.h"
+
+using namespace MaverickAI;
+
+// GeneralsX @feature ClaudeCode 26/12/2026 Janis: every second each of our workers looks for enemy fighters in sight
+// within their reach and 250 more; each is handed to defendBuildings as if it had hit the worker, which sends the
+// nearest home units and those within 1500 against it (anti-air ones against aircraft). Where our fighters there
+// are weaker than the enemy's, the worker also moves out of the way: home when it was out of the base and the threat
+// is farther from home, else 500 away from it. A Chinook counts too, against what can shoot aircraft; fast and
+// sturdy, it only leaves below 60% health. A worker goes back to work once the threats it left are dead (Janis:
+// earlier is too risky); if they are alive but gone for 45 s and nothing outweighs us at its spot, it goes back too.
+void AIPlayer::protectWorkers()
+{
+	if (!isMaverickAI())
+		return;
+	const Int me = m_player->getPlayerIndex();
+	const UnsignedInt now = TheGameLogic->getFrame();
+	for (Object *worker = TheGameLogic->getFirstObject(); worker; worker = worker->getNextObject())
+	{
+		if (worker->getControllingPlayer() != m_player || worker->isEffectivelyDead() || worker->isContained() ||
+		    !(worker->isKindOf(KINDOF_HARVESTER) || worker->isKindOf(KINDOF_DOZER)) || worker->isKindOf(KINDOF_STRUCTURE))
+			continue;
+		ObjectIterator *iter = ThePartitionManager->iterateObjectsInRange(worker, 700.0f, FROM_BOUNDINGSPHERE_2D, nullptr, ITER_SORTED_NEAR_TO_FAR);
+		MemoryPoolObjectHolder holder(iter);
+		Int found = 0;
+		const Object *groundThreat = nullptr;
+		const Bool flying = worker->isKindOf(KINDOF_AIRCRAFT);
+		ObjectID threats[3] = { INVALID_ID, INVALID_ID, INVALID_ID };
+		for (Object *enemy = iter->first(); enemy && found < 3; enemy = iter->next())
+		{
+			if (enemy->isEffectivelyDead() || enemy->isKindOf(KINDOF_STRUCTURE) || enemy->isKindOf(KINDOF_PROJECTILE) ||
+			    enemy->isKindOf(KINDOF_MINE) || enemy->isKindOf(KINDOF_DOZER) || enemy->isKindOf(KINDOF_HARVESTER) ||
+			    !enemy->isKindOf(KINDOF_CAN_ATTACK) || enemy->isKindOf(KINDOF_IGNORED_IN_GUI) ||
+			    m_player->getRelationship(enemy->getTeam()) != ENEMIES || !maverickKnowsAbout(enemy, me) ||
+			    TheGameLogic->isNoRushProtected(enemy, m_player))
+				continue;
+			const Real reach = flying ? (maverickTemplateCanAttackAir(enemy->getTemplate()) ? maverickAttackRange(enemy) : 0.0f)
+			                          : maverickGroundReach(enemy);
+			if (reach <= 0.0f || wingDist(*enemy->getPosition(), *worker->getPosition()) > sqr(reach + 250.0f))
+				continue;
+			rememberHit(worker, enemy->getID());
+			if (!groundThreat && (flying || !enemy->isKindOf(KINDOF_AIRCRAFT)))
+				groundThreat = enemy;
+			threats[found] = enemy->getID();
+			++found;
+			if (TheGlobalData->m_aiTrace && now % (5u * LOGICFRAMES_PER_SECOND) == 0)
+				printf("GX_WORKER_THREAT %u %d %d %s %d %s\n", now, me, int(worker->getID()), worker->getTemplate()->getName().str(),
+				       int(enemy->getID()), enemy->getTemplate()->getName().str());
+		}
+		AIUpdateInterface *ai = worker->getAI();
+		std::map<ObjectID, WorkerAway>::iterator away = m_workersAway.find(worker->getID());
+		if (!groundThreat || !ai)
+		{
+			if (away == m_workersAway.end())
+				continue;
+			Bool threatsDead = TRUE;
+			for (Int t = 0; t < 3 && threatsDead; ++t)
+			{
+				const Object *threat = TheGameLogic->findObjectByID(away->second.threats[t]);
+				threatsDead = !threat || threat->isEffectivelyDead() || m_player->getRelationship(threat->getTeam()) != ENEMIES;
+			}
+			Real oursThere = 0.0f, theirsThere = 0.0f;
+			localGroundPower(m_player, away->second.spot, 600.0f, &oursThere, &theirsThere);
+			if (threatsDead || (now - away->second.threatened >= 45u * LOGICFRAMES_PER_SECOND && theirsThere <= oursThere))
+			{
+				m_workersAway.erase(away);
+				if (ai && ai->getSupplyTruckAIInterface())
+				{
+					ai->getSupplyTruckAIInterface()->setForceWantingState(TRUE);
+					ai->aiIdle(CMD_FROM_AI);
+				}
+			}
+			continue;
+		}
+		Real ours = 0.0f, theirs = 0.0f;
+		localGroundPower(m_player, *worker->getPosition(), 450.0f, &ours, &theirs);
+		if (away != m_workersAway.end())
+		{
+			away->second.threatened = now;
+			for (Int t = 0; t < found; ++t)
+			{
+				Bool known = FALSE;
+				for (Int k = 0; k < 3 && !known; ++k)
+					known = away->second.threats[k] == threats[t];
+				for (Int k = 0; k < 3 && !known; ++k)
+				{
+					const Object *old = TheGameLogic->findObjectByID(away->second.threats[k]);
+					if (!old || old->isEffectivelyDead())
+					{
+						away->second.threats[k] = threats[t];
+						known = TRUE;
+					}
+				}
+			}
+			if (ai->isMoving())
+				continue;
+		}
+		else if (ours >= theirs || (flying && worker->getBodyModule() &&
+		         worker->getBodyModule()->getHealth() >= 0.6f * worker->getBodyModule()->getMaxHealth()))
+			continue;
+		const Coord3D &at = *worker->getPosition();
+		const Coord3D &from = *groundThreat->getPosition();
+		Coord3D dest;
+		if (flying || (wingDist(from, m_baseCenter) > wingDist(at, m_baseCenter) && wingDist(at, m_baseCenter) > sqr(m_baseRadius)))
+			dest = m_baseCenter;
+		else
+		{
+			const Real dx = at.x - from.x, dy = at.y - from.y;
+			const Real len = max(1.0f, sqrtf(dx * dx + dy * dy));
+			dest = at;
+			dest.x += dx / len * 500.0f;
+			dest.y += dy / len * 500.0f;
+		}
+		Region3D extent;
+		TheTerrainLogic->getExtent(&extent);
+		dest.x = clamp(extent.lo.x + 60.0f, dest.x, extent.hi.x - 60.0f);
+		dest.y = clamp(extent.lo.y + 60.0f, dest.y, extent.hi.y - 60.0f);
+		dest.z = TheTerrainLogic->getGroundHeight(dest.x, dest.y);
+		ai->aiMoveToPosition(&dest, CMD_FROM_AI);
+		if (away == m_workersAway.end())
+		{
+			WorkerAway w = { now, at, { threats[0], threats[1], threats[2] } };
+			m_workersAway[worker->getID()] = w;
+		}
+		else
+			away->second.threatened = now;
+		if (TheGlobalData->m_aiTrace)
+			printf("GX_WORKER_AWAY %u %d %d %s %d %s %.0f %.0f\n", now, me, int(worker->getID()), worker->getTemplate()->getName().str(),
+			       int(groundThreat->getID()), groundThreat->getTemplate()->getName().str(), ours, theirs);
+	}
+	for (std::map<ObjectID, WorkerAway>::iterator it = m_workersAway.begin(); it != m_workersAway.end();)
+		if (!TheGameLogic->findObjectByID(it->first))
+			m_workersAway.erase(it++);
+		else
+			++it;
+}

@@ -364,5 +364,12 @@ enum AIRules
 	// wave by what its units destroyed against what they lost; after a bad one the next goes only with 1.5 times the
 	// value (at most 150 s of waiting), after a good one with 1.2 times (at most 60 s).
 	AI_RULES_WAVES_FROM_RESULTS,
-	AI_RULES_CURRENT = AI_RULES_WAVES_FROM_RESULTS
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: our AI lost 12.7 workers and supply trucks a game before minute
+	// 20 against EA's Hard AI, people who beat it 5.4; half died inside the base, a third just outside it, mostly to
+	// tanks. Every second, an enemy fighter in sight that comes within its reach and 250 more of one of our workers
+	// (of a Chinook: one that can shoot aircraft) is met as an attack on a building would be, before it fires; a hit
+	// worker calls for help too. Where we are weaker there, the worker moves away (a Chinook below 60% health only)
+	// and returns once the threats are dead.
+	AI_RULES_PROTECT_WORKERS,
+	AI_RULES_CURRENT = AI_RULES_PROTECT_WORKERS
 };
