@@ -2,6 +2,12 @@
 
 Changes in released versions, newest first. The notes of the next release are in [.github/fork-release-notes.md](.github/fork-release-notes.md).
 
+## 1.6.20
+
+- "Longest pause as host" shows all its choices without scrolling.
+- When the game has to close because of an error, it says what went wrong and opens the folder with the details.
+- Windows: a map, replay or other file with characters that Windows cannot convert no longer stops the game from starting.
+
 ## 1.6.19
 
 - When the host pauses a match, everyone sees a countdown. After resuming, the match continues after 3 seconds.
