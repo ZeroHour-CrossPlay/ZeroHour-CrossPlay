@@ -6384,7 +6384,7 @@ void InGameUI::drawMatchPause()
 
 	const Color color = GameMakeColor(255, 255, 255, 255);
 	const Color dropColor = GameMakeColor(0, 0, 0, 255);
-	const Int y = TheDisplay->getHeight() / 5;
+	const Int y = TheDisplay->getHeight() / (m_isQuitMenuVisible ? 40 : 5); // The game menu starts at a sixth of the height.
 	m_matchPauseString->draw((TheDisplay->getWidth() - m_matchPauseString->getWidth()) / 2, y, color, dropColor);
 	if (continuing)
 		return;
