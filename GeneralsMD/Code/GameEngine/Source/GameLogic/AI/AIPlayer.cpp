@@ -3312,6 +3312,18 @@ void AIPlayer::checkReadyTeams()
 				}
 				// Start the team up.
 				removeFrom_TeamReadyQueue(team);
+				// GeneralsX @feature ClaudeCode 26/12/2026 Trace: each team the AI starts, with its members.
+				if (TheGlobalData->m_aiTrace)
+				{
+					printf("GX_TEAM_START %u %d %s %d", TheGameLogic->getFrame(), m_player->getPlayerIndex(),
+					       team->m_team->getPrototype()->getName().str(), int(team->m_reinforcement));
+					if (team->m_reinforcement)
+						printf(" %d", int(team->m_reinforcementID));
+					else
+						for (DLINK_ITERATOR<Object> it = team->m_team->iterate_TeamMemberList(); !it.done(); it.advance())
+							printf(" %d", int(it.cur()->getID()));
+					printf("\n");
+				}
 				if (team->m_reinforcement) {
 					Object *obj = TheGameLogic->findObjectByID(team->m_reinforcementID);
 					if (obj&&obj->getAIUpdateInterface()) {
