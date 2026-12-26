@@ -59,6 +59,7 @@ namespace
 std::atomic<bool> s_background{false};
 std::atomic<bool> s_inactive{false};
 std::atomic<bool> s_activityPaused{false};
+std::atomic<unsigned int> s_updateCount{0};
 std::atomic<unsigned int> s_resumeCount{0};
 std::atomic<Uint64> s_backgroundSince{0};
 
@@ -313,6 +314,7 @@ bool shouldPollEvents()
 
 bool shouldPauseGame(bool inNetworkMatch)
 {
+	s_updateCount.fetch_add(1);
 #if GX_ANDROID
 	static bool matchRunning = false;
 	if (inNetworkMatch != matchRunning)
@@ -346,6 +348,12 @@ extern "C" JNIEXPORT void JNICALL Java_eu_tigerware_zerohour_GameActivity_setPau
 	if (paused)
 		suspend(s_inactive);
 	s_activityPaused.store(paused);
+
+	// The surface goes away right after this, so the frame that is being drawn has to be finished first.
+	const unsigned int updateCount = s_updateCount.load();
+	const Uint64 start = SDL_GetTicks();
+	while (paused && s_updateCount.load() == updateCount && SDL_GetTicks() - start < 250)
+		SDL_Delay(2);
 }
 #endif
 
