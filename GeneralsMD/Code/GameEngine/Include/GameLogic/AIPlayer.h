@@ -670,6 +670,13 @@ protected:
 	void doTactics();
 	void commandTeams(const MaverickAI::TacticsScan &scan);
 	void chooseTargets();
+public:
+	void onBuildingHit(Object *building, ObjectID attacker);	///< called by the building's body when it loses health
+protected:
+	void defendBuildings();
+	struct BuildingHit { ObjectID attacker; ObjectID building; UnsignedInt frame; };
+	std::vector<BuildingHit> m_buildingHits;	///< not saved: hits of the last seconds, one per attacker
+	std::map<ObjectID, UnsignedInt> m_defenderSent;	///< not saved: when each unit was last sent to defend
 	std::map<ObjectID, UnsignedInt> m_targetSwitched;	///< not saved: when each unit last changed its target
 	void useIdleArmy(const MaverickAI::TacticsScan &scan);
 	// The enemy army as last seen: units out of sight still count until they die or five minutes pass.

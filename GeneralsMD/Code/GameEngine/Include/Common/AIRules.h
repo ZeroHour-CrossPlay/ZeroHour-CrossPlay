@@ -346,5 +346,12 @@ enum AIRules
 	// the enemy in its reach it destroys the most value of per second: price times the share of health its weapons
 	// take after armor, a quarter more for long-range units and for units shooting at our buildings.
 	AI_RULES_TARGET_CHOICE,
-	AI_RULES_CURRENT = AI_RULES_TARGET_CHOICE
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: against EA's Hard AI our army won its fights but lost 29 buildings
+	// a game before minute 20, two thirds of their value to tanks: defenses, factories and power plants 270-580 from
+	// the base center. The AI only came home when enemies outweighed it at the center itself or threatened its supply
+	// buildings and workers; in 30% of the losses none of its ground units stood near. Now the building tells the AI
+	// who hit it, and within half a second the nearest home units, and any of ours within 1500, go for that attacker:
+	// enough of them to outweigh the enemy force there by half again.
+	AI_RULES_DEFEND_BUILDINGS,
+	AI_RULES_CURRENT = AI_RULES_DEFEND_BUILDINGS
 };

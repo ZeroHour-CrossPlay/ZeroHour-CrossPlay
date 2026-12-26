@@ -559,6 +559,8 @@ void AIPlayer::doTactics()
 		.assemble = assemble,
 	};
 	commandTeams(scan);
+	if (TheGameLogic->followsAIRules(AI_RULES_DEFEND_BUILDINGS))
+		defendBuildings();
 	if (TheGameLogic->followsAIRules(AI_RULES_TARGET_CHOICE))
 		chooseTargets();
 

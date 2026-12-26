@@ -46,6 +46,7 @@
 #include "GameClient/ParticleSys.h"
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/AIPlayer.h"
 #include "GameLogic/Armor.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
@@ -621,6 +622,11 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 
 				d->onDamage( damageInfo );
 			}
+			// GeneralsX @feature ClaudeCode 26/12/2026 Janis: a computer player hears at once which enemy hits its buildings.
+			Player *owner = obj->getControllingPlayer();
+			if( obj->isKindOf( KINDOF_STRUCTURE ) && m_currentHealth > 0.0f && owner && owner->getComputerController() &&
+				damageInfo->in.m_sourceID != INVALID_ID )
+				owner->getComputerController()->onBuildingHit( obj, damageInfo->in.m_sourceID );
 		}
 
 		if (m_curDamageState != oldState)

@@ -155,3 +155,140 @@ void AIPlayer::chooseTargets()
 			else
 				++it;
 }
+
+// Called from the building's body as it loses health: keeps the latest hit of each attacker for defendBuildings.
+void AIPlayer::onBuildingHit(Object *building, ObjectID attacker)
+{
+	if (!TheGameLogic->followsAIRules(AI_RULES_DEFEND_BUILDINGS) || !isMaverickAI())
+		return;
+	const UnsignedInt now = TheGameLogic->getFrame();
+	for (size_t i = 0; i < m_buildingHits.size(); ++i)
+		if (m_buildingHits[i].attacker == attacker)
+		{
+			m_buildingHits[i].building = building->getID();
+			m_buildingHits[i].frame = now;
+			return;
+		}
+	if (m_buildingHits.size() < 32)
+	{
+		BuildingHit hit = { attacker, building->getID(), now };
+		m_buildingHits.push_back(hit);
+	}
+}
+
+// GeneralsX @feature ClaudeCode 26/12/2026 Janis: an enemy shooting at our buildings is met by the units at home and
+// those of ours nearby, nearest first, until they outweigh the enemy force around it by half again. A unit already
+// shooting at another unit keeps fighting; one sent goes for that attacker (or to the building, if the attacker
+// cannot be seen) and is not sent again for five seconds.
+void AIPlayer::defendBuildings()
+{
+	const UnsignedInt now = TheGameLogic->getFrame();
+	const Int me = m_player->getPlayerIndex();
+	for (size_t i = 0; i < m_buildingHits.size();)
+	{
+		const BuildingHit &hit = m_buildingHits[i];
+		Object *attacker = TheGameLogic->findObjectByID(hit.attacker);
+		Object *building = TheGameLogic->findObjectByID(hit.building);
+		if (now - hit.frame > 4u * LOGICFRAMES_PER_SECOND || !attacker || attacker->isEffectivelyDead() || !building ||
+		    building->isEffectivelyDead() || m_player->getRelationship(attacker->getTeam()) != ENEMIES)
+		{
+			m_buildingHits.erase(m_buildingHits.begin() + i);
+			continue;
+		}
+		++i;
+	}
+	for (size_t h = 0; h < m_buildingHits.size(); ++h)
+	{
+		Object *attacker = TheGameLogic->findObjectByID(m_buildingHits[h].attacker);
+		Object *building = TheGameLogic->findObjectByID(m_buildingHits[h].building);
+		const Bool seen = maverickKnowsAbout(attacker, me);
+		// Jets strike and leave: only a helicopter or plane in sight is worth meeting, by units that can hit it.
+		const Bool flying = attacker->isKindOf(KINDOF_AIRCRAFT);
+		if (flying && !seen)
+			continue;
+		const Coord3D &at = seen ? *attacker->getPosition() : *building->getPosition();
+		Real ours = 0.0f, theirs = 0.0f;
+		localGroundPower(m_player, at, 450.0f, &ours, &theirs);
+		if (theirs <= 0.0f)
+			theirs = Real(max(100, attacker->getTemplate()->friend_getBuildCost()));
+		// Those already on it count toward the force.
+		Real sent = 0.0f;
+		Object *pick[64];
+		Real pickSqr[64];
+		Int picks = 0;
+		for (Object *unit = TheGameLogic->getFirstObject(); unit; unit = unit->getNextObject())
+		{
+			if (unit->getControllingPlayer() != m_player || unit->isEffectivelyDead() || unit->isContained() ||
+			    unit->isKindOf(KINDOF_STRUCTURE) || unit->isKindOf(KINDOF_AIRCRAFT) || unit->isKindOf(KINDOF_DOZER) ||
+			    unit->isKindOf(KINDOF_HARVESTER) || unit->isKindOf(KINDOF_DRONE) || !unit->isKindOf(KINDOF_CAN_ATTACK) ||
+			    !unit->isAbleToAttack() || maverickIsBound(unit) || !unit->getAI())
+				continue;
+			const ObjectID id = unit->getID();
+			if (id == m_capturerID || id == m_hijackerID || id == m_scoutID[0] || id == m_scoutID[1])
+				continue;
+			const BodyModuleInterface *body = unit->getBodyModule();
+			const Real worth = Real(max(100, unit->getTemplate()->friend_getBuildCost())) *
+			    (body && body->getMaxHealth() > 0.0f ? body->getHealth() / body->getMaxHealth() : 1.0f);
+			const Object *victim = unit->getAI()->getCurrentVictim();
+			if (victim == attacker)
+			{
+				sent += worth;
+				continue;
+			}
+			std::map<ObjectID, UnsignedInt>::iterator last = m_defenderSent.find(id);
+			if (last != m_defenderSent.end() && now - last->second < 5u * LOGICFRAMES_PER_SECOND)
+				continue;
+			if (victim && !victim->isKindOf(KINDOF_STRUCTURE))
+				continue;
+			const Real dSqr = wingDist(*unit->getPosition(), at);
+			const Bool home = wingDist(*unit->getPosition(), m_baseCenter) <= sqr(m_baseRadius * 2.5f);
+			if ((!home && dSqr > sqr(1500.0f)) ||
+			    (seen && unit->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, attacker, CMD_FROM_AI) < ATTACKRESULT_POSSIBLE_AFTER_MOVING) ||
+			    (flying && !maverickTemplateCanAttackAir(unit->getTemplate())))
+				continue;
+			// Keep the 64 nearest.
+			Int slot = picks < 64 ? picks++ : -1;
+			if (slot < 0)
+			{
+				slot = 0;
+				for (Int k = 1; k < 64; ++k)
+					if (pickSqr[k] > pickSqr[slot])
+						slot = k;
+				if (pickSqr[slot] <= dSqr)
+					continue;
+			}
+			pick[slot] = unit;
+			pickSqr[slot] = dSqr;
+		}
+		Int ordered = 0;
+		while (sent < 1.5f * theirs && picks > 0)
+		{
+			Int nearest = 0;
+			for (Int k = 1; k < picks; ++k)
+				if (pickSqr[k] < pickSqr[nearest])
+					nearest = k;
+			Object *unit = pick[nearest];
+			pick[nearest] = pick[--picks];
+			pickSqr[nearest] = pickSqr[picks];
+			if (seen)
+				unit->getAI()->aiAttackObject(attacker, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
+			else
+				unit->getAI()->aiAttackMoveToPosition(building->getPosition(), NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
+			m_defenderSent[unit->getID()] = now;
+			m_targetSwitched[unit->getID()] = now;
+			const BodyModuleInterface *body = unit->getBodyModule();
+			sent += Real(max(100, unit->getTemplate()->friend_getBuildCost())) *
+			    (body && body->getMaxHealth() > 0.0f ? body->getHealth() / body->getMaxHealth() : 1.0f);
+			++ordered;
+		}
+		if (ordered && TheGlobalData->m_aiTrace)
+			printf("GX_DEFEND %u %d %d %s %d %s %d %d %.0f %.0f\n", now, me, int(attacker->getID()), attacker->getTemplate()->getName().str(),
+			       int(building->getID()), building->getTemplate()->getName().str(), ordered, int(seen), sent, theirs);
+	}
+	if (m_defenderSent.size() > 256)
+		for (std::map<ObjectID, UnsignedInt>::iterator it = m_defenderSent.begin(); it != m_defenderSent.end();)
+			if (now - it->second > 30u * LOGICFRAMES_PER_SECOND)
+				m_defenderSent.erase(it++);
+			else
+				++it;
+}
