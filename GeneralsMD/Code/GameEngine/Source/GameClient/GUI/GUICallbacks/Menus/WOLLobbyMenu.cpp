@@ -350,8 +350,6 @@ static void listedLobbyTooltip(GameWindow *window, WinInstanceData *instData, Un
 		UnicodeString name;
 		if (slot.state == SLOT_PLAYER)
 			name = NGMP::UTF8ToUnicode(slot.name);
-		else if (slot.state == SLOT_MAVERICK_AI)
-			name = L"Maverick Army or Rush AI"; // The server knows both as Maverick.
 		else
 			name = AISlotName(static_cast<SlotState>(slot.state), TRUE);
 		if (name.isEmpty())

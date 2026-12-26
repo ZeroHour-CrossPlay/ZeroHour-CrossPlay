@@ -3183,41 +3183,6 @@ Bool handleGameSetupSlashCommands(UnicodeString uText)
 #endif
 		return TRUE; // was a slash command
 	}
-#if defined(SAGE_USE_NGMP)
-	else if (token == "help" || token == "commands")
-	{
-		GadgetListBoxAddEntryText(listboxGameSetupChat, UnicodeString(L"The following commands are available:"), GameSpyColor[GSCOLOR_CHAT_NORMAL], -1, -1);
-		GadgetListBoxAddEntryText(listboxGameSetupChat, UnicodeString(L"/friendsonly - Sets the lobby to only be joinable by friends"), GameSpyColor[GSCOLOR_CHAT_NORMAL], -1, -1);
-		GadgetListBoxAddEntryText(listboxGameSetupChat, UnicodeString(L"/public - Sets the lobby to be joinable by anyone"), GameSpyColor[GSCOLOR_CHAT_NORMAL], -1, -1);
-		return TRUE; // was a slash command
-	}
-	else if (token == "friendsonly")
-	{
-		NGMP_OnlineServices_LobbyInterface* pLobbyInterface = NGMP_OnlineServicesManager::GetInterface<NGMP_OnlineServices_LobbyInterface>();
-		if (pLobbyInterface != nullptr && pLobbyInterface->IsInLobby())
-		{
-			if (pLobbyInterface->IsHost())
-			{
-				GadgetListBoxAddEntryText(listboxGameSetupChat, UnicodeString(L"This lobby is now only open to friends. Use /public to make it open to the public."), GameMakeColor(255, 194, 15, 255), -1, -1);
-				pLobbyInterface->SetJoinability(ELobbyJoinability::LobbyJoinability_FriendsOnly);
-			}
-		}
-		return TRUE; // was a slash command
-	}
-	else if (token == "public")
-	{
-		NGMP_OnlineServices_LobbyInterface* pLobbyInterface = NGMP_OnlineServicesManager::GetInterface<NGMP_OnlineServices_LobbyInterface>();
-		if (pLobbyInterface != nullptr && pLobbyInterface->IsInLobby())
-		{
-			if (pLobbyInterface->IsHost())
-			{
-				GadgetListBoxAddEntryText(listboxGameSetupChat, UnicodeString(L"This lobby is now only open to the public. Use /friendsonly to make it open to friends only."), GameMakeColor(255, 194, 15, 255), -1, -1);
-				pLobbyInterface->SetJoinability(ELobbyJoinability::LobbyJoinability_Public);
-			}
-		}
-		return TRUE; // was a slash command
-	}
-#endif
 #if defined(RTS_DEBUG)
 	else if (token == "slots")
 	{
@@ -3382,9 +3347,7 @@ WindowMsgHandledType WOLGameSetupMenuSystem( GameWindow *window, UnsignedInt msg
 								  if (pLobbyInterface != nullptr)
 								  {
 									  pLobbyInterface->UpdateCurrentLobby_KickUser(0, name);
-									  if (TheNGMPGame)
-										  TheNGMPGame->setRushSlot(i, selectedState == SLOT_RUSH_AI);
-									  pLobbyInterface->UpdateCurrentLobby_SetSlotState(i, NGMPGame::serviceSlotState(selectedState));
+									  pLobbyInterface->UpdateCurrentLobby_SetSlotState(i, static_cast<uint16_t>(selectedState));
 								  }
 #endif
 								  WOLDisplaySlotList();
@@ -3406,9 +3369,7 @@ WindowMsgHandledType WOLGameSetupMenuSystem( GameWindow *window, UnsignedInt msg
 #if defined(SAGE_USE_NGMP)
 								  if (pLobbyInterface != nullptr)
 								  {
-									  if (TheNGMPGame)
-										  TheNGMPGame->setRushSlot(i, selectedState == SLOT_RUSH_AI);
-									  pLobbyInterface->UpdateCurrentLobby_SetSlotState(i, NGMPGame::serviceSlotState(selectedState));
+									  pLobbyInterface->UpdateCurrentLobby_SetSlotState(i, static_cast<uint16_t>(selectedState));
 								  }
 #endif
 								  WOLDisplaySlotList();

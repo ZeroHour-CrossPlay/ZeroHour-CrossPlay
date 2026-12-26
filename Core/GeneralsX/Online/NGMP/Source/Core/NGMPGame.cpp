@@ -261,12 +261,7 @@ void NGMPGame::UpdateSlotsFromCurrentLobby()
 			// The service can return stale defaults for custom AIs. GameSlot retains
 			// selections across AI changes. Peers receive the host's complete revision below.
 			const Bool keepSettings = bIsAI && slot->isAI() && (amIHost() || m_lobbyRulesRevision);
-			SlotState state = (SlotState)pLobbyMember.m_SlotState;
-			if (state == SLOT_PLAYER)
-				m_rushSlots[pLobbyMember.m_SlotIndex] = FALSE;
-			else if (state == SLOT_MAVERICK_AI && m_rushSlots[pLobbyMember.m_SlotIndex])
-				state = SLOT_RUSH_AI;
-			slot->setState(state, uName, pLobbyMember.m_SlotIndex);
+			slot->setState((SlotState)pLobbyMember.m_SlotState, uName, pLobbyMember.m_SlotIndex);
 			if (!keepSettings)
 			{
 				slot->setColor(pLobbyMember.color);
@@ -370,7 +365,6 @@ void NGMPGame::resetLobbyRules()
 	m_lobbyRulesAcknowledgements.clear();
 	m_versionChecks.clear();
 	setNoRushMinutes(0);
-	std::fill(std::begin(m_rushSlots), std::end(m_rushSlots), FALSE);
 }
 
 // State zero identifies non-AI slots. Add one to encode Random / None as zero.
@@ -400,23 +394,16 @@ Bool NGMPGame::applyAISettings(const uint8_t *settings, Bool &changed)
 	for (Int i = 0; i < MAX_SLOTS; ++i)
 	{
 		const auto p = settings + i * aiStride;
-		// The service stores a Rush AI as Maverick: either one agrees with it.
-		const auto maverickOrRush = [](uint8_t state) { return state == SLOT_MAVERICK_AI || state == SLOT_RUSH_AI; };
-		const Bool sameArmy = p[0] == current[i * aiStride] || (maverickOrRush(p[0]) && maverickOrRush(current[i * aiStride]));
-		if (!sameArmy || p[1] > MAX_SLOTS / 2 || p[2] > TheMultiplayerSettings->getNumColors() ||
+		if (p[0] != current[i * aiStride] || p[1] > MAX_SLOTS / 2 || p[2] > TheMultiplayerSettings->getNumColors() ||
 		    p[3] > ThePlayerTemplateStore->getPlayerTemplateCount() || p[4] > MAX_SLOTS || p[5] > 1)
 			return FALSE;
 	}
 	for (Int i = 0; i < MAX_SLOTS; ++i)
 	{
 		const auto p = settings + i * aiStride;
-		if (m_Slots[i].isAI())
-			m_rushSlots[i] = p[0] == SLOT_RUSH_AI;
 		if (!p[0] || !std::memcmp(p, current.data() + i * aiStride, aiStride))
 			continue;
 		auto &slot = m_Slots[i];
-		if (slot.getState() != p[0])
-			slot.setState(static_cast<SlotState>(p[0]), slot.getName(), slot.getIP());
 		slot.setTeamNumber(p[1] - 1);
 		slot.setColor(p[2] - 1);
 		slot.setPlayerTemplate(p[3] - 1);

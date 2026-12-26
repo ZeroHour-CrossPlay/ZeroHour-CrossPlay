@@ -77,12 +77,6 @@ enum class EJoinLobbyResult
 	JoinLobbyResult_AnticheatMismatch
 };
 
-enum class ELobbyJoinability
-{
-	LobbyJoinability_Public,
-	LobbyJoinability_FriendsOnly,
-};
-
 class NGMP_OnlineServices_LobbyInterface
 {
 public:
@@ -158,7 +152,6 @@ public:
 	bool IsHost();
 	bool IsInLobby() const { return m_CurrentLobby.lobbyID != -1; }
 	uint64_t GetCurrentMatchID() const { return m_CurrentLobby.match_id; }
-	void SetJoinability(ELobbyJoinability joinability) {}
 
 	int64_t GetCurrentLobbyOwnerID() const { return m_CurrentLobby.owner; }
 
