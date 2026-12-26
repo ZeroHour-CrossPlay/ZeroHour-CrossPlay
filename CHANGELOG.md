@@ -2,6 +2,16 @@
 
 Changes in released versions, newest first. The notes of the next release are in [.github/fork-release-notes.md](.github/fork-release-notes.md).
 
+## 1.6.19
+
+- When the host pauses a match, everyone sees a countdown. After resuming, the match continues after 3 seconds.
+- The host can pause for up to 5 minutes, or 2 minutes in online lobbies without a password. Choose 2, 5, or 10 minutes under "Longest pause as host" in the CrossPlay options (Gameplay).
+- The online lobby lists running games in gray below the open ones, with the time since they started. Hold the mouse over a game to see its players.
+- **Tooltips are back:** hold the mouse over a unit to see its name and owner, or over a supply pile to see the money left in it. On a touchscreen, hold a finger on it.
+- The lobby list and match pages tell Rush AI and Maverick AI apart.
+- Windows: the game no longer starts with a small window before it goes fullscreen, and it moves back when it ends up between two screens.
+- Android: a long pause by the host no longer stops the match on a locked phone.
+
 ## 1.6.18
 
 - A lost connection to the online server comes back on its own, in the lobby and during a match.
