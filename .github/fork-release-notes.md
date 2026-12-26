@@ -14,6 +14,7 @@ All players need this release, otherwise matches with AI players go out of sync.
 - AI players with bonus money no longer sell their whole base in the first minute.
 - Matches with only AI players no longer crash when an AI has no enemy left.
 - First version for Android phones and tablets, with touch controls. "Copy to phone" in the CrossPlay options shows a QR code: scan it with the phone, and the game files are copied over the local network. A match goes on for three minutes while the phone is locked or another app is in front.
+- Messages in the online lobby appear once instead of twice.
 - The CrossPlay options also open when the game is installed in a folder of its own.
 
 Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/blob/main/CHANGELOG.md)
