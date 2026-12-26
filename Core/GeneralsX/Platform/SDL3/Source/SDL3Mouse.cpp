@@ -30,6 +30,7 @@
 
 // GeneralsX @bugfix BenderAI 13/02/2026 Fix include path (fighter19 pattern)
 #include "SDL3Platform/SDL3Mouse.h"
+#include "Platform/PlatformMobile.h"
 #include <cstdio>
 #include <cstring>
 #include <cmath>
@@ -519,7 +520,13 @@ void SDL3Mouse::draw(void)
 	setCursor(m_currentCursor);
 
 	drawCursorText();
-	if (m_visible)
+#if GX_MOBILE
+	// The cursor stays where the last tap was, and its tooltip would cover that place.
+	const bool showTooltip = GeneralsX::Platform::Mobile::isHoldingFinger();
+#else
+	const bool showTooltip = true;
+#endif
+	if (m_visible && showTooltip)
 		drawTooltip();
 }
 

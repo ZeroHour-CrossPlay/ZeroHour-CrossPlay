@@ -20,7 +20,7 @@
 //
 //   tap                    left click: select, give an order, press a button; skips the intro videos
 //   drag                   selection box, sliders
-//   hold                   right click: deselect
+//   hold                   right click: deselect; shows the tooltip
 //   tap with two fingers   right click
 //   drag with two fingers  move the camera
 //   pinch                  zoom
@@ -328,6 +328,11 @@ void handleTouchEvent(SDL3Mouse *mouse, SDL_Window *window, const SDL_Event &eve
 		default:
 			break;
 	}
+}
+
+bool isHoldingFinger()
+{
+	return (s_phase == Phase::Pending || s_phase == Phase::Held) && SDL_GetTicks() - s_downTicks >= TAP_MS;
 }
 
 // Every frame: a finger that does not move sends no events.

@@ -78,6 +78,9 @@ unsigned int getResumeCount();
 void handleTouchEvent(SDL3Mouse *mouse, SDL_Window *window, const SDL_Event &event);
 void updateTouch(SDL3Mouse *mouse, SDL_Window *window);
 
+// One finger rests on the screen for longer than a tap.
+bool isHoldingFinger();
+
 } // namespace Mobile
 } // namespace Platform
 } // namespace GeneralsX
