@@ -701,6 +701,21 @@ protected:
 	CounterNeeds counterNeeds() const;
 	Int m_wavesHeld = 0;	///< clock waves held back in a row for being too weak
 	UnsignedInt m_waveHeldFrame = 0;
+	// Not saved: the last attack wave and what it achieved, for the size of the next.
+	struct WaveRecord { UnsignedInt frame = 0; UnsignedInt contact = 0; Real sent = 0.0f; Real killed = 0.0f; Int count = 0; ObjectID members[64] = {}; Bool judged = TRUE; };
+	WaveRecord m_lastWave;
+	Real m_waveNeed = 0.0f;	///< value the next wave waits for, until m_waveNeedUntil
+	UnsignedInt m_waveNeedUntil = 0;
+	void recordWave(Object *const *units, Int from, Int to);
+	void addToWave(const Object *unit, UnsignedInt now);
+	void judgeWave(UnsignedInt now);
+	Bool waveBigEnough(Object *const *units, Int from, Int to, UnsignedInt now);
+	Bool isAttackTeam(Team *team) const;
+	Bool holdAttackTeam(Team *team);
+	void startedAttackTeam(Team *team);
+public:
+	void onEnemyKilled(const Object *killer, const Object *victim);	///< called when one of our units kills an enemy
+protected:
 	void doRetreats();
 	void doCapture();
 	void doHijack();

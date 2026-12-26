@@ -358,5 +358,11 @@ enum AIRules
 	// and Quads would die together. The AI now does the same with the anti-air units waiting in its network, and from
 	// this rule on, units sent against an attacker they cannot see go to where its shots come from, not to the building.
 	AI_RULES_TUNNEL_ANTI_AIR,
-	AI_RULES_CURRENT = AI_RULES_TUNNEL_ANTI_AIR
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: people who beat EA's Hard AI make each attack wave bigger than the
+	// last: 1.4 times after one that went well, 1.6 times after one that went badly, and wait longer after a bad one.
+	// Our waves stayed at five units the whole game, and the one after a good wave was smaller. Now the AI judges each
+	// wave by what its units destroyed against what they lost; after a bad one the next goes only with 1.5 times the
+	// value (at most 150 s of waiting), after a good one with 1.2 times (at most 60 s).
+	AI_RULES_WAVES_FROM_RESULTS,
+	AI_RULES_CURRENT = AI_RULES_WAVES_FROM_RESULTS
 };

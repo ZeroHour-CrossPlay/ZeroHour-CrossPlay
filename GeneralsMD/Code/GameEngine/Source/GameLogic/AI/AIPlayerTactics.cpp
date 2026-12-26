@@ -563,6 +563,8 @@ void AIPlayer::doTactics()
 		defendBuildings();
 	if (TheGameLogic->followsAIRules(AI_RULES_TARGET_CHOICE))
 		chooseTargets();
+	if (TheGameLogic->followsAIRules(AI_RULES_WAVES_FROM_RESULTS))
+		judgeWave(now);
 
 	// GeneralsX @feature fbraz3 01/12/2026 Coordinated early rush & 70/30 balanced attack waves keeping home defense reserve
 	const Bool rushOpening = isRushAI() && now < 180u*LOGICFRAMES_PER_SECOND &&
@@ -722,7 +724,9 @@ void AIPlayer::doTactics()
 			const Bool earlyRush = (now < (UnsignedInt)(300 * LOGICFRAMES_PER_SECOND));
 			const Int minWave = push ? 4 : (joint || rushOpening) ? 2 : (earlyRush ? 3 : 5);
 			const Int reserveCount = joint ? numAvail / 4 : earlyRush ? ((numAvail >= 4) ? 1 : 0) : max<Int>( 2, (numAvail * 3) / 10 );
-			if( numAvail - reserveCount >= minWave )
+			// From the waves-from-results rule on, a wave after a bad one waits until it is bigger (see AIPlayerWaves.cpp).
+			if( numAvail - reserveCount >= minWave && (push || joint || !TheGameLogic->followsAIRules( AI_RULES_WAVES_FROM_RESULTS ) ||
+			    waveBigEnough( availUnits, reserveCount, numAvail, now )) )
 			{
 				for( Int i = 1; i < numAvail; ++i )
 				{
@@ -852,6 +856,8 @@ void AIPlayer::doTactics()
 				m_strategy = push ? "Joining ally" : joint ? "Joint attack" : (rushOpening ? "Raiding economy" : "Attacking");
 				m_maverickLastRushFrame = now;
 				m_wavesHeld = 0;
+				if( !push && !joint && TheGameLogic->followsAIRules( AI_RULES_WAVES_FROM_RESULTS ) )
+					recordWave( availUnits, reserveCount, numAvail );
 			}
 		}
 	}

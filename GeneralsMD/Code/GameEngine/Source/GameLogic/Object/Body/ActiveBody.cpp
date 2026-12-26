@@ -678,6 +678,10 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 			if( damager )
 			{
 				damager->scoreTheKill( obj );
+				// GeneralsX @feature ClaudeCode 26/12/2026 Janis: a computer player counts what its attack waves destroy.
+				Player *killer = damager->getControllingPlayer();
+				if( killer && killer->getComputerController() )
+					killer->getComputerController()->onEnemyKilled( damager, obj );
 			}
 
 			obj->onDie( damageInfo );

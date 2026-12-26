@@ -3293,6 +3293,10 @@ void AIPlayer::checkReadyTeams()
 				}
 			}
 			if (timeExpired) allIdle = true;
+			// GeneralsX @feature ClaudeCode 26/12/2026 Janis: after a bad attack the next waits until it is bigger.
+			if (allIdle && !team->m_reinforcement && isMaverickAI() && TheGameLogic->followsAIRules(AI_RULES_WAVES_FROM_RESULTS) &&
+			    holdAttackTeam(team->m_team))
+				continue;
 			if (allIdle) {
 				if (!team->m_sentToStartLocation) {
 					team->m_sentToStartLocation = true;
@@ -3332,6 +3336,8 @@ void AIPlayer::checkReadyTeams()
 				} else {
 					// mark our completed team as "active" - this will invoke any OnCreate scripts, etc.
 					team->m_team->setActive();
+					if (isMaverickAI() && TheGameLogic->followsAIRules(AI_RULES_WAVES_FROM_RESULTS))
+						startedAttackTeam(team->m_team);
 					if (isSkirmishAI()) {
 						TheScriptEngine->clearTeamFlags();
 					}
