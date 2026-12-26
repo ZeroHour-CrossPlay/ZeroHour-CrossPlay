@@ -74,6 +74,11 @@ struct NGMPEvent {
     uint64_t generation = 0;
 };
 
+struct NGMPLobbySlot {
+    std::string name; // empty for an AI player
+    int state = 0;    // SlotState
+};
+
 struct NGMPLobby {
     int64_t id = -1;
     std::string name;
@@ -85,6 +90,7 @@ struct NGMPLobby {
     bool hasPassword = false;
     int anticheatID = -1;
     int secondsRunning = -1; // -1 while the lobby is open
+    std::vector<NGMPLobbySlot> slots;
     bool isRunning() const { return secondsRunning >= 0; }
 };
 

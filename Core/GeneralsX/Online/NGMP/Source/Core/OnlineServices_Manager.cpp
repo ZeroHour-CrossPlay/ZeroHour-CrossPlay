@@ -521,6 +521,18 @@ std::vector<NGMPEvent> NGMP_OnlineServicesManager::pollEvents() {
     return events;
 }
 
+static std::vector<NGMPLobbySlot> parseLobbySlots(const json& lobby) {
+    std::vector<NGMPLobbySlot> slots;
+    if (lobby.contains("Members") && lobby["Members"].is_array()) {
+        for (const auto& member : lobby["Members"]) {
+            if (member.is_object()) {
+                slots.push_back({ member.value("DisplayName", std::string()), member.value("SlotState", 0) });
+            }
+        }
+    }
+    return slots;
+}
+
 void NGMP_OnlineServicesManager::requestLobbyListAsync() {
     if (m_lobbyRequestInFlight.exchange(true)) {
         fprintf(stderr, "[NGMP] Lobby request already in flight, ignoring duplicate\n");
@@ -624,6 +636,7 @@ void NGMP_OnlineServicesManager::requestLobbyListAsync() {
                         } else if (item.contains("anticheat_id") && item["anticheat_id"].is_number()) {
                             lobby.anticheatID = item["anticheat_id"].get<int>();
                         }
+                        lobby.slots = parseLobbySlots(item);
                         lobbies.push_back(lobby);
                     }
                 }
@@ -637,6 +650,7 @@ void NGMP_OnlineServicesManager::requestLobbyListAsync() {
                         match.maxPlayers = item.value("MaxPlayers", 0);
                         match.hasPassword = item.value("IsPassworded", false);
                         match.secondsRunning = std::max(0, item.value("SecondsRunning", 0));
+                        match.slots = parseLobbySlots(item);
                         lobbies.push_back(match);
                     }
                 }

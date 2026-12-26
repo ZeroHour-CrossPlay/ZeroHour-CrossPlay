@@ -322,6 +322,47 @@ void SetLobbyAttemptHostJoin(Bool start)
 
 static UnicodeString FormatPlayerNameWithOSIcon(const AsciiString& rawName);
 
+#if defined(SAGE_USE_NGMP)
+static const NGMPLobby *findListedLobby(Int id)
+{
+	for (const NGMPLobby &lobby : NGMP_OnlineServicesManager::getInstance().getLobbies())
+	{
+		if (lobby.id == static_cast<int64_t>(id))
+			return &lobby;
+	}
+	return nullptr;
+}
+
+static void listedLobbyTooltip(GameWindow *window, WinInstanceData *instData, UnsignedInt mouse)
+{
+	Int row, col;
+	GadgetListBoxGetEntryBasedOnXY(window, LOLONGTOSHORT(mouse), HILONGTOSHORT(mouse), row, col);
+	const NGMPLobby *lobby = row >= 0 ? findListedLobby((Int)(intptr_t)GadgetListBoxGetItemData(window, row, 0)) : nullptr;
+	if (!lobby)
+	{
+		TheMouse->setCursorTooltip(UnicodeString::TheEmptyString);
+		return;
+	}
+
+	UnicodeString tooltip = NGMP::UTF8ToUnicode(lobby->name);
+	for (const NGMPLobbySlot &slot : lobby->slots)
+	{
+		UnicodeString name;
+		if (slot.state == SLOT_PLAYER)
+			name = NGMP::UTF8ToUnicode(slot.name);
+		else if (slot.state == SLOT_MAVERICK_AI)
+			name = L"Maverick Army or Rush AI"; // The server knows both as Maverick.
+		else
+			name = AISlotName(static_cast<SlotState>(slot.state), TRUE);
+		if (name.isEmpty())
+			continue;
+		tooltip.concat(L'\n');
+		tooltip.concat(name);
+	}
+	TheMouse->setCursorTooltip(tooltip, 10, nullptr, 2.0f);
+}
+#endif
+
 static void playerTooltip(GameWindow *window,
 													WinInstanceData *instData,
 													UnsignedInt mouse)
@@ -1144,6 +1185,9 @@ void WOLLobbyMenuInit( WindowLayout *layout, void *userData )
 	}
 
 	GrabWindowInfo();
+#if defined(SAGE_USE_NGMP)
+	GetGameListBox()->winSetTooltipFunc(listedLobbyTooltip);
+#endif
 
 	// animate controls
 //	TheShell->registerWithAnimateManager(parent, WIN_ANIMATION_SLIDE_TOP, TRUE);
@@ -1388,16 +1432,6 @@ void refreshPlayerList( Bool forceRefresh )
 		}
 }
 #if defined(SAGE_USE_NGMP)
-static const NGMPLobby *findListedLobby(Int id)
-{
-	for (const NGMPLobby &lobby : NGMP_OnlineServicesManager::getInstance().getLobbies())
-	{
-		if (lobby.id == static_cast<int64_t>(id))
-			return &lobby;
-	}
-	return nullptr;
-}
-
 static void RefreshNGMPGameListBoxes(const std::vector<NGMPLobby>& lobbies)
 {
 	GameWindow *win = GetGameListBox();
