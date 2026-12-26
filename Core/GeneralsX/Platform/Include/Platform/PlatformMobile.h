@@ -44,6 +44,7 @@
 struct SDL_Window;
 union SDL_Event;
 class SDL3Mouse;
+class GameWindow;
 
 namespace GeneralsX
 {
@@ -80,6 +81,9 @@ void updateTouch(SDL3Mouse *mouse, SDL_Window *window);
 
 // One finger rests on the screen for longer than a tap.
 bool isHoldingFinger();
+
+// The row that gets selected when the finger leaves the list, or -1.
+int getRowUnderFinger(GameWindow *list);
 
 } // namespace Mobile
 } // namespace Platform

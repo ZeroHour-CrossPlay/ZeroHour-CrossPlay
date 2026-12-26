@@ -53,6 +53,7 @@
 #include "GameClient/GadgetListBox.h"
 #include "W3DDevice/GameClient/W3DGadget.h"
 #include "W3DDevice/GameClient/W3DDisplay.h"
+#include "Platform/PlatformMobile.h"
 
 // DEFINES ////////////////////////////////////////////////////////////////////
 
@@ -212,6 +213,12 @@ static void drawListBoxText( GameWindow *window, WinInstanceData *instData,
 
 	drawY = y - list->displayPos;
 
+#if GX_MOBILE
+	const Int rowUnderFinger = GeneralsX::Platform::Mobile::getRowUnderFinger( window );
+#else
+	const Int rowUnderFinger = -1;
+#endif
+
 	for( i = 0; ; i++ )
 	{
 
@@ -250,9 +257,11 @@ static void drawListBoxText( GameWindow *window, WinInstanceData *instData,
 		}
 		else
 		{
-			if( i == list->selectPos )
+			if( i == list->selectPos && rowUnderFinger < 0 )
 				selected = TRUE;
 		}
+		if( i == rowUnderFinger )
+			selected = TRUE;
 
 		// this item is selected, draw the selection color or image
 		if( selected )

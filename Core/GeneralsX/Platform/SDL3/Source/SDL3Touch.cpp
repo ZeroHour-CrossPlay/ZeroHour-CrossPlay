@@ -19,7 +19,7 @@
 // SDL3Touch.cpp - touch controls
 //
 //   tap                    left click: select, give an order, press a button; skips the intro videos
-//   drag                   selection box, sliders
+//   drag                   selection box, sliders; in a list, highlight the row under the finger and select it at the end
 //   hold                   right click: deselect; shows the tooltip
 //   tap with two fingers   right click
 //   drag with two fingers  move the camera; in menus and over a list, scroll
@@ -39,6 +39,7 @@
 #include "Common/GlobalData.h"
 #include "GameClient/Display.h"
 #include "GameClient/Gadget.h"
+#include "GameClient/GadgetListBox.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
@@ -64,6 +65,7 @@ enum class Phase
 	Idle,
 	Pending,     // One finger is down, nothing was sent but the cursor position
 	Dragging,    // Left button held
+	ChoosingRow, // One finger is on a list, the row under it gets selected when the finger goes
 	Held,        // Right click was sent, waiting for the finger to go
 	TwoFingers,  // Camera, or a two finger tap
 	Swallow      // Three fingers, waiting for all of them to go
@@ -97,6 +99,9 @@ float s_centerY = 0.0f;
 float s_distance = 0.0f;
 bool s_moved = false;
 bool s_scrolling = false;
+GameWindow *s_list = nullptr;
+bool s_sentRightClick = false;
+SDL_Window *s_window = nullptr;
 float s_scrollX = 0.0f;
 float s_scrollY = 0.0f;
 
@@ -190,21 +195,39 @@ void measureTwoFingers(float &centerX, float &centerY, float &distance)
 	distance = SDL_sqrtf(dx * dx + dy * dy);
 }
 
-GameWindow *findWindow(SDL_Window *window, float x, float y)
+bool toDisplay(SDL_Window *window, float x, float y, ICoord2D &position)
 {
 	int windowWidth = 0;
 	int windowHeight = 0;
 	SDL_GetWindowSize(window, &windowWidth, &windowHeight);
-	if (!TheWindowManager || !TheDisplay || windowWidth <= 0 || windowHeight <= 0)
-		return nullptr;
-	return TheWindowManager->getWindowUnderCursor(static_cast<Int>(x * TheDisplay->getWidth() / windowWidth),
-		static_cast<Int>(y * TheDisplay->getHeight() / windowHeight));
+	if (!TheDisplay || windowWidth <= 0 || windowHeight <= 0)
+		return false;
+	position.x = static_cast<Int>(x * TheDisplay->getWidth() / windowWidth);
+	position.y = static_cast<Int>(y * TheDisplay->getHeight() / windowHeight);
+	return true;
+}
+
+GameWindow *findWindow(SDL_Window *window, float x, float y)
+{
+	ICoord2D position;
+	return TheWindowManager && toDisplay(window, x, y, position) ? TheWindowManager->getWindowUnderCursor(position.x, position.y) : nullptr;
+}
+
+bool isList(GameWindow *target)
+{
+	return target && BitIsSet(target->winGetStyle(), GWS_SCROLL_LISTBOX);
+}
+
+bool isDropDownList(GameWindow *list)
+{
+	GameWindow *parent = list->winGetParent();
+	return parent && BitIsSet(parent->winGetStyle(), GWS_COMBO_BOX);
 }
 
 const ListboxData *findList(SDL_Window *window, float x, float y)
 {
 	GameWindow *target = findWindow(window, x, y);
-	return target && BitIsSet(target->winGetStyle(), GWS_SCROLL_LISTBOX) ? static_cast<const ListboxData *>(target->winGetUserData()) : nullptr;
+	return isList(target) ? static_cast<const ListboxData *>(target->winGetUserData()) : nullptr;
 }
 
 // Sends the mouse wheel to where the fingers landed. A step moves a list by one row, so the rows follow the fingers.
@@ -279,6 +302,17 @@ void moveTwoFingers(SDL3Mouse *mouse, SDL_Window *window)
 	s_distance = distance;
 }
 
+// A click on the selected row would deselect it. That is fine for a tap, but not after sliding back to that row.
+void chooseRow(SDL3Mouse *mouse, SDL_Window *window)
+{
+	if (findWindow(window, s_fingers[0].x, s_fingers[0].y) != s_list)
+		return;
+	const ListboxData *list = static_cast<const ListboxData *>(s_list->winGetUserData());
+	const bool wasTap = !s_moved && SDL_GetTicks() - s_downTicks < HOLD_MS;
+	if (wasTap || list->multiSelect || list->forceSelect || getRowUnderFinger(s_list) != list->selectPos)
+		sendTap(mouse, window, s_fingers[0].x, s_fingers[0].y);
+}
+
 Finger *findFinger(SDL_FingerID id)
 {
 	for (Finger &finger : s_fingers)
@@ -315,11 +349,15 @@ void handleTouchEvent(SDL3Mouse *mouse, SDL_Window *window, const SDL_Event &eve
 				s_downX = x;
 				s_downY = y;
 				s_downTicks = SDL_GetTicks();
-				s_phase = Phase::Pending;
+				s_moved = false;
+				s_sentRightClick = false;
+				s_window = window;
+				s_list = findWindow(window, x, y);
+				s_phase = isList(s_list) ? Phase::ChoosingRow : Phase::Pending;
 				// Some menu buttons only take a click after the cursor was over them for a frame.
 				sendMotion(mouse, window, x, y);
 			}
-			else if (s_fingerCount == 2 && (s_phase == Phase::Pending || s_phase == Phase::Dragging))
+			else if (s_fingerCount == 2 && (s_phase == Phase::Pending || s_phase == Phase::Dragging || s_phase == Phase::ChoosingRow))
 			{
 				if (s_phase == Phase::Dragging)
 					sendButton(mouse, window, SDL_BUTTON_LEFT, false, s_fingers[0].x, s_fingers[0].y);
@@ -359,6 +397,11 @@ void handleTouchEvent(SDL3Mouse *mouse, SDL_Window *window, const SDL_Event &eve
 			}
 			else if (s_phase == Phase::Dragging)
 				sendMotion(mouse, window, x, y);
+			else if (s_phase == Phase::ChoosingRow)
+			{
+				s_moved = s_moved || SDL_fabsf(x - s_downX) + SDL_fabsf(y - s_downY) >= radius;
+				sendMotion(mouse, window, x, y);
+			}
 			else if (s_phase == Phase::TwoFingers)
 				moveTwoFingers(mouse, window);
 			break;
@@ -376,6 +419,8 @@ void handleTouchEvent(SDL3Mouse *mouse, SDL_Window *window, const SDL_Event &eve
 			const bool skippedIntro = s_phase == Phase::Pending && !canceled && TheGameClient && TheGameClient->skipCurrentIntroStage();
 			if (s_phase == Phase::Pending && !canceled && !skippedIntro)
 				sendTap(mouse, window, s_downX, s_downY);
+			else if (s_phase == Phase::ChoosingRow && !canceled)
+				chooseRow(mouse, window);
 			else if (s_phase == Phase::Dragging)
 				sendButton(mouse, window, SDL_BUTTON_LEFT, false, x, y);
 			else if (s_phase == Phase::TwoFingers && !s_moved && !canceled && SDL_GetTicks() - s_downTicks <= TAP_MS)
@@ -393,7 +438,18 @@ void handleTouchEvent(SDL3Mouse *mouse, SDL_Window *window, const SDL_Event &eve
 
 bool isHoldingFinger()
 {
-	return (s_phase == Phase::Pending || s_phase == Phase::Held) && SDL_GetTicks() - s_downTicks >= TAP_MS;
+	const bool resting = s_phase == Phase::Pending || s_phase == Phase::Held || (s_phase == Phase::ChoosingRow && !s_moved);
+	return resting && SDL_GetTicks() - s_downTicks >= TAP_MS;
+}
+
+int getRowUnderFinger(GameWindow *list)
+{
+	ICoord2D position;
+	if (s_phase != Phase::ChoosingRow || list != s_list || !toDisplay(s_window, s_fingers[0].x, s_fingers[0].y, position)
+		|| TheWindowManager->getWindowUnderCursor(position.x, position.y) != list)
+		return -1;
+	Int row, column;
+	return GadgetListBoxGetEntryBasedOnXY(list, position.x, position.y, row, column);
 }
 
 // Every frame: a finger that does not move sends no events.
@@ -408,10 +464,24 @@ void updateTouch(SDL3Mouse *mouse, SDL_Window *window)
 		s_fingerCount = 0;
 		return;
 	}
-	if (s_phase == Phase::Pending && mouse && window && SDL_GetTicks() - s_downTicks >= HOLD_MS)
+	if (!mouse || !window)
+		return;
+	const bool held = SDL_GetTicks() - s_downTicks >= HOLD_MS;
+	if (s_phase == Phase::Pending && held)
 	{
 		sendClick(mouse, window, SDL_BUTTON_RIGHT, s_downX, s_downY);
 		s_phase = Phase::Held;
+	}
+	else if (s_phase == Phase::ChoosingRow)
+	{
+		// The list is gone, or the right click opened a player's menu on top of it.
+		if (findWindow(window, s_downX, s_downY) != s_list)
+			s_phase = Phase::Held;
+		else if (held && !s_moved && !s_sentRightClick && !isDropDownList(s_list))
+		{
+			sendClick(mouse, window, SDL_BUTTON_RIGHT, s_downX, s_downY);
+			s_sentRightClick = true;
+		}
 	}
 }
 
