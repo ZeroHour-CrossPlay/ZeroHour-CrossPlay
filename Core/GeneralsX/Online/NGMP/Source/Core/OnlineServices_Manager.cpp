@@ -14,6 +14,7 @@
 #include "Common/Money.h"
 #include "Common/GlobalData.h"
 #include "Common/PlayerList.h"
+#include <algorithm>
 #include <cstdio>
 #include <cinttypes>
 #include <thread>
@@ -624,6 +625,19 @@ void NGMP_OnlineServicesManager::requestLobbyListAsync() {
                             lobby.anticheatID = item["anticheat_id"].get<int>();
                         }
                         lobbies.push_back(lobby);
+                    }
+                }
+                if (jsonList.contains("running_matches") && jsonList["running_matches"].is_array()) {
+                    for (const auto& item : jsonList["running_matches"]) {
+                        NGMPLobby match;
+                        match.id = item.value("LobbyID", int64_t(-1));
+                        match.name = item.value("Name", std::string());
+                        match.mapName = item.value("MapName", std::string());
+                        match.currentPlayers = item.value("NumCurrentPlayers", 0);
+                        match.maxPlayers = item.value("MaxPlayers", 0);
+                        match.hasPassword = item.value("IsPassworded", false);
+                        match.secondsRunning = std::max(0, item.value("SecondsRunning", 0));
+                        lobbies.push_back(match);
                     }
                 }
 

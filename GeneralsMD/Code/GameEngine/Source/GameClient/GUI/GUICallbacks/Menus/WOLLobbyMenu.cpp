@@ -1388,6 +1388,16 @@ void refreshPlayerList( Bool forceRefresh )
 		}
 }
 #if defined(SAGE_USE_NGMP)
+static const NGMPLobby *findListedLobby(Int id)
+{
+	for (const NGMPLobby &lobby : NGMP_OnlineServicesManager::getInstance().getLobbies())
+	{
+		if (lobby.id == static_cast<int64_t>(id))
+			return &lobby;
+	}
+	return nullptr;
+}
+
 static void RefreshNGMPGameListBoxes(const std::vector<NGMPLobby>& lobbies)
 {
 	GameWindow *win = GetGameListBox();
@@ -1397,11 +1407,10 @@ static void RefreshNGMPGameListBoxes(const std::vector<NGMPLobby>& lobbies)
 	// clear it out
 	GadgetListBoxReset(win);
 
-	Color gameColor = GameSpyColor[GSCOLOR_GAME];
-
 	for (size_t i = 0; i < lobbies.size(); ++i)
 	{
 		const auto& lobby = lobbies[i];
+		const Color gameColor = GameSpyColor[lobby.isRunning() ? GSCOLOR_GAME_FULL : GSCOLOR_GAME];
 		if (theLobbyFilter != LOBBY_FILTER_ALL)
 		{
 			LobbyGameModeFilter mode = detectGameMode(lobby.name);
@@ -1411,6 +1420,12 @@ static void RefreshNGMPGameListBoxes(const std::vector<NGMPLobby>& lobbies)
 
 		// GeneralsX @bugfix khiziresmars 19/12/2026 Decode UTF-8 from Generals Online so non-ASCII text (e.g. Cyrillic) is not garbled.
 		UnicodeString uName = NGMP::UTF8ToUnicode(lobby.name);
+		if (lobby.isRunning())
+		{
+			UnicodeString runningName;
+			runningName.format(L"[running %d min] %ls", lobby.secondsRunning / 60, uName.str());
+			uName = runningName;
+		}
 
 		Int index = GadgetListBoxAddEntryText(win, uName, gameColor, -1, 0); // COLUMN_NAME
 		// GeneralsX @bugfix fbraz3 15/08/2026 Set ItemData to actual lobby.id for joining
@@ -2084,7 +2099,12 @@ WindowMsgHandledType WOLLobbyMenuSystem( GameWindow *window, UnsignedInt msg,
 					int rowSelected = mData2;
 					if( rowSelected >= 0 )
 					{
+#if defined(SAGE_USE_NGMP)
+						const NGMPLobby *selectedLobby = findListedLobby((Int)(intptr_t)GadgetListBoxGetItemData(control, rowSelected, 0));
+						buttonJoin->winEnable(!selectedLobby || !selectedLobby->isRunning());
+#else
 						buttonJoin->winEnable(TRUE);
+#endif
 						static UnsignedInt lastFrame = 0;
 						static Int lastID = -1;
 						UnsignedInt now = TheGameClient->getFrame();
@@ -2173,15 +2193,8 @@ WindowMsgHandledType WOLLobbyMenuSystem( GameWindow *window, UnsignedInt msg,
 				if (selectedID >= 0)
 						{
 #if defined(SAGE_USE_NGMP)
-							const auto& lobbies = NGMP_OnlineServicesManager::getInstance().getLobbies();
-							const NGMPLobby* targetLobby = nullptr;
-							for (const auto& l : lobbies) {
-								if (l.id == static_cast<int64_t>(selectedID)) {
-									targetLobby = &l;
-									break;
-								}
-							}
-							if (targetLobby != nullptr)
+							const NGMPLobby* targetLobby = findListedLobby(selectedID);
+							if (targetLobby != nullptr && !targetLobby->isRunning())
 							{
 								// GeneralsX @bugfix khiziresmars 19/12/2026 Decode UTF-8 from Generals Online so non-ASCII text (e.g. Cyrillic) is not garbled.
 								UnicodeString uName = NGMP::UTF8ToUnicode(targetLobby->name);

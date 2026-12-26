@@ -84,6 +84,8 @@ struct NGMPLobby {
     int currentPlayers = 0;
     bool hasPassword = false;
     int anticheatID = -1;
+    int secondsRunning = -1; // -1 while the lobby is open
+    bool isRunning() const { return secondsRunning >= 0; }
 };
 
 struct NGMPLobbyPlayer {
