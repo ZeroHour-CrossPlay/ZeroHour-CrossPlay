@@ -1043,7 +1043,7 @@ WinInputReturnCode GameWindowManager::winProcessMouseEvent( GameWindowMessage ms
 					if( m_loneWindow && m_loneWindow == oldLoneWindow &&
 					( msg == GWM_LEFT_UP || msg == GWM_MIDDLE_UP || msg == GWM_RIGHT_UP || tempWin))
 					{
-						if(!m_loneWindow->winIsChild(tempWin))
+						if(tempWin != m_loneWindow && !m_loneWindow->winIsChild(tempWin))
 							winSetLoneWindow( nullptr );
 						/*
 								ComboBoxData *cData = (ComboBoxData *)m_comboBoxOpen->winGetUserData();
