@@ -58,6 +58,7 @@ namespace
 
 std::atomic<bool> s_background{false};
 std::atomic<bool> s_inactive{false};
+std::atomic<bool> s_activityPaused{false};
 std::atomic<unsigned int> s_resumeCount{0};
 std::atomic<Uint64> s_backgroundSince{0};
 
@@ -305,6 +306,11 @@ bool isSuspended()
 	return s_background.load() || s_inactive.load();
 }
 
+bool shouldPollEvents()
+{
+	return !(s_background.load() && s_activityPaused.load());
+}
+
 bool shouldPauseGame(bool inNetworkMatch)
 {
 #if GX_ANDROID
@@ -314,6 +320,8 @@ bool shouldPauseGame(bool inNetworkMatch)
 		matchRunning = inNetworkMatch;
 		tellActivity("setMatchRunning", inNetworkMatch);
 	}
+	if (!s_activityPaused.load())
+		s_inactive.store(false);
 	if (inNetworkMatch && isSuspended())
 		return SDL_GetTicks() - s_backgroundSince.load() > BACKGROUND_MATCH_MS;
 #else
@@ -337,8 +345,7 @@ extern "C" JNIEXPORT void JNICALL Java_eu_tigerware_zerohour_GameActivity_setPau
 	using namespace GeneralsX::Platform::Mobile;
 	if (paused)
 		suspend(s_inactive);
-	else
-		s_inactive.store(false);
+	s_activityPaused.store(paused);
 }
 #endif
 

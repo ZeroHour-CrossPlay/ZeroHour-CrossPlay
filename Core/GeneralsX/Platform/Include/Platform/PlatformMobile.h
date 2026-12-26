@@ -65,8 +65,11 @@ void addScreenResolutionArguments(int &argc, char **&argv);
 void installLifecycleWatcher();
 bool isSuspended();
 
+// SDL takes 0.1 seconds for this while an Android app is in the background, which would slow down a network match.
+bool shouldPollEvents();
+
 // Another app is in front, or the screen is locked. A network match goes on for three minutes then, so that
-// a phone call does not end it for everybody. Call it every frame.
+// a phone call does not end it for everybody. Call it every frame, after the events.
 bool shouldPauseGame(bool inNetworkMatch);
 
 // Counts how often the app came back; the drawing surface is a new one each time on Android.

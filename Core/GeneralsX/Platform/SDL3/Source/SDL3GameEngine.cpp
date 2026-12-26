@@ -288,6 +288,11 @@ void SDL3GameEngine::pollSDL3Events(void)
 	if (!m_SDLWindow) {
 		return;
 	}
+#if GX_MOBILE
+	if (!GeneralsX::Platform::Mobile::shouldPollEvents()) {
+		return;
+	}
+#endif
 
 	updateTextInputState();
 
