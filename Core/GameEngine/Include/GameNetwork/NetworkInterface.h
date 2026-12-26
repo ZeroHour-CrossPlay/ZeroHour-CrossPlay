@@ -44,11 +44,11 @@ CommandPacket *GetCommandPacket();											///< TheNetwork calls GetCommandPac
 
 
 
+constexpr Int MATCH_RESUME_COUNTDOWN_SECONDS = 3;
+
 /**
  * Interface definition for the Network.
  */
-constexpr Int MATCH_RESUME_COUNTDOWN_SECONDS = 3;
-
 class NetworkInterface : public SubsystemInterface
 {
 protected:

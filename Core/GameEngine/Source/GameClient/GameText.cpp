@@ -1700,12 +1700,12 @@ UnicodeString GameTextManager::fetch( const Char *label, Bool *exists )
 			return s_tabGameplay;
 		}
 
-		if ( stricmp(label, "GUI:SimulationSettings") == 0 )
+		if ( stricmp(label, "GUI:GameplayOptions") == 0 )
 		{
 			if ( exists )
 				*exists = TRUE;
-			static UnicodeString s_simulationSettings(L"GAMEPLAY OPTIONS");
-			return s_simulationSettings;
+			static UnicodeString s_gameplayOptions(L"GAMEPLAY OPTIONS");
+			return s_gameplayOptions;
 		}
 
 		if ( stricmp(label, "GUI:SimulationRate") == 0 )

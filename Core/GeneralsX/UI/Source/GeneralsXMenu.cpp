@@ -982,7 +982,7 @@ void GeneralsXMenuInit(WindowLayout *layout, void *userData)
 	setCheckBoxTextSafe("GeneralsXMenu.wnd:CheckCommandDragScroll", "GUI:CommandDragScroll");
 	setStaticTextSafe("GeneralsXMenu.wnd:LabelControlsEmpty", "GUI:ControlsNoPlatformOptions");
 
-	setStaticTextSafe("GeneralsXMenu.wnd:LabelGameplayTitle", "GUI:SimulationSettings");
+	setStaticTextSafe("GeneralsXMenu.wnd:LabelGameplayTitle", "GUI:GameplayOptions");
 	setStaticTextSafe("GeneralsXMenu.wnd:LabelSimulationRate", "GUI:SimulationRate");
 	setStaticTextSafe("GeneralsXMenu.wnd:LabelSimulationRateNote", "GUI:SimulationRateNote");
 	setStaticTextSafe("GeneralsXMenu.wnd:LabelHostPauseLimit", "GUI:HostPauseLimit");
