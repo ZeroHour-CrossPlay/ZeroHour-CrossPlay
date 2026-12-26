@@ -288,6 +288,20 @@ Bool StdLocalFileSystem::doesFileExist(const Char *filename) const
 	return std::filesystem::exists(path, ec);
 }
 
+// Fails on Windows for names with characters outside its code page. The game cannot open such files.
+static bool toNarrowPath(const std::filesystem::path &path, std::string &narrow)
+{
+	try
+	{
+		narrow = path.string();
+		return true;
+	}
+	catch (const std::system_error &)
+	{
+		return false;
+	}
+}
+
 void StdLocalFileSystem::getFileListInDirectory(const AsciiString& currentDirectory, const AsciiString& originalDirectory, const AsciiString& searchName, FilenameList & filenameList, Bool searchSubdirectories) const
 {
 	// GeneralsX @bugfix felipebraz 16/09/2026 Ensure directory separator between original and current path
@@ -321,6 +335,9 @@ void StdLocalFileSystem::getFileListInDirectory(const AsciiString& currentDirect
 
 	// The default iterator constructor creates an end iterator
 	for (; iter != std::filesystem::directory_iterator(); ++iter)	{
+		std::string pathStr;
+		if (!toNarrowPath(iter->path(), pathStr))
+			continue;
 		std::string filenameStr = iter->path().filename().string();
 		std::string fileExtStr = iter->path().extension().string();
 		// GeneralsX @bugfix felipebraz 16/09/2026 Case-insensitive extension comparison for Linux (e.g. .BIG vs .big)
@@ -333,7 +350,7 @@ void StdLocalFileSystem::getFileListInDirectory(const AsciiString& currentDirect
 			(strcmp(filenameStr.c_str(), ".") != 0 && strcmp(filenameStr.c_str(), "..") != 0)) {
 			// if we haven't already, add this filename to the list.
 			// a stl set should only allow one copy of each filename
-			AsciiString newFilename = iter->path().string().c_str();
+			AsciiString newFilename = pathStr.c_str();
 			if (filenameList.find(newFilename) == filenameList.end()) {
 				filenameList.insert(newFilename);
 			}
@@ -350,6 +367,9 @@ void StdLocalFileSystem::getFileListInDirectory(const AsciiString& currentDirect
 
 		// The default iterator constructor creates an end iterator
 		for (; iter != std::filesystem::directory_iterator(); ++iter) {
+			std::string pathStr;
+			if (!toNarrowPath(iter->path(), pathStr))
+				continue;
 			std::string filenameStr = iter->path().filename().string();
 			if(iter->is_directory() &&
 				(strcmp(filenameStr.c_str(), ".") != 0 && strcmp(filenameStr.c_str(), "..") != 0)) {
