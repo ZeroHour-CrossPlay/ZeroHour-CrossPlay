@@ -65,6 +65,7 @@ public:
 	void destroyVertexShader(RHI::VertexShaderHandle handle) override;
 
 	static bool canSubmitFrameActive();
+	void skipFrame();
 
 	RHI::TextureHandle createTexture(const RHI::GfxTextureDesc &desc) override;
 	void destroyTexture(RHI::TextureHandle handle) override;

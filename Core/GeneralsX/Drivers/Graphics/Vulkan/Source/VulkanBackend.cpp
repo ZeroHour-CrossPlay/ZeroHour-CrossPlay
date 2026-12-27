@@ -2725,7 +2725,27 @@ const std::string &VulkanBackend::lastError() const
 bool VulkanBackend::canSubmitFrameActive()
 {
 	VulkanBackend *active = g_activeVulkanBackend.load(std::memory_order_acquire);
-	return active ? active->canSubmitFrame() : true;
+	if (!active || active->canSubmitFrame())
+	{
+		return true;
+	}
+	active->skipFrame();
+	return false;
+}
+
+// The game goes on updating buffers while nothing is drawn. Without a finished frame they all count as in use,
+// and every update allocates another one until the system ends the app.
+void VulkanBackend::skipFrame()
+{
+	if (!m_impl->deviceReady || m_impl->frameStarted)
+	{
+		return;
+	}
+	m_impl->vk.vkDeviceWaitIdle(m_impl->device);
+	m_impl->lastSubmittedFrameId = m_impl->currentFrameId;
+	m_impl->completedFrameId = m_impl->currentFrameId;
+	++m_impl->currentFrameId;
+	m_impl->drainRetiredResources(m_impl->completedFrameId, false);
 }
 
 bool VulkanBackend::canSubmitFrame() const
