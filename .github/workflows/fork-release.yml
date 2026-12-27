@@ -39,6 +39,9 @@ jobs:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
 
+  ios:
+    uses: ./.github/workflows/build-ios.yml
+
   release:
     needs: [macos, windows, linux, android]
     runs-on: ubuntu-latest
@@ -128,3 +131,28 @@ jobs:
           latest=false
           [[ $prerelease == false && $newest == "$release_tag" ]] && latest=true
           gh release edit "$release_tag" --draft=false --prerelease=$prerelease --latest=$latest
+
+  # Without the libraries from an earlier build the iPhone app takes much longer than the others, so it follows later.
+  ios-release:
+    needs: [release, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download iPhone app
+        uses: actions/download-artifact@v8
+        with:
+          name: ios-arm64-GeneralsXZH.ipa
+          path: dist
+          skip-decompress: true
+
+      - name: Verify and add to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          ios=dist/ios-arm64-GeneralsXZH.ipa
+          unzip -tq "$ios"
+          unzip -Z1 "$ios" | grep -Fx 'Payload/GeneralsXZH.app/GeneralsXZH'
+          gh release upload "${GITHUB_REF_NAME#release/}" "$ios" --clobber
