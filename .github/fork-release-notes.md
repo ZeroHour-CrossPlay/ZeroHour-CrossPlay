@@ -8,6 +8,11 @@ Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/
 - Online lobbies with a password no longer limit the host's pauses to 2 minutes.
 - After "Load Game", the lobby shows the computer players, teams, colors and armies of the saved match.
 - The OK button for a lobby password is next to the entry field on every screen size.
+- The Maverick and Rush AI learned from the winners of online games:
+  - They claim supplies earlier, put supply centers at the best distance and buy the upgrades that pay off.
+  - Their units shoot what they destroy the most value of, and attack waves grow after a failed attack.
+  - They raid supply lines and oil derricks, and defend their own workers, trucks and buildings.
+  - Their infantry mans buildings on the way into the base and rides along in Humvees.
 
 ## Good to know
 
