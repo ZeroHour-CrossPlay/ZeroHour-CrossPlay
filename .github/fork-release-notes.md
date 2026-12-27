@@ -5,6 +5,7 @@ Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/
 ## New in 1.6.25
 
 - Online: the host kicks a player by changing their slot to open, closed or an AI. This no longer worked since September. The player sees that they were kicked.
+- Windows, Mac and Linux: if your version is too old to play online, the game offers the update right there, shows the progress and restarts by itself.
 
 ## Good to know
 

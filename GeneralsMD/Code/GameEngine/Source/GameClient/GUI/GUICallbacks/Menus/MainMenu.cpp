@@ -209,10 +209,11 @@ static GameWindow *getUpdate = nullptr;
 #ifdef SAGE_UPDATE_CHECK
 static GameWindow *updateNotifyButton = nullptr;  // GeneralsX @feature BenderAI 21/04/2026 Dynamically created update notification button
 static UnicodeString s_updateButtonText;          // What the button says now
-static Bool s_updateWhenReady = FALSE;            // The player clicked it before the download was done
+static Bool s_updateWhenReady = FALSE;            // The player asked for the update before the download was done
 #if defined(SAGE_USE_NGMP)
 // GeneralsX @feature fbraz3 07/10/2026 Online flow update check gating and cancellation handling
 static Bool s_waitingUpdateCheckBeforeOnline = FALSE;
+static Bool s_updateProgressBoxOpen = FALSE;
 static void cancelUpdateCheckBeforeOnline()
 {
 	s_waitingUpdateCheckBeforeOnline = FALSE;
@@ -1239,12 +1240,90 @@ static void setUpdateButtonText( GameWindow *button, const UnicodeString &text )
 		TheDisplay->getHeight() - (size.y * 13) / 5 - parentPos.y );
 }
 
+// "1.6.17" out of "1.6.17-crossplay-2026-12-30"
+static AsciiString releaseVersion(const char *tag)
+{
+	AsciiString version(tag);
+	if (const char *dash = strchr(version.str(), '-'))
+		version.truncateTo((Int)(dash - version.str()));
+	return version;
+}
+
 static void runStagedUpdate()
 {
 	s_updateWhenReady = FALSE;
 	ForkUpdater::requestRestart();
 	quitCallback();
 }
+
+#if defined(SAGE_USE_NGMP)
+static void openReleasesPage()
+{
+	NGMP::OpenURL(ForkUpdater::releasesPage());
+}
+
+static void cancelUpdateBeforeOnline()
+{
+	s_updateWhenReady = FALSE;
+	s_updateProgressBoxOpen = FALSE;
+}
+
+static void startUpdateBeforeOnline()
+{
+	// MainMenuUpdate shows the progress and restarts the game.
+	s_updateWhenReady = TRUE;
+	s_updateProgressBoxOpen = TRUE;
+	GSMessageBoxCancel(UnicodeString(L"Update"), UnicodeString(L"Preparing the update..."), cancelUpdateBeforeOnline);
+}
+
+// GeneralsX @feature ClaudeCode 27/12/2026 Going online with an old version offers the update right there.
+static void offerUpdateBeforeOnline()
+{
+	const AsciiString version = releaseVersion(UpdateChecker::getLatestTag());
+	const ForkUpdater::State state = ForkUpdater::state();
+	const Bool canInstall = state == ForkUpdater::STATE_CHECKING
+		|| state == ForkUpdater::STATE_DOWNLOADING || state == ForkUpdater::STATE_READY;
+
+	UnicodeString msg;
+	msg.format(L"You need ZeroHour CrossPlay %hs to play online. %ls", version.str(),
+		canInstall ? L"Update now? The game restarts by itself." : L"Open the download page?");
+	GSMessageBoxYesNo(UnicodeString(L"Update Required"), msg, canInstall ? startUpdateBeforeOnline : openReleasesPage,
+		cancelUpdateBeforeOnline);
+}
+
+static void refreshUpdateProgressBox()
+{
+	if (!s_updateProgressBoxOpen)
+		return;
+
+	switch (ForkUpdater::state())
+	{
+		case ForkUpdater::STATE_CHECKING:
+			break;
+		case ForkUpdater::STATE_READY:
+			s_updateProgressBoxOpen = FALSE;
+			ClearGSMessageBoxes();
+			break;
+		case ForkUpdater::STATE_DOWNLOADING:
+		{
+			static NameKeyType messageID = TheNameKeyGenerator->nameToKey( "MessageBox.wnd:StaticTextMessage" );
+			if (GameWindow *message = TheWindowManager->winGetWindowFromId( nullptr, messageID ))
+			{
+				UnicodeString text;
+				text.format(L"Downloading the update... %d%%", ForkUpdater::progressPercent());
+				if (text.compare(GadgetStaticTextGetText( message )) != 0)
+					GadgetStaticTextSetText( message, text );
+			}
+			break;
+		}
+		default:
+			cancelUpdateBeforeOnline();
+			GSMessageBoxYesNo(UnicodeString(L"Update"),
+				UnicodeString(L"The update failed. Open the download page?"), openReleasesPage, nullptr);
+			break;
+	}
+}
+#endif
 #endif
 
 //-------------------------------------------------------------------------------------------------
@@ -1295,7 +1374,10 @@ void MainMenuUpdate( WindowLayout *layout, void *userData )
 	// UpdateChecker still runs for the online gate, but upstream releases are not ours to install.
 #ifdef SAGE_UPDATE_CHECK
 	{
-		// Clicked while it was still downloading
+#if defined(SAGE_USE_NGMP)
+		refreshUpdateProgressBox();
+#endif
+		// Asked for while it was still downloading
 		if (s_updateWhenReady && ForkUpdater::state() == ForkUpdater::STATE_READY)
 		{
 			runStagedUpdate();
@@ -1303,10 +1385,7 @@ void MainMenuUpdate( WindowLayout *layout, void *userData )
 		}
 
 		UnicodeString text;
-		// "1.6.17" out of "1.6.17-crossplay-2026-12-30"
-		AsciiString version(ForkUpdater::latestTag());
-		if (const char *dash = strchr(version.str(), '-'))
-			version.truncateTo((Int)(dash - version.str()));
+		const AsciiString version = releaseVersion(ForkUpdater::latestTag());
 		switch (ForkUpdater::state())
 		{
 			case ForkUpdater::STATE_DOWNLOADING:
@@ -1351,21 +1430,7 @@ void MainMenuUpdate( WindowLayout *layout, void *userData )
 
 			if (UpdateChecker::hasUpdate() && !getenv("GX_QA_ONLINE"))
 			{
-				UnicodeString msg(L"A newer version of ZeroHour CrossPlay is available. You must update before playing online.");
-				const char* tag = UpdateChecker::getLatestTag();
-				if (tag && tag[0] != '\0')
-				{
-					char buf[256];
-					snprintf(buf, sizeof(buf), "A newer version of ZeroHour CrossPlay (%s) is available. You must update before playing online.", tag);
-					msg = NGMP::UTF8ToUnicode(buf);
-				}
-				GSMessageBoxOk(UnicodeString(L"Update Required"), msg, []() {
-					const char* url = ForkUpdater::releasesPage();
-					if (url)
-					{
-						NGMP::OpenURL(url);
-					}
-				});
+				offerUpdateBeforeOnline();
 			}
 			else
 			{
@@ -2048,20 +2113,7 @@ WindowMsgHandledType MainMenuSystem( GameWindow *window, UnsignedInt msg,
 				// GeneralsX @feature ClaudeCode 23/12/2026 The two-PC online test driver runs local builds.
 				if (!NGMP::IsDevelopment() && !getenv("GX_QA_ONLINE")) {
 					if (UpdateChecker::hasUpdate()) {
-						UnicodeString msg(L"A newer version of ZeroHour CrossPlay is available. You must update before playing online.");
-						const char* tag = UpdateChecker::getLatestTag();
-						if (tag && tag[0] != '\0') {
-							char buf[256];
-							snprintf(buf, sizeof(buf), "A newer version of ZeroHour CrossPlay (%s) is available. You must update before playing online.", tag);
-							msg = NGMP::UTF8ToUnicode(buf);
-						}
-						ClearGSMessageBoxes();
-						GSMessageBoxOk(UnicodeString(L"Update Required"), msg, []() {
-							const char* url = ForkUpdater::releasesPage();
-							if (url) {
-								NGMP::OpenURL(url);
-							}
-						});
+						offerUpdateBeforeOnline();
 						break;
 					}
 					else if (!UpdateChecker::isDone()) {
