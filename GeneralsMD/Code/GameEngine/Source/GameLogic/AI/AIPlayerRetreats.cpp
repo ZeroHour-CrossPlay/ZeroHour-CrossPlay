@@ -145,6 +145,9 @@ void AIPlayer::doRetreats()
 				if (reservedDemoRaidUnit(unit->getID())) continue;
 				if( unit->getID() == m_capturerID || unit->getID() == m_hijackerID )
 					continue;
+				// From AI_RULES_FINISH_CAPTURES a hurt soldier capturing a building is not called home (Janis).
+				if (TheGameLogic->followsAIRules(AI_RULES_FINISH_CAPTURES) && (isOilCapturer(unit->getID()) || activeCaptureTarget(unit) != INVALID_ID))
+					continue;
 				if (isBlastTank(unit->getID()) || isAmbushTank(unit->getID()))
 					continue;
 				AIUpdateInterface *ai = unit->getAI();

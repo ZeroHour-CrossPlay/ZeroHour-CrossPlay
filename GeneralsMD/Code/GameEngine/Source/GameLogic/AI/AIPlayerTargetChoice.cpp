@@ -119,16 +119,37 @@ void AIPlayer::chooseTargets()
 		Object *best = nullptr;
 		Real bestValue = 0.0f;
 		Real current = 0.0f;
+		// From AI_RULES_ECONOMY_TARGETS: the enemy's income in reach, and whether anything armed reaches this unit.
+		const Bool economy = TheGameLogic->followsAIRules(AI_RULES_ECONOMY_TARGETS);
+		Object *income = nullptr;
+		Bool threatened = FALSE;
 		ObjectIterator *iter = ThePartitionManager->iterateObjectsInRange(unit, reach + 25.0f, FROM_BOUNDINGSPHERE_2D, nullptr, ITER_SORTED_NEAR_TO_FAR);
 		MemoryPoolObjectHolder holder(iter);
 		for (Object *enemy = iter->first(); enemy; enemy = iter->next())
 		{
+			if (economy && !enemy->isEffectivelyDead() && !enemy->isKindOf(KINDOF_PROJECTILE) &&
+			    m_player->getRelationship(enemy->getTeam()) == ENEMIES && maverickKnowsAbout(enemy, me))
+			{
+				const Real threat = maverickThreatReach(enemy, *unit->getPosition());
+				if (threat > 0.0f && !enemy->isKindOf(KINDOF_DOZER) && !enemy->isKindOf(KINDOF_HARVESTER) &&
+				    wingDist(*enemy->getPosition(), *unit->getPosition()) <= sqr(threat + 50.0f))
+					threatened = TRUE;
+				if (!income && enemy->isKindOf(KINDOF_STRUCTURE) && !enemy->testStatus(OBJECT_STATUS_SOLD) &&
+				    (enemy->isKindOf(KINDOF_FS_SUPPLY_CENTER) || enemy->isKindOf(KINDOF_CASH_GENERATOR) ||
+				     enemy->getTemplate()->getName() == "TechOilDerrick") &&
+				    !TheGameLogic->isNoRushProtected(enemy, m_player) &&
+				    unit->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, enemy, CMD_FROM_AI) == ATTACKRESULT_POSSIBLE)
+					income = enemy;
+			}
 			if (enemy->isEffectivelyDead() || enemy->isKindOf(KINDOF_STRUCTURE) || enemy->isKindOf(KINDOF_PROJECTILE) ||
 			    enemy->isKindOf(KINDOF_MINE) || m_player->getRelationship(enemy->getTeam()) != ENEMIES ||
 			    !maverickKnowsAbout(enemy, me) || TheGameLogic->isNoRushProtected(enemy, m_player) ||
 			    unit->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, enemy, CMD_FROM_AI) != ATTACKRESULT_POSSIBLE)
 				continue;
-			const Real value = targetValue(unit, enemy, m_player);
+			Real value = targetValue(unit, enemy, m_player);
+			// A worker, truck or dozer costs the enemy its price and the income it would have brought.
+			if (economy && (enemy->isKindOf(KINDOF_HARVESTER) || enemy->isKindOf(KINDOF_DOZER)))
+				value *= 3.0f;
 			if (enemy == victim)
 				current = value;
 			// Nearest first, so a tie keeps the nearer one.
@@ -137,6 +158,19 @@ void AIPlayer::chooseTargets()
 				bestValue = value;
 				best = enemy;
 			}
+		}
+		// Nothing armed reaches it and no unit to shoot: the enemy's income in reach, before any other building.
+		const Bool victimIsIncome = victim && victim->isKindOf(KINDOF_STRUCTURE) &&
+		    (victim->isKindOf(KINDOF_FS_SUPPLY_CENTER) || victim->isKindOf(KINDOF_CASH_GENERATOR) ||
+		     victim->getTemplate()->getName() == "TechOilDerrick");
+		if (!best && income && !threatened && !victimIsIncome && (!victim || victim->isKindOf(KINDOF_STRUCTURE)))
+		{
+			ai->aiAttackObject(income, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
+			m_targetSwitched[id] = now;
+			if (TheGlobalData->m_aiTrace)
+				printf("GX_TARGET_INCOME %u %d %d %s %d %s\n", now, me, int(id), unit->getTemplate()->getName().str(), int(income->getID()),
+				       income->getTemplate()->getName().str());
+			continue;
 		}
 		// Switch only for a clearly better target: half as much again as the current one, which keeps the group on
 		// the unit it is already killing. A building being shot at gives way to any unit worth shooting.

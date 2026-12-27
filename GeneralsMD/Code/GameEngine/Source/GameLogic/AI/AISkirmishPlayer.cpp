@@ -283,7 +283,7 @@ void AISkirmishPlayer::processBaseBuilding()
 				continue; // already built.
 			}
 			if ((isWingPocket() && ((curPlan->isKindOf(KINDOF_FS_WARFACTORY) && !pocketHasSurplus()) || (TheGameLogic->usesWingRoutes() && curPlan->isKindOf(KINDOF_FS_BARRACKS)))) || deferBaseDefense(curPlan) || (limitRushFactories && curPlan->isKindOf(KINDOF_FS_WARFACTORY)) || (curPlan->isKindOf(KINDOF_FS_BARRACKS) && nuclearTankRush()) ||
-			    airRaidHoldsBuilding(curPlan) || holdDefenseForFactory(curPlan))
+			    airRaidHoldsBuilding(curPlan) || holdDefenseForFactory(curPlan) || holdExtraFactory(curPlan))
 				continue;
 			if (curPlan->isKindOf(KINDOF_FS_BASE_DEFENSE) && !m_player->getSide().startsWith("GLA") &&
 			    !wingDefenseSite(*info->getLocation()))

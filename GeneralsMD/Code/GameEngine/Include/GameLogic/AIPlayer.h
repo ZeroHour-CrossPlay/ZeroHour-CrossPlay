@@ -663,6 +663,9 @@ protected:
 	UnsignedInt m_defenseToppedUpAt = 0;	///< frame we last planned a defense against computers (not saved)
 	void addWinnersSupplyStash(UnsignedInt cash);
 	void claimSupplies(UnsignedInt cash);
+	Real shareTowardEnemy(const Coord3D &pos);
+	Bool holdExtraFactory(const ThingTemplate *plan);
+	Bool supplyCenterSpot(const Object *pile, const ThingTemplate *center, Real towardBase, Bool ownBaseOnly, Coord3D *spot);
 	ObjectID m_expansionWalker = INVALID_ID;	///< not saved: builder on its way to a far supply pile
 	Coord3D m_expansionWalkTo = {};
 	UnsignedInt m_expansionWalkSince = 0;
@@ -696,9 +699,13 @@ protected:
 	Int m_garrisonSentNext = 0;
 	GarrisonRefused m_garrisonRefused[GARRISON_MEMORY];	///< not saved: buildings infantry could not get into
 	Int m_garrisonRefusedNext = 0;
+	Coord3D m_scoutLookout[MAX_PLAYER_COUNT] = {};	///< not saved: where a scout turned back from an enemy start's defenses
+	Bool m_scoutLookoutSet[MAX_PLAYER_COUNT] = {};
 	UnsignedInt m_crewOrdered = 0;	///< not saved: when the last Humvee passenger was ordered
 	const ThingTemplate *m_crewTraineeType = nullptr;	///< not saved: what was ordered for a Humvee
 	ObjectID m_crewTraineeFloor = INVALID_ID;	///< not saved: units from this id on can be that trainee
+	Bool m_scoutBaseSeen[MAX_PLAYER_COUNT] = {};	///< not saved: a scout met this start's defenses and had no building to watch from
+	Bool scoutTurnsBack(Object *scout, Int slot);
 	void doIncomeRaids(Bool defendingHome);
 	Object *incomeRaidTarget(const Coord3D &from, Real within, Real power, Bool piles, Bool antiAir) const;
 	void endIncomeRaid(const char *why);

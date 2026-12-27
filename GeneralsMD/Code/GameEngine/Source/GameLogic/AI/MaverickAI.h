@@ -151,6 +151,7 @@ Bool maverickIsSafeHub( const Object *hub, const AIInfluenceMap &influence );
 Real maverickCombatPower( const Object *obj );
 Real maverickAttackRange( const Object *obj );
 Real maverickGroundReach( const Object *obj );
+Real maverickThreatReach( const Object *obj, const Coord3D &from );
 Bool maverickFindBestSafeStep( const AIInfluenceMap &inf, const Coord3D &pos, const Coord3D &baseCenter, Real stepDist, Coord3D &outPos );
 Real maverickScoreTarget( const Object *attacker, const Object *enemy );
 Bool maverickIsPureAASupport( const Object *unit );

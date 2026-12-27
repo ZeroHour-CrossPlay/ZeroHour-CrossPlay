@@ -3454,8 +3454,9 @@ static Bool preserveInfantryCapture(Object *unit, CommandSourceType source, cons
 		const UnsignedInt *hit = body ? body->getLastDamageTimestamp() : nullptr;
 		const DamageInfo *info = body ? body->getLastDamageInfo() : nullptr;
 		const Object *source = info ? TheGameLogic->findObjectByID(info->in.m_sourceID) : nullptr;
+		const Bool finishes = TheGameLogic->followsAIRules(AI_RULES_FINISH_CAPTURES) && unit->testStatus(OBJECT_STATUS_IS_USING_ABILITY);
 		if (hit && *hit + 2 * LOGICFRAMES_PER_SECOND >= TheGameLogic->getFrame() && source &&
-		    unit->getRelationship(source) == ENEMIES &&
+		    unit->getRelationship(source) == ENEMIES && !finishes &&
 		    (!unit->testStatus(OBJECT_STATUS_IS_USING_ABILITY) || body->getHealth() < body->getMaxHealth() / 2))
 		{
 			if (TheGlobalData->m_aiTrace)

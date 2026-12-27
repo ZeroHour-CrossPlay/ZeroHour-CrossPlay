@@ -398,5 +398,34 @@ enum AIRules
 	// fire from takes two rocket soldiers while it waits at home, trained when none stands idle, and every second
 	// one a sniper once one can be trained.
 	AI_RULES_HUMVEE_CREWS,
-	AI_RULES_CURRENT = AI_RULES_HUMVEE_CREWS
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis's review of a Tournament Desert game against Hard: the AI sent its
+	// builder to a small pile in the middle, where it stood for a minute waiting for the money and died; it built two
+	// War Factories on one supply center; its big pile on its own side came at minute 5.5. People on that map put their
+	// second supply center on their own side pile at minute 1.1 and their second War Factory at minute 3 to 5. A
+	// Maverick AI (not the Rush AI) now takes a pile on its own half before a nearer one toward the enemy, claims a
+	// near one from minute 1, builds no more War Factories than it has working supply centers in the first six minutes,
+	// and keeps a builder at home while it cannot pay for an expansion or the spot is not safe.
+	AI_RULES_OPENING_SUPPLIES,
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: a supply center goes where its trucks barely drive. EA put it at
+	// the closest legal spot, so trucks did not fit between pile and center and drove round it. It now stands at the
+	// gap that made the most money per worker in our measurements, on the side facing the base where that is free.
+	AI_RULES_SUPPLY_SPOT,
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: the bunker rule took the Red Guard walking to capture the oil
+	// derrick. A captured building is worth more than the soldier, so no unit busy capturing goes into a building.
+	// Snipers are as welcome in buildings as rocket soldiers, one a building.
+	AI_RULES_CAPTURERS_STAY_OUT,
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: the first Tank Hunter walked alone into the enemy's Stinger
+	// site. It was the scout, sent to look at an enemy start the AI already knew. A ground scout now turns back as
+	// soon as it sees an enemy defense: into an empty civilian building nearby, one it can shoot the defense from
+	// first, else home. Later trips go only to that building.
+	AI_RULES_SAFE_SCOUTS,
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: a soldier capturing a building keeps at it even under fire and
+	// hurt: the building is worth more than the soldier. Only while still walking to it does it answer the fire (from
+	// AI_RULES_CAPTURE_YIELDS_UNDER_FIRE). Black Lotus has her own capture and is not held to it.
+	AI_RULES_FINISH_CAPTURES,
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: 95% of what our army killed by minute 12 were army units; the
+	// winning players' kills were 19% buildings and 11% workers. Workers, trucks and dozers count three times their
+	// price in the target choice, and a unit nothing armed can reach shoots at Supply Centers and oil derricks in reach.
+	AI_RULES_ECONOMY_TARGETS,
+	AI_RULES_CURRENT = AI_RULES_ECONOMY_TARGETS
 };

@@ -24,11 +24,25 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 #include "MaverickAI.h"
 #include "Common/Player.h"
+#include "Common/PlayerList.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
 #include "GameLogic/GameLogic.h"
+#include "Common/BuildAssistant.h"
+#include "GameClient/TerrainVisual.h"
+#include "GameLogic/TerrainLogic.h"
 
 using namespace MaverickAI;
+
+namespace
+{
+// Gap between the edges of pile and supply center (bounding circles) per side, from AI_RULES_SUPPLY_SPOT. Measured
+// on 12 setups, 8 minutes, trips to the first supply center: China trucks 13.0 s at 0 (EA's spot 14.9 s, 16.1 s at
+// 30); GLA workers 11.3 s at 30 and the Chinooks 26.8 s at 30, both nearly the same at any gap.
+const Real SUPPLY_GAP_CHINA = 0.0f;
+const Real SUPPLY_GAP_GLA = 30.0f;
+const Real SUPPLY_GAP_USA = 30.0f;
+}
 
 // GeneralsX @feature ClaudeCode 26/12/2026 Janis: see AI_RULES_CLAIM_SUPPLIES. People who beat EA's Hard AI put
 // their second supply center down at minute 1.9 (most of them, at the nearest pile just outside the base), a third at
@@ -43,7 +57,16 @@ void AIPlayer::claimSupplies(UnsignedInt cash)
 	    m_wingRole == WingPocket || TheGameLogic->isNoRushEconomyPhase() || !m_baseCenterSet)
 		return;
 	const UnsignedInt second = now / LOGICFRAMES_PER_SECOND;
-	const Int wanted = second >= 360 ? 4 : (second >= 210 ? 3 : (second >= 114 ? 2 : 1));
+	Int wanted = second >= 360 ? 4 : (second >= 210 ? 3 : (second >= 114 ? 2 : 1));
+	// From AI_RULES_OPENING_SUPPLIES a near pile on our own half is claimed from second 30, so its price is in the bank
+	// when people on Tournament Desert put their second center on their own side pile (minute 1.1); a minute was too
+	// late, the opening's money was in the build queues by then.
+	if (wanted == 1 && second >= 30 && TheGameLogic->followsAIRules(AI_RULES_OPENING_SUPPLIES) && !isRushAI())
+	{
+		const Object *nearPile = hasPlannedSupplyCenter() ? nullptr : findSupplyCenter(1000);
+		if (nearPile && wingDist(*nearPile->getPosition(), m_baseCenter) <= sqr(1000.0f) && shareTowardEnemy(*nearPile->getPosition()) <= 0.4f)
+			wanted = 2;
+	}
 	Int working = 0;
 	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
 		if (o->getControllingPlayer() == m_player && o->isKindOf(KINDOF_FS_SUPPLY_CENTER) && !o->isEffectivelyDead() &&
@@ -65,8 +88,13 @@ void AIPlayer::claimSupplies(UnsignedInt cash)
 	const Object *pile = planned ? nullptr : findSupplyCenter(1000);
 	if (!planned && !pile)
 		return;
+	// From AI_RULES_OPENING_SUPPLIES a planned center keeps its price in the bank until it stands: the money otherwise
+	// went into units while the builder waited at home for it, and the center never came.
+	const Bool keepForPlanned = planned && TheGameLogic->followsAIRules(AI_RULES_OPENING_SUPPLIES) && !isRushAI();
 	if (cash >= cost)
 	{
+		if (keepForPlanned)
+			m_claimHold = Int(cost);
 		if (planned)
 			return;
 		queueNextSupplyCenter();
@@ -84,10 +112,108 @@ void AIPlayer::claimSupplies(UnsignedInt cash)
 		m_claimDueLevel = wanted;
 		m_claimDueSince = now;
 	}
-	if (now < m_claimDueSince + 60u * LOGICFRAMES_PER_SECOND)
+	if (keepForPlanned || now < m_claimDueSince + 60u * LOGICFRAMES_PER_SECOND)
 	{
 		m_claimHold = Int(cost);
 		if (TheGlobalData->m_aiTrace && (now / (LOGICFRAMES_PER_SECOND / 2)) % 30 == 1)
 			printf("GX_CLAIM_HOLD %u %d %d %d %u %d\n", now, m_player->getPlayerIndex(), working, wanted, cash, int(planned));
 	}
+}
+
+// How far along the way from our base to the enemy's a point lies: 0 at home, 1 at theirs; 0 with no enemy base. The
+// enemy is the chosen one, else (in the first seconds, before one is chosen) the enemy base nearest to ours.
+Real AIPlayer::shareTowardEnemy(const Coord3D &pos)
+{
+	if (!m_baseCenterSet || !ThePlayerList)
+		return 0.0f;
+	const Player *chosen = getAiEnemy();
+	Real best = -1.0f;
+	Coord3D enemyBase;
+	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+	{
+		const Player *p = ThePlayerList->getNthPlayer(i);
+		if (!p || p == m_player || (chosen && p != chosen) || !p->isPlayerActive() ||
+		    m_player->getRelationship(p->getDefaultTeam()) != ENEMIES)
+			continue;
+		Region2D bounds;
+		getPlayerStructureBounds(&bounds, p->getPlayerIndex());
+		if (bounds.hi.x < bounds.lo.x || bounds.hi.y < bounds.lo.y)
+			continue;
+		Coord3D c;
+		c.set((bounds.lo.x + bounds.hi.x) * 0.5f, (bounds.lo.y + bounds.hi.y) * 0.5f, 0.0f);
+		const Real d = wingDist(c, m_baseCenter);
+		if (best < 0.0f || d < best)
+		{
+			best = d;
+			enemyBase = c;
+		}
+	}
+	if (best < 0.0f)
+		return 0.0f;
+	const Real own = sqrtf(wingDist(pos, m_baseCenter));
+	const Real theirs = sqrtf(wingDist(pos, enemyBase));
+	return own + theirs > 0.0f ? own / (own + theirs) : 0.0f;
+}
+
+// GeneralsX @feature ClaudeCode 26/12/2026 Janis: one builder puts up a supply center and then the War Factory, the
+// other the second supply center and then the second War Factory. Before minute 6 a War Factory waits while there
+// are as many as working supply centers (a center under construction counts), unless the bank is rich.
+Bool AIPlayer::holdExtraFactory(const ThingTemplate *plan)
+{
+	if (!plan || !plan->isKindOf(KINDOF_FS_WARFACTORY) || !TheGameLogic->followsAIRules(AI_RULES_OPENING_SUPPLIES) ||
+	    !isMaverickAI() || isRushAI() || TheGameLogic->isInSinglePlayerGame() || m_wingRole == WingPocket ||
+	    TheGameLogic->getFrame() >= 360u * LOGICFRAMES_PER_SECOND || m_player->getMoney()->countMoney() >= 15000)
+		return FALSE;
+	Int factories = 0, centers = 0;
+	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+	{
+		if (o->getControllingPlayer() != m_player || o->isEffectivelyDead())
+			continue;
+		if (o->isKindOf(KINDOF_FS_WARFACTORY))
+			++factories;
+		else if (o->isKindOf(KINDOF_FS_SUPPLY_CENTER) && (o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) || hasSuppliesNearby(o)))
+			++centers;
+	}
+	const Bool hold = factories > 0 && factories >= centers;
+	if (hold && TheGlobalData->m_aiTrace && TheGameLogic->getFrame() % (10u * LOGICFRAMES_PER_SECOND) == 0)
+		printf("GX_FACTORY_HOLD %u %d %s %d %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), plan->getName().str(),
+		       factories, centers);
+	return hold;
+}
+
+// GeneralsX @feature ClaudeCode 26/12/2026 See AI_RULES_SUPPLY_SPOT. Trucks dock at the near edge of a China supply
+// center and a GLA stash, and at one point beside the middle of an American one; the gap between pile and building
+// decides how far they drive. A circle round the pile at that gap, from the side facing the base outward in steps of
+// 15 degrees, a cell further out where nothing fits.
+Bool AIPlayer::supplyCenterSpot(const Object *pile, const ThingTemplate *center, Real towardBase, Bool ownBaseOnly, Coord3D *spot)
+{
+	const AsciiString &side = m_player->getSide();
+	const Real gap = side.startsWith("GLA") ? SUPPLY_GAP_GLA : (side.startsWith("China") ? SUPPLY_GAP_CHINA : SUPPLY_GAP_USA);
+	const Real want = pile->getGeometryInfo().getBoundingCircleRadius() + center->getTemplateGeometryInfo().getBoundingCircleRadius() + gap;
+	const Real angle = center->getPlacementViewAngle();
+	const Coord3D &at = *pile->getPosition();
+	Bool found = FALSE;
+	for (Int step = 0; step <= 24 && !found; ++step)
+	{
+		const Real a = towardBase + (step % 2 ? 1.0f : -1.0f) * Real((step + 1) / 2) * (PI / 12.0f);
+		for (Int extra = 0; extra <= 2 && !found; ++extra)
+		{
+			Coord3D p = at;
+			p.x += cosf(a) * (want + extra * PATHFIND_CELL_SIZE_F);
+			p.y += sinf(a) * (want + extra * PATHFIND_CELL_SIZE_F);
+			// At ground height: the engine's distance to the supplies compares the shapes in 3D, and at height 0 a spot
+			// too close to the pile passed here and was refused when the builder came.
+			p.z = TheTerrainLogic->getGroundHeight(p.x, p.y);
+			if ((!ownBaseOnly || (isInOwnBase(&p) && isLocationSafe(&p, center))) &&
+			    TheBuildAssistant->isLocationLegalToBuild(&p, center, angle, BuildAssistant::CLEAR_PATH |
+			        BuildAssistant::TERRAIN_RESTRICTIONS | BuildAssistant::NO_OBJECT_OVERLAP, nullptr, m_player) == LBC_OK)
+			{
+				*spot = p;
+				spot->z = 0.0f;	// build list locations are ground relative
+				found = TRUE;
+			}
+		}
+	}
+	TheTerrainVisual->removeAllBibs();	// isLocationLegalToBuild adds bib feedback
+	return found;
 }

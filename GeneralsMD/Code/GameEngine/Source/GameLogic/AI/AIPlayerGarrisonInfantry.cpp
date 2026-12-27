@@ -200,6 +200,10 @@ void AIPlayer::garrisonInfantry()
 		const ObjectID id = unit->getID();
 		if (id == m_capturerID || id == m_hijackerID || id == m_scoutID[0] || id == m_scoutID[1] || isIncomeRaider(id))
 			continue;
+		// From AI_RULES_CAPTURERS_STAY_OUT a unit on its way to capture something keeps going.
+		if (TheGameLogic->followsAIRules(AI_RULES_CAPTURERS_STAY_OUT) &&
+		    (isOilCapturer(id) || activeCaptureTarget(unit) != INVALID_ID || strstr(unit->getTeam()->getPrototype()->getName().str(), "Capture")))
+			continue;
 		infantry[numInfantry++] = unit;
 		// Sent lately and idle outside again while it has room: the building could not be reached or entered (a
 		// tower on a cliff); it is left alone for ten minutes.
@@ -308,6 +312,11 @@ void AIPlayer::garrisonInfantry()
 			if (pass == 0)
 				want = min(want, frontWants[seat.front]);
 			Int sent = 0;
+			// One sniper a building is enough (Janis).
+			Bool hasSniper = FALSE;
+			const ContainedItemsList *held = contain->getContainCount() > 0 ? contain->getContainedItemsList() : nullptr;
+			for (ContainedItemsList::const_iterator it = held ? held->begin() : ContainedItemsList::const_iterator(); held && it != held->end(); ++it)
+				hasSniper = hasSniper || isSniperInfantry((*it)->getTemplate());
 			while (sent < want && numInfantry)
 			{
 				// Rocket soldiers first, then the nearest. A unit at home walks to any building near home; elsewhere
@@ -320,7 +329,13 @@ void AIPlayer::garrisonInfantry()
 					const Bool bothHome = seat.home && wingDist(*infantry[i]->getPosition(), m_baseCenter) <= sqr(m_baseRadius * 1.5f);
 					if (d > sqr(bothHome ? m_baseRadius * 4.0f : 900.0f) || !contain->isValidContainerFor(infantry[i], TRUE))
 						continue;
-					const Real score = (isRocketInfantry(infantry[i]->getTemplate()) ? 2.0f : 1.0f) / (1.0f + sqrtf(d) / 300.0f);
+					// From AI_RULES_CAPTURERS_STAY_OUT snipers count as much as rocket soldiers (Janis).
+					const ThingTemplate *kind = infantry[i]->getTemplate();
+					const Bool sniper = TheGameLogic->followsAIRules(AI_RULES_CAPTURERS_STAY_OUT) && isSniperInfantry(kind);
+					if (sniper && hasSniper)
+						continue;
+					const Bool favoured = isRocketInfantry(kind) || sniper;
+					const Real score = (favoured ? 2.0f : 1.0f) / (1.0f + sqrtf(d) / 300.0f);
 					if (score > bestScore)
 					{
 						bestScore = score;
@@ -331,6 +346,7 @@ void AIPlayer::garrisonInfantry()
 					break;
 				Object *unit = infantry[best];
 				infantry[best] = infantry[--numInfantry];
+				hasSniper = hasSniper || isSniperInfantry(unit->getTemplate());
 				// Out of its team, whose orders would call it away before it is in.
 				if (unit->getTeam() != m_player->getDefaultTeam())
 					unit->setTeam(m_player->getDefaultTeam());
