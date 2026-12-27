@@ -109,6 +109,11 @@ static Bool garrisonClearer(const Object *o, Int *slot)
 	return *slot >= 0 || maverickIsLongRangeSiege(o);
 }
 
+Bool MaverickAI::maverickClearsGarrison(const Object *unit)
+{
+	return clearingSlot(unit) >= 0 || maverickIsLongRangeSiege(unit);
+}
+
 static Bool trainableClearer(const ThingTemplate *tmpl)
 {
 	return TheGameLogic->followsAIRules(AI_RULES_GARRISON_WEAPON_DATA) ? trainedClearer(tmpl) : clearsGarrison(tmpl);

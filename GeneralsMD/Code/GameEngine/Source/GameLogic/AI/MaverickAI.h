@@ -151,6 +151,7 @@ Bool maverickIsSafeHub( const Object *hub, const AIInfluenceMap &influence );
 Real maverickCombatPower( const Object *obj );
 Real maverickAttackRange( const Object *obj );
 Real maverickGroundReach( const Object *obj );
+Real maverickThreatReach( const Object *obj, const Coord3D &from );
 Bool maverickFindBestSafeStep( const AIInfluenceMap &inf, const Coord3D &pos, const Coord3D &baseCenter, Real stepDist, Coord3D &outPos );
 Real maverickScoreTarget( const Object *attacker, const Object *enemy );
 Bool maverickIsPureAASupport( const Object *unit );
@@ -160,6 +161,7 @@ Bool maverickIsArtilleryTemplate( const ThingTemplate *tmpl );
 Bool maverickIsHeavyFrontliner( const Object *unit );
 Bool maverickIsBound( Object *unit );
 Bool maverickIsMobileAA( Object *unit );
+Bool maverickClearsGarrison( const Object *unit );	///< kills the people inside a building, or outranges it (artillery)
 Bool maverickTemplateMissileAA( const ThingTemplate *tmpl );
 Int wingWorth( const Object *target );
 Bool wingIsHelicopter(const Object *target);

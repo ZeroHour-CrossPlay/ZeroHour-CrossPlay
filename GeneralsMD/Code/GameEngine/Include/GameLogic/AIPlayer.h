@@ -34,8 +34,12 @@
 
 enum { INVALID_SKILLSET_SELECTION = -1 };
 
+#include <map>
+
 class BuildListInfo;
 class SpecialPowerModuleInterface;
+class ThingTemplate;
+class UpgradeTemplate;
 namespace MaverickAI { struct TacticsScan; }
 
 /**
@@ -218,6 +222,8 @@ public:
 	void buildBySupplies(Int minimumCash, const AsciiString &thingName, Bool ownBaseOnly = FALSE ); ///< Builds a building by supplies.
 	void buildSpecificBuildingNearestTeam( const AsciiString &thingName, const Team *team );
 	Bool buildUpgrade(const AsciiString &upgrade ); ///< Builds an upgrade.
+	// GeneralsX @feature ClaudeCode 24/12/2026 The AI picks its own upgrades (AIPlayerUpgrades.cpp) instead of the scripts.
+	Bool plansOwnUpgrades() const;
 	/// A team is about to be destroyed.
 	void aiPreTeamDestroy( const Team *team );
 	/// Is the nearest supply source safe?
@@ -605,7 +611,7 @@ protected:
 	void tendPowerPlants();
 	Int m_incomeHold = 0;	///< money units leave for the next income building or power plant
 	// Playing like the people online (AIPlayerOnlinePlay.cpp): build order, army mix, air strikes.
-	UnsignedInt onlineBuildingsDue(UnsignedInt late = 0) const;
+	UnsignedInt onlineBuildingsDue(UnsignedInt late = 0, UnsignedInt early = 0) const;
 	void layOutOnlineBuildings(UnsignedInt cash);
 	Int onlineDueRank(const ThingTemplate *plan, UnsignedInt due) const;
 	Bool holdDefenseForFactory(const ThingTemplate *plan) const;
@@ -633,10 +639,94 @@ protected:
 	};
 	AirStrike m_airStrikes[4];	///< strikes on their way to a turn round the anti-air
 	UnsignedInt m_onlineLayoutFrame = 0;	///< when a late building of the online schedule was last laid out
+	// Upgrades and workers like the winners online (AIPlayerUpgrades.cpp).
+	void buyUpgradesThatPay();
+	Bool improvedBy(const ThingTemplate *unit, const UpgradeTemplate *upgrade);
+	Bool improvesArmy(const UpgradeTemplate *upgrade);
+	Int winnersGatherers(Int scripted) const;
+	Int winnersIncomeDue(Bool hackers) const;
+	UnsignedInt spendableCash() const;
+	Bool keepsIncomeHold(const ThingTemplate *tmpl) const;
+	Bool trainsBesideIncomeHold(const ThingTemplate *unit) const;
+	Int m_winnersIncomeHold = 0;	///< price of the next income the winners would own by now (not saved: set every economy pass)
+	const ThingTemplate *m_winnersHeldBuilding = nullptr;	///< the scheduled building that money is kept for, if any
+	const ThingTemplate *winnersBuildingDue();
+	const ThingTemplate *m_winnersHeldLast = nullptr;	///< the building last saved for, and since when (not saved)
+	UnsignedInt m_winnersHeldSince = 0;
+	std::vector<const ThingTemplate *> m_winnersGivenUp;	///< buildings saved for two minutes that never went up
+	Bool armyCoversKnownEnemies();
+	std::vector<ObjectID> m_seenEnemyUnits;	///< enemy armed units seen so far, sorted (not saved)
+	Bool facesOnlyComputers() const;	///< every enemy still playing is a computer
+	Bool defendsAgainstComputers() const;	///< every enemy is a computer and the rule for that applies
+	Int defenseWorth(Int *planned = nullptr) const;	///< price of our base defenses standing
+	Bool defenseBelowShare() const;	///< our defenses are worth less than the share of our spending wanted against AIs
+	UnsignedInt m_defenseToppedUpAt = 0;	///< frame we last planned a defense against computers (not saved)
+	void addWinnersSupplyStash(UnsignedInt cash);
+	void claimSupplies(UnsignedInt cash);
+	Real shareTowardEnemy(const Coord3D &pos);
+	Bool holdExtraFactory(const ThingTemplate *plan);
+	Bool supplyCenterSpot(const Object *pile, const ThingTemplate *center, Real towardBase, Bool ownBaseOnly, Coord3D *spot);
+	ObjectID m_expansionWalker = INVALID_ID;	///< not saved: builder on its way to a far supply pile
+	Coord3D m_expansionWalkTo = {};
+	UnsignedInt m_expansionWalkSince = 0;
+	Int m_claimHold = 0;	///< not saved: price of a supply center due by the winners' schedule, kept in the bank
+	Int m_claimDueLevel = 0;	///< not saved: supply centers wanted when the hold began
+	UnsignedInt m_claimDueSince = 0;	///< not saved
+	std::map<std::pair<const ThingTemplate *, const UpgradeTemplate *>, Bool> m_improvedBy;	///< not saved: game data
+	std::map<const UpgradeTemplate *, Bool> m_improvesArmy;	///< not saved: game data
+	std::vector<const ThingTemplate *> m_factionUnits;	///< not saved: the units our buildings train
 	void buildSpecificBuildingNearPosition(const AsciiString &thingName, const Coord3D *location);
 	void rebuildInfluence();
 	void doTactics();
 	void commandTeams(const MaverickAI::TacticsScan &scan);
+	void chooseTargets();
+public:
+	void onBuildingHit(Object *building, ObjectID attacker);	///< called by the building's body when it loses health
+protected:
+	void defendBuildings();
+	void protectWorkers();
+	void garrisonInfantry();
+	void crewTransports();
+	UnsignedInt m_garrisonerOrdered = 0;	///< not saved: last rocket soldier trained for an empty building
+	const ThingTemplate *m_garrisonTraineeType = nullptr;	///< not saved: rocket soldier trained for a seat, on its way
+	ObjectID m_garrisonTraineeFloor = INVALID_ID;	///< not saved: it has this id or a higher one
+	UnsignedInt m_frontAttacked[3] = {};	///< not saved: when enemies last came into the base by each way in
+	Int garrisonFront(const Coord3D &at, Real reach) const;
+	enum { GARRISON_MEMORY = 16 };
+	struct GarrisonSent { ObjectID unit = INVALID_ID; ObjectID building = INVALID_ID; UnsignedInt at = 0; };
+	struct GarrisonRefused { ObjectID building = INVALID_ID; UnsignedInt until = 0; };
+	GarrisonSent m_garrisonSent[GARRISON_MEMORY];	///< not saved: infantry sent into buildings lately
+	Int m_garrisonSentNext = 0;
+	GarrisonRefused m_garrisonRefused[GARRISON_MEMORY];	///< not saved: buildings infantry could not get into
+	Int m_garrisonRefusedNext = 0;
+	Coord3D m_scoutLookout[MAX_PLAYER_COUNT] = {};	///< not saved: where a scout turned back from an enemy start's defenses
+	Bool m_scoutLookoutSet[MAX_PLAYER_COUNT] = {};
+	UnsignedInt m_crewOrdered = 0;	///< not saved: when the last Humvee passenger was ordered
+	const ThingTemplate *m_crewTraineeType = nullptr;	///< not saved: what was ordered for a Humvee
+	ObjectID m_crewTraineeFloor = INVALID_ID;	///< not saved: units from this id on can be that trainee
+	Bool m_scoutBaseSeen[MAX_PLAYER_COUNT] = {};	///< not saved: a scout met this start's defenses and had no building to watch from
+	Bool scoutTurnsBack(Object *scout, Int slot);
+	void doIncomeRaids(Bool defendingHome);
+	Object *incomeRaidTarget(const Coord3D &from, Real within, Real power, Bool piles, Bool antiAir) const;
+	void endIncomeRaid(const char *why);
+	Bool startIncomeRaid(Object **pick, Int picks);
+	void raidFromTeam(Team *team);
+	struct IncomeRaid { ObjectID members[4] = {}; Int count = 0; ObjectID target = INVALID_ID; ObjectID pile = INVALID_ID; UnsignedInt started = 0; UnsignedInt arrived = 0; };
+	IncomeRaid m_incomeRaid;	///< not saved: the income raid out now (count 0: none)
+	UnsignedInt m_lastIncomeRaid = 0;
+public:
+	Bool isIncomeRaider(ObjectID id) const;
+protected:
+	struct WorkerAway { UnsignedInt threatened; Coord3D spot; ObjectID threats[3]; };
+	std::map<ObjectID, WorkerAway> m_workersAway;	///< not saved: workers moved out of a threat: when last threatened, where they worked
+	void rememberHit(const Object *target, ObjectID attacker);
+	void tunnelAntiAir();
+	struct TunnelSortie { ObjectID unit; ObjectID tunnel; ObjectID aircraft; UnsignedInt frame; UnsignedInt quiet; };
+	std::vector<TunnelSortie> m_tunnelSorties;	///< not saved: anti-air units out of a tunnel against aircraft
+	struct BuildingHit { ObjectID attacker; ObjectID building; UnsignedInt frame; };
+	std::vector<BuildingHit> m_buildingHits;	///< not saved: hits of the last seconds, one per attacker
+	std::map<ObjectID, UnsignedInt> m_defenderSent;	///< not saved: when each unit was last sent to defend
+	std::map<ObjectID, UnsignedInt> m_targetSwitched;	///< not saved: when each unit last changed its target
 	void useIdleArmy(const MaverickAI::TacticsScan &scan);
 	// The enemy army as last seen: units out of sight still count until they die or five minutes pass.
 	enum SightingKind { SEEN_VEHICLE = 1, SEEN_INFANTRY = 2, SEEN_AIRCRAFT = 4, SEEN_ARTILLERY = 8, SEEN_ANTI_AIR_ONLY = 16 };
@@ -657,6 +747,21 @@ protected:
 	CounterNeeds counterNeeds() const;
 	Int m_wavesHeld = 0;	///< clock waves held back in a row for being too weak
 	UnsignedInt m_waveHeldFrame = 0;
+	// Not saved: the last attack wave and what it achieved, for the size of the next.
+	struct WaveRecord { UnsignedInt frame = 0; UnsignedInt contact = 0; Real sent = 0.0f; Real killed = 0.0f; Int count = 0; ObjectID members[64] = {}; Bool judged = TRUE; };
+	WaveRecord m_lastWave;
+	Real m_waveNeed = 0.0f;	///< value the next wave waits for, until m_waveNeedUntil
+	UnsignedInt m_waveNeedUntil = 0;
+	void recordWave(Object *const *units, Int from, Int to);
+	void addToWave(const Object *unit, UnsignedInt now);
+	void judgeWave(UnsignedInt now);
+	Bool waveBigEnough(Object *const *units, Int from, Int to, UnsignedInt now);
+	Bool isAttackTeam(Team *team) const;
+	Bool holdAttackTeam(Team *team);
+	void startedAttackTeam(Team *team);
+public:
+	void onEnemyKilled(const Object *killer, const Object *victim);	///< called when one of our units kills an enemy
+protected:
 	void doRetreats();
 	void doCapture();
 	void doHijack();

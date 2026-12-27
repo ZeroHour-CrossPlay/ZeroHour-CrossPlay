@@ -15,6 +15,7 @@
 #include "GameLogic/Damage.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/TerrainLogic.h"
+#include "GameLogic/Module/BodyModule.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,6 +28,8 @@ namespace
 FILE *s_out = nullptr;
 bool s_playersLogged = false;
 std::set<std::pair<int, const ThingTemplate *> > s_seen;
+bool s_positions = false;
+std::set<unsigned> s_named;
 
 // The trace is space separated.
 void copyWithoutSpaces(char *buf, size_t size, const char *s)
@@ -112,6 +115,84 @@ void logState(UnsignedInt frame, const char *tag)
 	}
 }
 
+// Each player's base and, every 5 s, where its ground army stands (GX_MATCH_POSITIONS): which ways players take.
+void logBases()
+{
+	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+	{
+		Player *p = ThePlayerList->getNthPlayer(i);
+		if (!playable(p))
+			continue;
+		for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+		{
+			if (o->getControllingPlayer() == p && o->isKindOf(KINDOF_COMMANDCENTER))
+			{
+				fprintf(s_out, "RL_BASE %d %d %d\n", i, (int)o->getPosition()->x, (int)o->getPosition()->y);
+				break;
+			}
+		}
+	}
+}
+
+// Ground army (RL_POS) and aircraft (RL_AIR, apart: they fly over what stops the ground army). RL_UNIT names each unit
+// the first time it appears, so anti-air can be told apart.
+void logUnits(UnsignedInt frame, Player *p, Int i, bool air)
+{
+	fprintf(s_out, "%s %u %d", air ? "RL_AIR" : "RL_POS", frame, i);
+	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+	{
+		if (o->getControllingPlayer() != p || o->isEffectivelyDead() || !armyUnit(o) || o->isContained() ||
+		    o->isKindOf(KINDOF_AIRCRAFT) != air)
+			continue;
+		fprintf(s_out, " %u,%d,%d", (unsigned)o->getID(), (int)o->getPosition()->x, (int)o->getPosition()->y);
+	}
+	fprintf(s_out, "\n");
+	// RL_HURT: health in percent of the units of that line below full health.
+	bool any = false;
+	for (Object *h = TheGameLogic->getFirstObject(); h; h = h->getNextObject())
+	{
+		if (h->getControllingPlayer() != p || h->isEffectivelyDead() || !armyUnit(h) || h->isContained() ||
+		    h->isKindOf(KINDOF_AIRCRAFT) != air || !h->getBodyModule())
+			continue;
+		const Real maxHp = h->getBodyModule()->getMaxHealth();
+		const int pct = maxHp > 0 ? (int)(100.0f * h->getBodyModule()->getHealth() / maxHp) : 100;
+		if (pct >= 100)
+			continue;
+		if (!any)
+			fprintf(s_out, "RL_HURT %u %d", frame, i);
+		any = true;
+		fprintf(s_out, " %u,%d", (unsigned)h->getID(), pct);
+	}
+	if (any)
+		fprintf(s_out, "\n");
+}
+
+void nameUnits()
+{
+	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+	{
+		if (!playable(o->getControllingPlayer()) || o->isEffectivelyDead() || !armyUnit(o) || s_named.count((unsigned)o->getID()))
+			continue;
+		s_named.insert((unsigned)o->getID());
+		char t[96];
+		copyWithoutSpaces(t, sizeof(t), o->getTemplate()->getName().str());
+		fprintf(s_out, "RL_UNIT %u %d %s\n", (unsigned)o->getID(), indexOf(o->getControllingPlayer()), t);
+	}
+}
+
+void logPositions(UnsignedInt frame)
+{
+	nameUnits();
+	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+	{
+		Player *p = ThePlayerList->getNthPlayer(i);
+		if (!playable(p) || !p->isPlayerActive())
+			continue;
+		logUnits(frame, p, i, false);
+		logUnits(frame, p, i, true);
+	}
+}
+
 // First time each player sees an enemy player's kind of unit or building.
 void logSightings(UnsignedInt frame)
 {
@@ -156,6 +237,8 @@ void MatchTrace::onReplayStart(const char *replayFile)
 	s_out = fopen(path, "w");
 	s_playersLogged = false;
 	s_seen.clear();
+	s_positions = getenv("GX_MATCH_POSITIONS") != nullptr;
+	s_named.clear();
 	if (s_out)
 	{
 		fprintf(s_out, "RL_START %s\n", base);
@@ -173,6 +256,8 @@ void MatchTrace::onFrame()
 		copyWithoutSpaces(map, sizeof(map), TheGlobalData->m_mapName.str());
 		fprintf(s_out, "RL_MAP %s\n", map);
 		logPlayers();
+		if (s_positions)
+			logBases();
 		s_playersLogged = true;
 	}
 	if (frame == 90 || frame == 900 || frame == 9000)
@@ -200,6 +285,8 @@ void MatchTrace::onFrame()
 	}
 	if (frame % 15 == 0)
 		logSightings(frame);
+	if (s_positions && frame % (5 * LOGICFRAMES_PER_SECOND) == 0)
+		logPositions(frame);
 	if (frame % (30 * LOGICFRAMES_PER_SECOND) == 0)
 		logState(frame, "RL_STATE");
 }
@@ -222,6 +309,10 @@ void MatchTrace::onBuilt(const Player *player, const Object *obj, bool structure
 	copyWithoutSpaces(t, sizeof(t), obj->getTemplate()->getName().str());
 	fprintf(s_out, "RL_BUILT %u %d %s %d %c\n", TheGameLogic->getFrame(), indexOf(player), t,
 	    obj->getTemplate()->calcCostToBuild(player), structure ? 'S' : 'U');
+	// Where buildings stand: expansions, base defences.
+	if (s_positions && structure)
+		fprintf(s_out, "RL_PLACE %u %d %s %d %d\n", TheGameLogic->getFrame(), indexOf(player), t, (int)obj->getPosition()->x,
+		    (int)obj->getPosition()->y);
 }
 
 void MatchTrace::onUpgrade(const Player *player, const UpgradeTemplate *upgrade)
@@ -244,4 +335,9 @@ void MatchTrace::onDie(const Object *victim, const DamageInfo *damage)
 	fprintf(s_out, "RL_DIE %u %d %s %d %s %d\n", TheGameLogic->getFrame(), indexOf(victim->getControllingPlayer()), v,
 	    killer ? indexOf(killer->getControllingPlayer()) : -1, k,
 	    victim->getTemplate()->calcCostToBuild(victim->getControllingPlayer()));
+	// Where it died and where its killer stood, with both ids.
+	if (s_positions)
+		fprintf(s_out, "RL_DIEAT %u %u %d %d %d %d %d\n", TheGameLogic->getFrame(), (unsigned)victim->getID(),
+		    (int)victim->getPosition()->x, (int)victim->getPosition()->y, killer ? (int)killer->getID() : -1,
+		    killer ? (int)killer->getPosition()->x : 0, killer ? (int)killer->getPosition()->y : 0);
 }

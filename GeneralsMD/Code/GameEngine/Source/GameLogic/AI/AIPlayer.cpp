@@ -315,7 +315,7 @@ void AIPlayer::queueSupplyTruck()
 	for( BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext() )
 	{
 		if (info->isSupplyBuilding() == false) continue;
-		Int desiredGatherers = info->getDesiredGatherers();
+		Int desiredGatherers = winnersGatherers(info->getDesiredGatherers());
 		if (m_wingRole==WingPocket)
 		{
 			const Bool shared = wingDist(*info->getLocation(),m_wingPocket)>sqr(425.0f) &&
@@ -595,6 +595,9 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 	if (money->countMoney()<bldgPlan->calcCostToBuild(m_player)) {
 		return nullptr;
 	}
+	// GeneralsX @feature ClaudeCode 24/12/2026 Money kept back for income the winners online would own by now.
+	if (keepsIncomeHold(bldgPlan) && spendableCash() < UnsignedInt(bldgPlan->calcCostToBuild(m_player)))
+		return nullptr;
 	// An opening raid needs its transport and passengers before building
 	// several static defenses. Keep one defense and permit extras when
 	// threatened or when the remaining cash covers the whole raid.
@@ -621,11 +624,27 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 		return nullptr;
 	}
 	Real angle = info->getAngle();
- 	if( TheBuildAssistant->isLocationLegalToBuild( &pos, bldgPlan, angle,
+	const LegalBuildCode enemyCheck = TheBuildAssistant->isLocationLegalToBuild( &pos, bldgPlan, angle,
 																								 BuildAssistant::NO_ENEMY_OBJECT_OVERLAP,
-																								 dozer, m_player ) != LBC_OK ) {
+																								 dozer, m_player );
+ 	if( enemyCheck != LBC_OK ) {
 		// If there's enemy units or structures, don't build/rebuild.
 		TheTerrainVisual->removeAllBibs();	// isLocationLegalToBuild adds bib feedback, turn it off.  jba.
+		// GeneralsX @feature ClaudeCode 26/12/2026 Janis (AI_RULES_OPENING_SUPPLIES): the side pile of Tournament Desert
+		// lies under the shroud at the start, where nothing can be built, and the planned center waited there for four
+		// minutes. A player drives the builder over; once the money is in hand the builder walks there and sees it.
+		if (TheGlobalData->m_aiTrace && bldgPlan->isKindOf(KINDOF_CASH_GENERATOR) && TheGameLogic->getFrame() % (10u * LOGICFRAMES_PER_SECOND) < 60u)
+			printf("GX_SUPPLY_BLOCKED %u %d %.0f %.0f %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), pos.x, pos.y, int(enemyCheck));
+		if (enemyCheck == LBC_SHROUD && bldgPlan->isKindOf(KINDOF_CASH_GENERATOR) && TheGameLogic->followsAIRules(AI_RULES_OPENING_SUPPLIES) &&
+		    isMaverickAI() && !isRushAI() && !TheGameLogic->isInSinglePlayerGame() &&
+		    m_player->getMoney()->countMoney() >= UnsignedInt(bldgPlan->calcCostToBuild(m_player)) && isLocationSafe(&pos, bldgPlan))
+		{
+			AIUpdateInterface *ai = dozer->getAI();
+			const Coord3D *goal = ai->getGoalPosition();
+			if (!ai->isMoving() || !goal || sqr(goal->x - pos.x) + sqr(goal->y - pos.y) > sqr(30.0f))
+				ai->aiMoveToPosition(&pos, CMD_FROM_AI);
+			m_buildDelay = LOGICFRAMES_PER_SECOND / 2;
+		}
 		return nullptr;
 	}
 
@@ -752,6 +771,30 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 			info->setObjectTimestamp(TheGameLogic->getFrame() + 1);
 			return nullptr;
 		}
+		// One far pile at a time: while a builder walks to one, the others wait (from AI_RULES_CLAIM_SUPPLIES).
+		if (TheGameLogic->followsAIRules(AI_RULES_CLAIM_SUPPLIES) && m_expansionWalker != INVALID_ID &&
+		    TheGameLogic->getFrame() < m_expansionWalkSince + 90u * LOGICFRAMES_PER_SECOND &&
+		    sqr(m_expansionWalkTo.x - pos.x) + sqr(m_expansionWalkTo.y - pos.y) > sqr(150.0f))
+		{
+			const Object *walker = TheGameLogic->findObjectByID(m_expansionWalker);
+			if (walker && !walker->isEffectivelyDead())
+				return nullptr;
+		}
+		// GeneralsX @feature ClaudeCode 26/12/2026 Janis (AI_RULES_OPENING_SUPPLIES): a builder stood a minute at a pile
+		// in the middle, waiting for the money, and died there. It stays at home until it can pay and the spot is safe,
+		// and one already out there comes back.
+		if (TheGameLogic->followsAIRules(AI_RULES_OPENING_SUPPLIES) && isMaverickAI() && !isRushAI() &&
+		    !TheGameLogic->isInSinglePlayerGame() && m_baseCenterSet &&
+		    (m_player->getMoney()->countMoney() < UnsignedInt(bldgPlan->calcCostToBuild(m_player)) || !isLocationSafe(&pos, bldgPlan)))
+		{
+			AIUpdateInterface *ai = dozer->getAI();
+			const Coord3D *goal = ai ? ai->getGoalPosition() : nullptr;
+			const Bool headingOut = ai && ai->isMoving() && goal && sqr(goal->x - pos.x) + sqr(goal->y - pos.y) <= sqr(150.0f);
+			if (ai && (ai->isIdle() || headingOut) &&
+			    sqr(dozer->getPosition()->x - m_baseCenter.x) + sqr(dozer->getPosition()->y - m_baseCenter.y) > sqr(1.5f * m_baseRadius))
+				ai->aiMoveToPosition(&m_baseCenter, CMD_FROM_AI);
+			return nullptr;
+		}
 		// Walk to the final placement before spending money or exposing a foundation.
 		const Coord3D &from = *dozer->getPosition();
 		if (sqr(from.x - pos.x) + sqr(from.y - pos.y) > sqr(110.0f))
@@ -764,6 +807,12 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 				if (remoteSupply && m_influence.friendAt(pos.x, pos.y) <= 0.0f)
 					escortSupply(1);
 				ai->aiMoveToPosition(&pos, CMD_FROM_AI);
+			}
+			if (dozer->getID() != m_expansionWalker || sqr(m_expansionWalkTo.x - pos.x) + sqr(m_expansionWalkTo.y - pos.y) > sqr(150.0f))
+			{
+				m_expansionWalker = dozer->getID();
+				m_expansionWalkTo = pos;
+				m_expansionWalkSince = TheGameLogic->getFrame();
 			}
 			m_buildDelay = LOGICFRAMES_PER_SECOND / 2;
 			return nullptr;
@@ -1734,6 +1783,9 @@ Int AIPlayer::getPlayerSuperweaponValue(Coord3D *center, Int playerNdx, Real rad
 // ------------------------------------------------------------------------------------------------
 Bool AIPlayer::startTraining( WorkOrder *order, Bool busyOK, AsciiString teamName)
 {
+	// GeneralsX @feature ClaudeCode 24/12/2026 A team waits while its unit would spend the money kept for income.
+	if (!trainsBesideIncomeHold(order->m_thing))
+		return false;
 	Object *factory = findFactory(order->m_thing, busyOK);
 	if( factory )
 	{
@@ -1823,7 +1875,7 @@ Bool AIPlayer::isPossibleToBuildTeam( TeamPrototype *proto, Bool requireIdleFact
 		}
 	}
 	cost *= TheAI->getAiData()->m_teamResourcesToBuild;
-	if (m_player->getMoney()->countMoney() < cost)	{
+	if (m_player->getMoney()->countMoney() < cost || ((m_winnersIncomeHold > 0 || m_claimHold > 0) && spendableCash() < cost))	{
 		notEnoughMoney = true;
 		return false; // too expensive
 	}
@@ -2392,7 +2444,10 @@ void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName, Bo
 			(supplyCenters == 1 && !(TheGameLogic->usesWingRoutes() && isWingPocket()) && m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_BARRACKS), KINDOFMASK_NONE) == 0)) {
 			return;
 		}
-		ownBaseOnly = ownBaseOnly || supplyCenters == 1;
+		// GeneralsX @feature ClaudeCode 26/12/2026 From AI_RULES_OPENING_SUPPLIES the second may go to a near pile on our
+		// own half, as people on Tournament Desert put it at their side pile at minute 1.1.
+		const Bool nearOwnPile = TheGameLogic->followsAIRules(AI_RULES_OPENING_SUPPLIES) && isMaverickAI() && !isRushAI();
+		ownBaseOnly = ownBaseOnly || (supplyCenters == 1 && !nearOwnPile);
 	}
 	Object *bestSupplyWarehouse = findSupplyCenter(minimumCash, ownBaseOnly);
 	if (TheGlobalData->m_aiTrace && tTemplate->isKindOf(KINDOF_CASH_GENERATOR))
@@ -2434,6 +2489,21 @@ void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName, Bo
 		location.x -= offset.x*radius;
 		location.y -= offset.y*radius;
 		Real angle = tTemplate->getPlacementViewAngle();
+		// GeneralsX @feature ClaudeCode 26/12/2026 Janis: at the gap where trucks barely drive (AI_RULES_SUPPLY_SPOT).
+		if (tTemplate->isKindOf(KINDOF_CASH_GENERATOR) && isMaverickAI() && !TheGameLogic->isInSinglePlayerGame() &&
+		    TheGameLogic->followsAIRules(AI_RULES_SUPPLY_SPOT))
+		{
+			Coord3D spot;
+			if (supplyCenterSpot(bestSupplyWarehouse, tTemplate, atan2f(-offset.y, -offset.x), ownBaseOnly, &spot))
+			{
+				if (TheGlobalData->m_aiTrace)
+					printf("GX_SUPPLY_SPOT %u %d %s %.0f %.0f %.0f %.0f\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(),
+					       tTemplate->getName().str(), spot.x, spot.y, bestSupplyWarehouse->getPosition()->x, bestSupplyWarehouse->getPosition()->y);
+				m_player->addToPriorityBuildList(thingName, &spot, angle);
+				m_curWarehouseID = bestSupplyWarehouse->getID();
+				return;
+			}
+		}
 
  		// validate the the position to build at is valid
 		Bool valid=false;
@@ -2703,12 +2773,21 @@ Object *AIPlayer::findSupplyCenter(Int minimumCash, Bool ownBaseOnly)
 				dx = obj->getPosition()->x - m_baseCenter.x;
 				dy = obj->getPosition()->y - m_baseCenter.y;
 				Real distSqr = dx*dx + dy*dy;
+				// GeneralsX @feature ClaudeCode 26/12/2026 Janis (AI_RULES_OPENING_SUPPLIES): a pile more than 0.4 of the
+				// way to the enemy counts half again as far, so a Maverick AI takes the big pile on its own side of
+				// Tournament Desert before the small one in the middle. The Rush AI may still go for the middle.
+				if (isMaverickAI() && !isRushAI() && enemy && !TheGameLogic->isInSinglePlayerGame() &&
+				    TheGameLogic->followsAIRules(AI_RULES_OPENING_SUPPLIES) && shareTowardEnemy(*obj->getPosition()) > 0.4f)
+					distSqr *= 2.25f;
 				if (isMaverickAI()) {
 					// GeneralsX @feature fbraz3 02/12/2026 Allow Maverick to expand map-wide to any revealed, safe, unqueued supply source
 					if (!m_influence.isBuilt())
 						rebuildInfluence();
 					if (ThePartitionManager && ThePartitionManager->getShroudStatusForPlayer(m_player->getPlayerIndex(), obj->getPosition()) == CELLSHROUD_SHROUDED &&
-						!(sites && distSqr < sqr(1200.0f)))
+						!(sites && distSqr < sqr(1200.0f)) &&
+						// GeneralsX @feature ClaudeCode 26/12/2026 Janis: people know where a map's piles lie; from
+						// AI_RULES_CLAIM_SUPPLIES the near ones count before anybody has seen them.
+						!(TheGameLogic->followsAIRules(AI_RULES_CLAIM_SUPPLIES) && distSqr < sqr(1800.0f)))
 						continue;
 					if (m_influence.enemyAt(center.x, center.y) > m_influence.friendAt(center.x, center.y))
 						continue;
@@ -3287,6 +3366,10 @@ void AIPlayer::checkReadyTeams()
 				}
 			}
 			if (timeExpired) allIdle = true;
+			// GeneralsX @feature ClaudeCode 26/12/2026 Janis: after a bad attack the next waits until it is bigger.
+			if (allIdle && !team->m_reinforcement && isMaverickAI() && TheGameLogic->followsAIRules(AI_RULES_WAVES_FROM_RESULTS) &&
+			    holdAttackTeam(team->m_team))
+				continue;
 			if (allIdle) {
 				if (!team->m_sentToStartLocation) {
 					team->m_sentToStartLocation = true;
@@ -3306,6 +3389,18 @@ void AIPlayer::checkReadyTeams()
 				}
 				// Start the team up.
 				removeFrom_TeamReadyQueue(team);
+				// GeneralsX @feature ClaudeCode 26/12/2026 Trace: each team the AI starts, with its members.
+				if (TheGlobalData->m_aiTrace)
+				{
+					printf("GX_TEAM_START %u %d %s %d", TheGameLogic->getFrame(), m_player->getPlayerIndex(),
+					       team->m_team->getPrototype()->getName().str(), int(team->m_reinforcement));
+					if (team->m_reinforcement)
+						printf(" %d", int(team->m_reinforcementID));
+					else
+						for (DLINK_ITERATOR<Object> it = team->m_team->iterate_TeamMemberList(); !it.done(); it.advance())
+							printf(" %d", int(it.cur()->getID()));
+					printf("\n");
+				}
 				if (team->m_reinforcement) {
 					Object *obj = TheGameLogic->findObjectByID(team->m_reinforcementID);
 					if (obj&&obj->getAIUpdateInterface()) {
@@ -3314,6 +3409,10 @@ void AIPlayer::checkReadyTeams()
 				} else {
 					// mark our completed team as "active" - this will invoke any OnCreate scripts, etc.
 					team->m_team->setActive();
+					if (isMaverickAI() && TheGameLogic->followsAIRules(AI_RULES_INCOME_RAIDS) && isAttackTeam(team->m_team))
+						raidFromTeam(team->m_team);
+					if (isMaverickAI() && TheGameLogic->followsAIRules(AI_RULES_WAVES_FROM_RESULTS))
+						startedAttackTeam(team->m_team);
 					if (isSkirmishAI()) {
 						TheScriptEngine->clearTeamFlags();
 					}
@@ -3794,6 +3893,7 @@ void AIPlayer::update()
 		fixUnreachableGoals();
 		doTechnicalSafety();
 		doAirStrikes();
+		buyUpgradesThatPay();
 		if (m_player->getSide().startsWith("GLA"))
 		{
 			doScudTunnels();
@@ -3808,6 +3908,8 @@ void AIPlayer::update()
 		prepareSneakAttack();
 		if (isMaverickAI())
 			reinforceThroughTunnels();
+		if (isMaverickAI() && TheGameLogic->followsAIRules(AI_RULES_TUNNEL_ANTI_AIR))
+			tunnelAntiAir();
 	}
 }
 
@@ -4041,6 +4143,15 @@ Object * AIPlayer::findDozer( const Coord3D *pos )
 					}
 					if (obj->getID() == m_repairDozer) {
 						continue; // don't steal the repair dozer.
+					}
+					// GeneralsX @bugfix ClaudeCode 26/12/2026 Janis: a builder on its way to a far supply pile was
+					// taken for other work on the way, and the next one set out from the base: planned supply centers
+					// waited for minutes. From AI_RULES_CLAIM_SUPPLIES it builds nothing else until it gets there.
+					if (obj->getID() == m_expansionWalker && TheGameLogic->followsAIRules(AI_RULES_CLAIM_SUPPLIES) &&
+					    TheGameLogic->getFrame() < m_expansionWalkSince + 90u * LOGICFRAMES_PER_SECOND &&
+					    sqr(pos->x - m_expansionWalkTo.x) + sqr(pos->y - m_expansionWalkTo.y) > sqr(150.0f)) {
+						needDozer = false;
+						continue;
 					}
 					needDozer = false; // dozer exists, may be busy.
 					if (dozerAI->isTaskPending(DOZER_TASK_BUILD)) {

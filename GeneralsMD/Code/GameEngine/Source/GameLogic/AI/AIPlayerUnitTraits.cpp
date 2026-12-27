@@ -22,6 +22,7 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 #include "MaverickAI.h"
+#include "GameLogic/Module/SpawnBehavior.h"
 
 using namespace MaverickAI;
 
@@ -419,6 +420,27 @@ Real MaverickAI::maverickGroundReach( const Object *obj )
 	if( w && (w->getAntiMask() & WEAPON_ANTI_GROUND) )
 		return w->getAttackRange( obj );
 	return maverickAttackRange( obj );
+}
+
+// GeneralsX @feature ClaudeCode 26/12/2026 Janis: how far an object shoots, counting those who shoot for it. A Stinger
+// Site's soldiers are separate objects it spawns; a held bunker or Fire Base shoots with the people inside. A
+// defense still being built is armed soon. The base-defense flag alone says nothing (a Speaker Tower has it).
+Real MaverickAI::maverickThreatReach( const Object *obj, const Coord3D &from )
+{
+	if( obj == nullptr )
+		return 0.0f;
+	Real r = maverickAttackRange( obj );
+	const ContainModuleInterface *contain = obj->getContain();
+	const ContainedItemsList *items = contain && contain->getContainCount() > 0 ? contain->getContainedItemsList() : nullptr;
+	for( ContainedItemsList::const_iterator it = items ? items->begin() : ContainedItemsList::const_iterator(); items && it != items->end(); ++it )
+		r = max( r, maverickAttackRange( *it ) );
+	SpawnBehaviorInterface *spawn = obj->getSpawnBehaviorInterface();
+	if( spawn )
+		r = max( r, maverickAttackRange( spawn->getClosestSlave( &from ) ) );
+	if( r <= 0.0f && obj->isKindOf( KINDOF_STRUCTURE ) && obj->testStatus( OBJECT_STATUS_UNDER_CONSTRUCTION ) &&
+	    (spawn || obj->isKindOf( KINDOF_CAN_ATTACK )) )
+		r = 300.0f;
+	return r;
 }
 
 // GeneralsX @feature fbraz3 01/12/2026 Influence-gradient kiting step and high-value target scoring for Maverick AI

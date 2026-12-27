@@ -25,6 +25,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include <algorithm>
 #include "MaverickAI.h"
 
 using namespace MaverickAI;
@@ -46,7 +47,8 @@ struct DueBuilding
 };
 
 // Median minute of the first building of each kind online, for the buildings that at least half the players
-// of a general had in their first ten minutes; power, Barracks and supplies come first anyway.
+// of a general had in their first ten minutes; power, Barracks and supplies come first anyway. The winners' minutes
+// differ by 0.2 at most, but for the Airfields of the Laser and Tank Generals (3.1 and 3.5).
 Int onlineSchedule(const AsciiString &side, DueBuilding *out)
 {
 	Int n = 0;
@@ -54,7 +56,7 @@ Int onlineSchedule(const AsciiString &side, DueBuilding *out)
 	if (side.startsWith("America"))
 	{
 		add("WarFactory", 15);
-		add("Airfield", side == "AmericaAirForceGeneral" ? 19 : (side == "AmericaLaserGeneral" ? 28 : 25));
+		add("Airfield", side == "AmericaAirForceGeneral" ? 19 : (side == "AmericaLaserGeneral" ? 31 : 25));
 		add("FireBase", 30);
 		add("StrategyCenter", 42);
 		add("SupplyDropZone", 60);
@@ -62,7 +64,7 @@ Int onlineSchedule(const AsciiString &side, DueBuilding *out)
 	else if (side.startsWith("China"))
 	{
 		add("WarFactory", 15);
-		add("Airfield", side == "ChinaInfantryGeneral" ? 19 : (side == "ChinaTankGeneral" ? 31 : 26));
+		add("Airfield", side == "ChinaInfantryGeneral" ? 19 : (side == "ChinaTankGeneral" ? 35 : 26));
 		add("PropagandaCenter", 41);
 		add("InternetCenter", 44);
 	}
@@ -91,47 +93,47 @@ struct GeneralShares
 	UnitShare units[MAX_SHARES];
 };
 
-// Share of all army spending (infantry, vehicles, aircraft; not builders and supply trucks) in the online games,
-// per general, for the units at 2% and more.
+// Share of all army spending (infantry, vehicles, aircraft; not builders and supply trucks) of the winners of the
+// online games, per general, for the general's own units at 2% and more (analysis/winners_tables.py in the replay lab).
 const GeneralShares kOnlineArmy[] =
 {
-	{ "America", { {"AmericaVehicleHumvee", 18}, {"AmericaJetAurora", 13}, {"AmericaTankAvenger", 13},
-		{"AmericaTankPaladin", 13}, {"AmericaInfantryMissileDefender", 12}, {"AmericaVehicleComanche", 11},
-		{"AmericaVehicleTomahawk", 8}, {"AmericaTankCrusader", 5}, {"AmericaInfantryPathfinder", 2}, {"AmericaJetRaptor", 2} } },
-	{ "AmericaAirForceGeneral", { {"AmericaVehicleComanche", 25}, {"AmericaVehicleHumvee", 19},
-		{"AmericaInfantryMissileDefender", 15}, {"AmericaJetAurora", 12}, {"AmericaTankAvenger", 9},
-		{"AmericaVehicleTomahawk", 8}, {"AmericaJetRaptor", 7} } },
-	{ "AmericaLaserGeneral", { {"AmericaVehicleHumvee", 21}, {"AmericaTankCrusader", 19}, {"AmericaJetAurora", 15},
-		{"AmericaInfantryMissileDefender", 13}, {"AmericaTankAvenger", 13}, {"AmericaVehicleComanche", 10},
+	{ "America", { {"AmericaVehicleHumvee", 19}, {"AmericaJetAurora", 16}, {"AmericaVehicleComanche", 14},
+		{"AmericaInfantryMissileDefender", 12}, {"AmericaTankAvenger", 11}, {"AmericaTankPaladin", 10},
+		{"AmericaVehicleTomahawk", 6}, {"AmericaTankCrusader", 5} } },
+	{ "AmericaAirForceGeneral", { {"AmericaVehicleComanche", 29}, {"AmericaVehicleHumvee", 16},
+		{"AmericaJetAurora", 15}, {"AmericaInfantryMissileDefender", 13}, {"AmericaVehicleTomahawk", 9},
+		{"AmericaTankAvenger", 8}, {"AmericaJetRaptor", 5} } },
+	{ "AmericaLaserGeneral", { {"AmericaVehicleHumvee", 24}, {"AmericaTankCrusader", 20}, {"AmericaJetAurora", 16},
+		{"AmericaInfantryMissileDefender", 12}, {"AmericaVehicleComanche", 10}, {"AmericaTankAvenger", 10},
 		{"AmericaInfantryPathfinder", 2} } },
-	{ "AmericaSuperWeaponGeneral", { {"AmericaJetAurora", 31}, {"AmericaVehicleHumvee", 23},
-		{"AmericaInfantryMissileDefender", 11}, {"AmericaVehicleComanche", 11}, {"AmericaTankAvenger", 10},
-		{"AmericaVehicleTomahawk", 8} } },
-	{ "China", { {"ChinaTankOverlord", 21}, {"ChinaInfantryHacker", 15}, {"ChinaTankGattling", 12}, {"ChinaJetMIG", 11},
-		{"ChinaVehicleInfernoCannon", 9}, {"ChinaTankBattleMaster", 7}, {"ChinaInfantryTankHunter", 7},
-		{"ChinaVehicleHelix", 5}, {"ChinaVehicleNukeLauncher", 2}, {"ChinaVehicleListeningOutpost", 2},
-		{"ChinaInfantryRedguard", 2} } },
-	{ "ChinaInfantryGeneral", { {"ChinaVehicleListeningOutpost", 20}, {"ChinaVehicleTroopCrawler", 19},
-		{"ChinaInfantryHacker", 14}, {"ChinaInfantryTankHunter", 11}, {"ChinaJetMIG", 10}, {"ChinaVehicleInfernoCannon", 9},
-		{"ChinaInfantryMiniGunner", 5}, {"ChinaVehicleHelix", 5}, {"ChinaVehicleNukeLauncher", 2} } },
-	{ "ChinaNukeGeneral", { {"ChinaTankOverlord", 19}, {"ChinaJetMIG", 19}, {"ChinaInfantryHacker", 16},
-		{"ChinaTankGattling", 12}, {"ChinaTankBattleMaster", 9}, {"ChinaInfantryTankHunter", 6},
-		{"ChinaVehicleInfernoCannon", 5}, {"ChinaVehicleHelix", 3}, {"ChinaVehicleListeningOutpost", 2},
-		{"ChinaVehicleNukeLauncher", 2}, {"ChinaInfantryRedguard", 2} } },
-	{ "ChinaTankGeneral", { {"ChinaTankEmperor", 23}, {"ChinaInfantryHacker", 18}, {"ChinaTankGattling", 14},
-		{"ChinaTankBattleMaster", 11}, {"ChinaJetMIG", 11}, {"ChinaInfantryTankHunter", 7}, {"ChinaVehicleHelix", 4},
-		{"ChinaVehicleListeningOutpost", 3}, {"ChinaInfantryRedguard", 2}, {"ChinaTankDragon", 2} } },
-	{ "GLA", { {"GLAVehicleQuadCannon", 33}, {"GLAVehicleRocketBuggy", 19}, {"GLATankScorpion", 13},
-		{"GLAInfantryTunnelDefender", 12}, {"GLAVehicleScudLauncher", 5}, {"GLATankMarauder", 4},
+	{ "AmericaSuperWeaponGeneral", { {"AmericaJetAurora", 39}, {"AmericaVehicleHumvee", 21},
+		{"AmericaInfantryMissileDefender", 11}, {"AmericaVehicleComanche", 9}, {"AmericaVehicleTomahawk", 8},
+		{"AmericaTankAvenger", 7} } },
+	{ "China", { {"ChinaTankOverlord", 26}, {"ChinaInfantryHacker", 14}, {"ChinaJetMIG", 10},
+		{"ChinaTankGattling", 10}, {"ChinaVehicleInfernoCannon", 9}, {"ChinaInfantryTankHunter", 7},
+		{"ChinaTankBattleMaster", 6}, {"ChinaVehicleHelix", 5}, {"ChinaVehicleNukeLauncher", 3},
+		{"ChinaVehicleListeningOutpost", 2} } },
+	{ "ChinaInfantryGeneral", { {"ChinaVehicleTroopCrawler", 22}, {"ChinaVehicleListeningOutpost", 20},
+		{"ChinaInfantryHacker", 13}, {"ChinaInfantryTankHunter", 10}, {"ChinaVehicleInfernoCannon", 10},
+		{"ChinaJetMIG", 9}, {"ChinaVehicleHelix", 5}, {"ChinaInfantryMiniGunner", 5} } },
+	{ "ChinaNukeGeneral", { {"ChinaTankOverlord", 23}, {"ChinaJetMIG", 20}, {"ChinaInfantryHacker", 14},
+		{"ChinaTankGattling", 11}, {"ChinaTankBattleMaster", 7}, {"ChinaVehicleInfernoCannon", 6},
+		{"ChinaInfantryTankHunter", 5}, {"ChinaVehicleHelix", 3}, {"ChinaVehicleListeningOutpost", 3},
+		{"ChinaVehicleNukeLauncher", 2} } },
+	{ "ChinaTankGeneral", { {"ChinaTankEmperor", 23}, {"ChinaInfantryHacker", 19}, {"ChinaTankGattling", 14},
+		{"ChinaTankBattleMaster", 11}, {"ChinaJetMIG", 11}, {"ChinaInfantryTankHunter", 6}, {"ChinaVehicleHelix", 4},
+		{"ChinaVehicleListeningOutpost", 3}, {"ChinaInfantryRedguard", 2} } },
+	{ "GLA", { {"GLAVehicleQuadCannon", 33}, {"GLAVehicleRocketBuggy", 18}, {"GLATankScorpion", 14},
+		{"GLAInfantryTunnelDefender", 11}, {"GLAVehicleScudLauncher", 5}, {"GLATankMarauder", 4},
 		{"GLAInfantryStingerSoldier", 2}, {"GLAVehicleBattleBus", 2} } },
-	{ "GLADemolitionGeneral", { {"GLAVehicleQuadCannon", 32}, {"GLAVehicleRocketBuggy", 15}, {"GLAVehicleCombatBike", 13},
-		{"GLATankScorpion", 12}, {"GLAInfantryTunnelDefender", 10}, {"GLAVehicleScudLauncher", 4},
-		{"GLAVehicleBattleBus", 2}, {"GLAInfantryStingerSoldier", 2}, {"GLATankMarauder", 2} } },
-	{ "GLAStealthGeneral", { {"GLAVehicleQuadCannon", 42}, {"GLAVehicleRocketBuggy", 23}, {"GLAInfantryTunnelDefender", 15},
-		{"GLAVehicleBattleBus", 4}, {"GLAInfantryStingerSoldier", 2} } },
-	{ "GLAToxinGeneral", { {"GLAVehicleQuadCannon", 32}, {"GLAVehicleRocketBuggy", 17}, {"GLATankScorpion", 15},
-		{"GLAInfantryTunnelDefender", 12}, {"GLAVehicleScudLauncher", 5}, {"GLATankMarauder", 4},
-		{"GLAInfantryStingerSoldier", 3}, {"GLAVehicleBattleBus", 3} } },
+	{ "GLADemolitionGeneral", { {"GLAVehicleQuadCannon", 31}, {"GLAVehicleRocketBuggy", 17},
+		{"GLAVehicleCombatBike", 14}, {"GLATankScorpion", 10}, {"GLAInfantryTunnelDefender", 8},
+		{"GLAVehicleScudLauncher", 4}, {"GLATankMarauder", 3} } },
+	{ "GLAStealthGeneral", { {"GLAVehicleQuadCannon", 46}, {"GLAVehicleRocketBuggy", 23},
+		{"GLAInfantryTunnelDefender", 14}, {"GLAVehicleBattleBus", 3}, {"GLAInfantryStingerSoldier", 2} } },
+	{ "GLAToxinGeneral", { {"GLAVehicleQuadCannon", 31}, {"GLAVehicleRocketBuggy", 17}, {"GLATankScorpion", 15},
+		{"GLAInfantryTunnelDefender", 12}, {"GLATankMarauder", 6}, {"GLAVehicleScudLauncher", 6},
+		{"GLAVehicleBattleBus", 3}, {"GLAInfantryStingerSoldier", 2} } },
 };
 
 const GeneralShares *sharesFor(const AsciiString &side)
@@ -308,9 +310,9 @@ Real costOf(const Object *o)
 
 // ---- Build order --------------------------------------------------------------------------------
 
-// The buildings of the online schedule that are due (late by 'late' frames) and not yet laid out: bit i for the
-// schedule's entry i.
-UnsignedInt AIPlayer::onlineBuildingsDue(UnsignedInt late) const
+// The buildings of the online schedule that are due (late by 'late' frames, or due within 'early' frames) and not yet
+// laid out: bit i for the schedule's entry i.
+UnsignedInt AIPlayer::onlineBuildingsDue(UnsignedInt late, UnsignedInt early) const
 {
 	if (!TheGameLogic->followsAIRules(AI_RULES_ONLINE_BUILD_ORDER) || !isMaverickAI() || isRushAI() ||
 	    m_wingRole == WingPocket || TheGameLogic->isInSinglePlayerGame() || TheGameLogic->isNoRushEconomyPhase())
@@ -320,7 +322,7 @@ UnsignedInt AIPlayer::onlineBuildingsDue(UnsignedInt late) const
 	const UnsignedInt now = TheGameLogic->getFrame();
 	UnsignedInt due = 0;
 	for (Int i = 0; i < count; ++i)
-		if (now >= UnsignedInt(schedule[i].tenths) * 6u * LOGICFRAMES_PER_SECOND + late)
+		if (now + early >= UnsignedInt(schedule[i].tenths) * 6u * LOGICFRAMES_PER_SECOND + late)
 			due |= 1u << i;
 	for (Object *o = TheGameLogic->getFirstObject(); o && due; o = o->getNextObject())
 	{
@@ -331,6 +333,51 @@ UnsignedInt AIPlayer::onlineBuildingsDue(UnsignedInt late) const
 				due &= ~(1u << i);
 	}
 	return due;
+}
+
+// GeneralsX @feature ClaudeCode 24/12/2026 Janis: without bonus money the AI had its Strategy Center, Palace or
+// Propaganda Center by minute 7 in a quarter of the games at best (GLA never), the winners online in three of four, at
+// minute 4-5: they hold its price. The earliest building of the schedule that is due, not standing and that a builder
+// of ours can put down now, so its price is kept back; null if none, or under older rules.
+const ThingTemplate *AIPlayer::winnersBuildingDue()
+{
+	// The opening (Barracks, supplies, the War Factory) is left as it is.
+	if (!TheGameLogic->followsAIRules(AI_RULES_INCOME_LIKE_WINNERS) || TheGameLogic->getFrame() < 120u * LOGICFRAMES_PER_SECOND)
+		return nullptr;
+	// Only against computers, as the money kept for income.
+	if (TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_AI) && !facesOnlyComputers())
+		return nullptr;
+	// The schedule's minutes are when the online players' buildings stood: saving and building take a minute and a half.
+	const UnsignedInt due = onlineBuildingsDue(0, 90u * LOGICFRAMES_PER_SECOND);
+	if (!due)
+		return nullptr;
+	Object *builder = findDozer(&m_baseCenter);
+	const CommandSet *set = builder ? TheControlBar->findCommandSet(builder->getCommandSetString()) : nullptr;
+	if (!set)
+		return nullptr;
+	DueBuilding schedule[8];
+	const Int count = onlineSchedule(m_player->getSide(), schedule);
+	const ThingTemplate *first = nullptr;
+	Int firstTenths = 0;
+	for (Int i = 0; i < count; ++i)
+	{
+		if (!(due & (1u << i)) || (first && schedule[i].tenths >= firstTenths))
+			continue;
+		for (Int b = 0; b < MAX_COMMANDS_PER_SET; ++b)
+		{
+			const CommandButton *button = set->getCommandButton(b);
+			const ThingTemplate *structure = button ? button->getThingTemplate() : nullptr;
+			if (structure && button->getCommandType() == GUI_COMMAND_DOZER_CONSTRUCT &&
+			    endsWith(structure->getName(), schedule[i].suffix) && m_player->canBuild(structure) &&
+			    std::find(m_winnersGivenUp.begin(), m_winnersGivenUp.end(), structure) == m_winnersGivenUp.end())
+			{
+				first = structure;
+				firstTenths = schedule[i].tenths;
+				break;
+			}
+		}
+	}
+	return first;
 }
 
 // Where a planned building stands in the online schedule when it is due (the earlier, the lower), else -1.
@@ -354,8 +401,36 @@ void AIPlayer::layOutOnlineBuildings(UnsignedInt cash)
 	const UnsignedInt now = TheGameLogic->getFrame();
 	const UnsignedInt minute = 60u * LOGICFRAMES_PER_SECOND;
 	const UnsignedInt late = onlineBuildingsDue(minute);
-	if (!late || cash < 2500 || now < m_onlineLayoutFrame + minute)
+	// GeneralsX @feature ClaudeCode 24/12/2026 With money kept back for a scheduled building, its price is enough: the
+	// AI held $1-2k for a $1000 Fire Base for 16 minutes, never the $2500 this asked for.
+	const UnsignedInt enough = m_winnersHeldBuilding ? min(2500u, UnsignedInt(m_winnersHeldBuilding->calcCostToBuild(m_player))) : 2500u;
+	if ((!late && !m_winnersHeldBuilding) || cash < enough || now < m_onlineLayoutFrame + minute)
 		return;
+	// The one saved for goes down as soon as its price is in hand: with $8k in the bank a GLA AI still had no Palace
+	// a minute after it was due, as the build list did not bring it.
+	if (m_winnersHeldBuilding)
+	{
+		Object *builder = findDozer(&m_baseCenter);
+		if (builder && TheBuildAssistant->canMakeUnit(builder, m_winnersHeldBuilding) == CANMAKE_OK)
+		{
+			Int givenUp = 0;
+			for (BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext())
+				if (info->isPriorityBuild() && info->getObjectID() == INVALID_ID && info->isBuildable() &&
+				    info->getTemplateName() == m_winnersHeldBuilding->getName())
+				{
+					info->setNumRebuilds(0);
+					++givenUp;
+				}
+			buildSpecificBuildingNearPosition(m_winnersHeldBuilding->getName(), &m_baseCenter);
+			m_buildDelay = 0;
+			m_onlineLayoutFrame = now;
+			if (TheGlobalData->m_aiTrace)
+				printf("GX_ONLINE_LAYOUT %u %d %s %u %d\n", now, m_player->getPlayerIndex(), m_winnersHeldBuilding->getName().str(), cash, givenUp);
+			return;
+		}
+		if (!late)
+			return;
+	}
 	DueBuilding schedule[8];
 	const Int count = onlineSchedule(m_player->getSide(), schedule);
 	for (Int i = 0; i < count; ++i)
@@ -396,6 +471,9 @@ Bool AIPlayer::holdDefenseForFactory(const ThingTemplate *plan) const
 	if (!plan || !plan->isKindOf(KINDOF_FS_BASE_DEFENSE) || !TheGameLogic->followsAIRules(AI_RULES_ONLINE_BUILD_ORDER) ||
 	    !isMaverickAI() || isRushAI() || !m_baseCenterSet || TheGameLogic->isInSinglePlayerGame() ||
 	    TheGameLogic->getFrame() >= 180u * LOGICFRAMES_PER_SECOND || maverickTemplateHasModule(plan, "TunnelContain"))
+		return FALSE;
+	// Against computers the winners' first defense stood at minute 2.
+	if (defendsAgainstComputers() && TheGameLogic->getFrame() >= 120u * LOGICFRAMES_PER_SECOND)
 		return FALSE;
 	const Int me = m_player->getPlayerIndex();
 	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())

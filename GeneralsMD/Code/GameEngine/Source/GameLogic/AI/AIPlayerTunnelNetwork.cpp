@@ -212,3 +212,101 @@ void AIPlayer::digAllyTunnels()
 		return;
 	}
 }
+
+// GeneralsX @feature ClaudeCode 26/12/2026 Janis: every healthy anti-air unit waiting in the network comes out of the
+// tunnel an enemy aircraft in sight is near (within 350), to destroy as much of it as possible, unless that aircraft
+// is shooting at this tunnel. Only the anti-air units leave; the rest stay safe inside. They shoot at the aircraft and
+// go back in once no enemy aircraft has been within 450 for 5 s.
+void AIPlayer::tunnelAntiAir()
+{
+	const UnsignedInt now = TheGameLogic->getFrame();
+	const UnsignedInt second = LOGICFRAMES_PER_SECOND;
+	const Int me = m_player->getPlayerIndex();
+	TunnelTracker *network = m_player->getTunnelSystem();
+	const auto enemyAirNear = [this, me](const Coord3D &at, Real range, const Object *notOn) -> Object * {
+		Object *best = nullptr;
+		Real bestSqr = sqr(range);
+		for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+		{
+			// Planes a power calls in (strikes, drops, barrages) pass on a fixed path and are gone before units are out.
+			if (!o->isKindOf(KINDOF_AIRCRAFT) || o->isKindOf(KINDOF_IGNORED_IN_GUI) || o->isKindOf(KINDOF_UNATTACKABLE) ||
+			    !o->isAirborneTarget() || o->isEffectivelyDead() || m_player->getRelationship(o->getTeam()) != ENEMIES || !maverickKnowsAbout(o, me))
+				continue;
+			const Real d = wingDist(*o->getPosition(), at);
+			if (d >= bestSqr)
+				continue;
+			if (notOn && o->getAI() && o->getAI()->getCurrentVictim() == notOn)
+				continue;
+			bestSqr = d;
+			best = o;
+		}
+		return best;
+	};
+
+	// Those out: keep them on an aircraft, or send them home once the sky is clear.
+	for (size_t i = 0; i < m_tunnelSorties.size();)
+	{
+		TunnelSortie &s = m_tunnelSorties[i];
+		Object *unit = TheGameLogic->findObjectByID(s.unit);
+		Object *tunnel = TheGameLogic->findObjectByID(s.tunnel);
+		if (!unit || unit->isEffectivelyDead() || !unit->getAI() || !tunnel || !wingFinished(tunnel) ||
+		    now - s.frame > 90 * second || (unit->isContained() && now - s.frame > 15 * second))
+		{
+			m_tunnelSorties.erase(m_tunnelSorties.begin() + i);
+			continue;
+		}
+		++i;
+		if (unit->isContained())
+			continue;
+		Object *air = enemyAirNear(*unit->getPosition(), 450.0f, nullptr);
+		if (air)
+		{
+			s.quiet = 0;
+			if (unit->getAI()->getCurrentVictim() != air && unit->getAI()->getCurrentVictim() == nullptr &&
+			    unit->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, air, CMD_FROM_AI) >= ATTACKRESULT_POSSIBLE_AFTER_MOVING)
+				unit->getAI()->aiAttackObject(air, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
+		}
+		else if (!s.quiet)
+			s.quiet = now;
+		else if (now - s.quiet >= 5 * second && network && network->isValidContainerFor(unit, FALSE))
+		{
+			unit->getAI()->aiEnter(tunnel, CMD_FROM_AI);
+			s.frame = now;	// counted as back in once contained
+		}
+	}
+
+	if (!network || m_sneakLoading || now < m_sneakOrders || (m_sneakExit != INVALID_ID && now < m_sneakWave + 30 * second))
+		return;
+	Object *riders[16];
+	Int ready = 0;
+	for (Object *o : *network->getContainedItemsList())
+	{
+		const BodyModuleInterface *body = o->getBodyModule();
+		if (ready < 16 && o->getAI() && o->isKindOf(KINDOF_CAN_ATTACK) && !o->isKindOf(KINDOF_AIRCRAFT) &&
+		    maverickTemplateCanAttackAir(o->getTemplate()) && body && body->getHealth() >= 0.5f * body->getMaxHealth())
+			riders[ready++] = o;
+	}
+	if (!ready)
+		return;
+	for (Object *tunnel = TheGameLogic->getFirstObject(); tunnel && ready; tunnel = tunnel->getNextObject())
+	{
+		if (tunnel->getControllingPlayer() != m_player || !wingFinished(tunnel) || !tunnel->isKindOf(KINDOF_STRUCTURE) ||
+		    !tunnel->getContain() || !tunnel->getContain()->isTunnelContain() || isSneakAttackTunnel(tunnel))
+			continue;
+		// An aircraft shooting at this tunnel would kill the units as they come out.
+		Object *anyAir = enemyAirNear(*tunnel->getPosition(), 350.0f, nullptr);
+		Object *air = enemyAirNear(*tunnel->getPosition(), 350.0f, tunnel);
+		if (!air || anyAir != air)
+			continue;
+		while (ready)
+		{
+			Object *unit = riders[--ready];
+			unit->getAI()->aiExit(tunnel, CMD_FROM_AI);
+			TunnelSortie s = { unit->getID(), tunnel->getID(), air->getID(), now, 0 };
+			m_tunnelSorties.push_back(s);
+			if (TheGlobalData->m_aiTrace)
+				printf("GX_TUNNEL_AA %u %d %d %s %d %d %s\n", now, me, int(unit->getID()), unit->getTemplate()->getName().str(),
+				       int(tunnel->getID()), int(air->getID()), air->getTemplate()->getName().str());
+		}
+	}
+}

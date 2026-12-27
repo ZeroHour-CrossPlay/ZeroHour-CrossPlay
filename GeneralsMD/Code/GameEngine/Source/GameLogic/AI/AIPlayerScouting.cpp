@@ -84,6 +84,9 @@ Object *AIPlayer::findMaverickUnitFactory( const ThingTemplate *thing )
 
 Bool AIPlayer::queueMaverickDefaultTeamUnit( const ThingTemplate *tmpl, Bool isScout, Int count, Bool extendRaidBatch )
 {
+	// GeneralsX @feature ClaudeCode 24/12/2026 Nothing is trained with the money kept for income.
+	if (!trainsBesideIncomeHold(tmpl))
+		return FALSE;
 	if (TheGameLogic->followsAIRules(AI_RULES_RAID_PROFILE) &&
 	    !TheGameLogic->followsAIRules(AI_RULES_VALIDATED_RAID_PROFILE) &&
 	    TheGameLogic->getFrame()<65u*LOGICFRAMES_PER_SECOND && m_earlyFootOrderFrame==0 &&
@@ -437,6 +440,15 @@ Bool AIPlayer::nextScoutTarget( Int slot, const Coord3D *from, Coord3D *pos )
 		const Bool searching = !m_startChecked[ startNdx ];
 		if( !searching && !m_startOccupied[ startNdx ] )
 			continue;
+		// GeneralsX @feature ClaudeCode 26/12/2026 Janis (AI_RULES_SAFE_SCOUTS): a known enemy base whose defenses a
+		// scout has seen is watched from where it turned back.
+		if( !searching && TheGameLogic->followsAIRules( AI_RULES_SAFE_SCOUTS ) )
+		{
+			if( m_scoutLookoutSet[ startNdx ] )
+				there = m_scoutLookout[ startNdx ];
+			else if( m_scoutBaseSeen[ startNdx ] )
+				continue;
+		}
 
 		Bool taken = FALSE;
 		for( Int other = 0; other < MAX_AI_SCOUTS; ++other )
@@ -602,12 +614,28 @@ void AIPlayer::doScouting()
 		}
 
 		AIUpdateInterface *ai = scout->getAI();
-		if( ai == nullptr || !ai->isIdle() )
+		if( ai == nullptr )
+			continue;
+		if( TheGameLogic->followsAIRules( AI_RULES_SAFE_SCOUTS ) )
+		{
+			// A look-out in a building stays there.
+			if( scout->isContained() )
+				continue;
+			if( scoutTurnsBack( scout, slot ) )
+			{
+				ordered = TRUE;
+				continue;
+			}
+		}
+		if( !ai->isIdle() )
 			continue;
 
 		Coord3D goal;
 		if( nextScoutTarget( slot, scout->getPosition(), &goal ) )
 		{
+			if( TheGlobalData->m_aiTrace )
+				printf( "GX_SCOUT_GO %u %d %d %s %d %d\n", now, me, int( scout->getID() ), scout->getTemplate()->getName().str(),
+						int( goal.x ), int( goal.y ) );
 			ai->aiMoveToPosition( &goal, CMD_FROM_AI );
 			ordered = TRUE;
 		}
@@ -646,4 +674,91 @@ void AIPlayer::doScouting()
 
 	if( ordered )
 		m_scoutTimer = 12 * LOGICFRAMES_PER_SECOND;
+}
+
+// GeneralsX @feature ClaudeCode 26/12/2026 Janis (AI_RULES_SAFE_SCOUTS): the first Tank Hunter on Tournament Desert
+// walked on into the Stinger site it could see. A ground scout that sees an enemy defense that could reach it soon
+// turns back: into an empty civilian building close by, one it can shoot the defense from first, else home. The
+// building is remembered as the look-out for the start it was sent to.
+Bool AIPlayer::scoutTurnsBack( Object *scout, Int slot )
+{
+	if( scout->isKindOf( KINDOF_AIRCRAFT ) )
+		return FALSE;
+	const Int me = m_player->getPlayerIndex();
+	const Coord3D &at = *scout->getPosition();
+	const Object *defense = nullptr;
+	Real reach = 0.0f, nearest = 0.0f;
+	for( Object *e = TheGameLogic->getFirstObject(); e; e = e->getNextObject() )
+	{
+		if( e->isEffectivelyDead() || !e->isKindOf( KINDOF_STRUCTURE ) || m_player->getRelationship( e->getTeam() ) != ENEMIES ||
+				!maverickKnowsAbout( e, me ) )
+			continue;
+		const Real r = maverickThreatReach( e, at );
+		const Real d = WWMath::Sqrtf( sqr( e->getPosition()->x - at.x ) + sqr( e->getPosition()->y - at.y ) );
+		if( r <= 0.0f || d > r + 150.0f || (defense && d - r >= nearest - reach) )
+			continue;
+		defense = e;
+		reach = r;
+		nearest = d;
+	}
+	if( defense == nullptr )
+		return FALSE;
+
+	// An empty civilian building nearby: best one the scout can hit the defense from (Janis: inside, a rocket soldier
+	// has the better of a Stinger Site), else one out of the defense's reach to watch from.
+	const Coord3D &from = *defense->getPosition();
+	const Bool canHit = scout->getAbleToAttackSpecificObject( ATTACK_NEW_TARGET, defense, CMD_FROM_AI ) == ATTACKRESULT_POSSIBLE;
+	const Real scoutRange = maverickAttackRange( scout );
+	Object *shelter = nullptr;
+	Bool shelterFires = FALSE;
+	Real shelterDist = 0.0f;
+	for( Object *b = TheGameLogic->getFirstObject(); b; b = b->getNextObject() )
+	{
+		ContainModuleInterface *contain = b->getContain();
+		if( !contain || !contain->isGarrisonable() || !b->isKindOf( KINDOF_STRUCTURE ) || b->isEffectivelyDead() ||
+				contain->getContainCount() > 0 || !contain->isValidContainerFor( scout, TRUE ) )
+			continue;
+		const AsciiString &side = b->getTemplate()->getDefaultOwningSide();
+		if( !side.isEmpty() && side.compareNoCase( "Civilian" ) )
+			continue;
+		const Coord3D &p = *b->getPosition();
+		const Real d = sqr( p.x - at.x ) + sqr( p.y - at.y );
+		if( d > sqr( 450.0f ) )
+			continue;
+		const Real toDefense = sqr( p.x - from.x ) + sqr( p.y - from.y );
+		const Bool fires = canHit && toDefense <= sqr( scoutRange + b->getGeometryInfo().getBoundingCircleRadius() );
+		if( !fires && toDefense <= sqr( reach + 60.0f ) )
+			continue;
+		if( shelter == nullptr || (fires && !shelterFires) || (fires == shelterFires && d < shelterDist) )
+		{
+			shelter = b;
+			shelterFires = fires;
+			shelterDist = d;
+		}
+	}
+
+	// No building: home, and no more trips to this base (Janis).
+	const Int target = m_scoutTargetFor[ slot ];
+	Coord3D lookout = m_baseCenter;
+	if( shelter )
+	{
+		lookout = *shelter->getPosition();
+		scout->getAI()->aiEnter( shelter, CMD_FROM_AI );
+		if( target >= 0 && target < MAX_PLAYER_COUNT && !m_scoutLookoutSet[ target ] )
+		{
+			m_scoutLookout[ target ] = lookout;
+			m_scoutLookoutSet[ target ] = TRUE;
+		}
+	}
+	else
+	{
+		scout->getAI()->aiMoveToPosition( &lookout, CMD_FROM_AI );
+		if( target >= 0 && target < MAX_PLAYER_COUNT && !m_scoutLookoutSet[ target ] )
+			m_scoutBaseSeen[ target ] = TRUE;
+	}
+	if( TheGlobalData->m_aiTrace )
+		printf( "GX_SCOUT_TURN %u %d %d %s %s %d %d %s%s\n", TheGameLogic->getFrame(), me, int( scout->getID() ),
+				scout->getTemplate()->getName().str(), defense->getTemplate()->getName().str(), int( lookout.x ), int( lookout.y ),
+				shelter ? shelter->getTemplate()->getName().str() : "home", shelterFires ? " fires" : "" );
+	return TRUE;
 }

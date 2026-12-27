@@ -306,8 +306,8 @@ enum AIRules
 	// GeneralsX @feature ClaudeCode 24/12/2026 Janis: the army mix of the people online. Spare money went to whichever
 	// vehicle came first in the unit list, never to aircraft: Toxin Trucks, Red Guards and Listening Outposts piled up,
 	// Rocket Buggies, Auroras and MiGs hardly came. Units are now weighed by how far our spending on them is below the
-	// online players' share for the general, spare money may buy aircraft, and a team asking for a unit we have 10 points
-	// too much of gets the one furthest below instead.
+	// share the winners online give them with that general, spare money may buy aircraft, and a team asking for a unit
+	// we have 10 points too much of gets the one furthest below instead.
 	AI_RULES_ONLINE_ARMY,
 	// GeneralsX @feature ClaudeCode 24/12/2026 Janis: aircraft that no team flies strike on their own, as online players
 	// do: Auroras at buildings and artillery, MiGs and Raptors at armies, helicopters at supply trucks, workers and
@@ -319,5 +319,118 @@ enum AIRules
 	// and died. AI units now refuse any order into such a base unless they get there after No Rush is over, their
 	// ability buttons skip what stands in it, and who is in there anyway comes home. Drones still look around.
 	AI_RULES_RESPECT_NO_RUSH,
-	AI_RULES_CURRENT = AI_RULES_RESPECT_NO_RUSH
+	// GeneralsX @feature ClaudeCode 24/12/2026 Janis: upgrades as the winners of online games buy them. The AI bought
+	// 6-11 upgrades by minute 15, nearly every one in every game and the first at minute 2-3 (Black Napalm with no
+	// Dragon or MiG); the winners bought 3-7. When winners buy, the units an upgrade improves are worth about twice its
+	// price and the army six times or more. The AI now picks its own upgrades by that measure, among all its buildings
+	// offer, and EA's skirmish scripts no longer order them.
+	AI_RULES_UPGRADES_THAT_PAY,
+	// GeneralsX @feature ClaudeCode 24/12/2026 Janis: workers as the winners of online games keep them. USA and China
+	// AIs kept three supply vehicles per supply building, the winners two; GLA AIs worked one Supply Stash with 11-15
+	// workers, the winners put a second one down by minute 2 and a third by minute 8, with about eight workers each.
+	AI_RULES_WORKERS_LIKE_WINNERS,
+	// GeneralsX @feature ClaudeCode 24/12/2026 Janis: income as the winners of online games grow it. Without bonus money
+	// the AI's income stayed at $4.5k a minute from minute 3 on, while the winners' grew to $7k by minute 10: from
+	// minute 6.5 to 10 they buy Supply Drop Zones, Black Markets or Hackers, about one more a minute (China: about
+	// three Hackers), and hold $3-4k before each. The AI bought them only with the whole price and $500 more in hand,
+	// which it never had without bonus money. Now, once it owns fewer than the winners had bought by that minute, it
+	// keeps the price back from its units, teams, buildings and upgrades until it can buy the next one.
+	AI_RULES_INCOME_LIKE_WINNERS,
+	// GeneralsX @feature ClaudeCode 25/12/2026 Janis: people who beat EA's Hard AI put 8-10% of their spending into
+	// defenses by minute 15 (USA 9-13%, China 8-9%, GLA 5-6%), twice their share against people, and their first one
+	// stood at minute 2 instead of 3; the AI kept attacking those defenses, which killed 2-4 times their price (0.6
+	// against people). Behind them they had their tech as early as against people (86% by minute 8) and as much
+	// income. Now, when every enemy is a computer, the AI keeps its defenses at that share of what it spent, puts the
+	// first one up from minute 2, and holds money for its tech and income while they stand. Against people it no longer
+	// keeps money back for income or for the winners' buildings: without these defenses that lost to the older rules.
+	AI_RULES_DEFENSE_VS_AI,
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: people who beat EA's Hard AI pick what their units shoot at: the
+	// most expensive unit near the target twice as often as by chance, a long-range one 55% of the time against 38%,
+	// and each kind of unit at what it is good against. Our army won its fights (1.2-1.6 times the value it lost) but
+	// lost 29 buildings a game to the tanks that reached them. Every half second each fighting ground unit now shoots
+	// the enemy in its reach it destroys the most value of per second: price times the share of health its weapons
+	// take after armor, a quarter more for long-range units and for units shooting at our buildings.
+	AI_RULES_TARGET_CHOICE,
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: against EA's Hard AI our army won its fights but lost 29 buildings
+	// a game before minute 20, two thirds of their value to tanks: defenses, factories and power plants 270-580 from
+	// the base center. The AI only came home when enemies outweighed it at the center itself or threatened its supply
+	// buildings and workers; in 30% of the losses none of its ground units stood near. Now the building tells the AI
+	// who hit it, and within half a second the nearest home units, and any of ours within 1500, go for that attacker:
+	// enough of them to outweigh the enemy force there by half again.
+	AI_RULES_DEFEND_BUILDINGS,
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: a GLA player pulls Quad Cannons out of a tunnel when enemy aircraft
+	// come near it, and sends them back in afterwards; not when the aircraft are shooting at that tunnel, where tunnel
+	// and Quads would die together. The AI now does the same with the anti-air units waiting in its network, and from
+	// this rule on, units sent against an attacker they cannot see go to where its shots come from, not to the building.
+	AI_RULES_TUNNEL_ANTI_AIR,
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: people who beat EA's Hard AI make each attack wave bigger than the
+	// last: 1.4 times after one that went well, 1.6 times after one that went badly, and wait longer after a bad one.
+	// Our waves stayed at five units the whole game, and the one after a good wave was smaller. Now the AI judges each
+	// wave by what its units destroyed against what they lost; after a bad one the next goes only with 1.5 times the
+	// value (at most 150 s of waiting), after a good one with 1.2 times (at most 60 s).
+	AI_RULES_WAVES_FROM_RESULTS,
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: our AI lost 12.7 workers and supply trucks a game before minute
+	// 20 against EA's Hard AI, people who beat it 5.4; half died inside the base, a third just outside it, mostly to
+	// tanks. Every second, an enemy fighter in sight that comes within its reach and 250 more of one of our workers
+	// (of a Chinook: one that can shoot aircraft) is met as an attack on a building would be, before it fires; a hit
+	// worker calls for help too. Where we are weaker there, the worker moves away (a Chinook below 60% health only)
+	// and returns once the threats are dead.
+	AI_RULES_PROTECT_WORKERS,
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: money decides games. People who beat EA's Hard AI killed 10.4 of
+	// its workers and supply trucks and 1.3 supply buildings a game before minute 20; our AI killed 2.9 and 0.2. From
+	// minute 4, every 75 s at most, the two to four fastest healthy units waiting at home raid the most valuable income
+	// in sight that is not guarded much and not in an enemy's main base: trucks, workers, dozers, supply buildings and
+	// oil derricks, also the supply piles the enemy gathers at, and Chinooks when a raider can shoot aircraft. They
+	// take the next one nearby after each kill; outmatched on the way they come home, but at a truck, worker or
+	// Chinook they stay until it is dead. Otherwise they come home when nothing is left or after two minutes.
+	AI_RULES_INCOME_RAIDS,
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: players put infantry into buildings, rocket soldiers above all,
+	// where tanks come: inside they take little damage and their rockets outrange most guns. The AI left its own
+	// bunkers to EA's scripts and the civilian buildings empty. Every two seconds idle infantry fills our free bunkers
+	// and fire bases, and civilian buildings on the ways into the base as a player mans a map's fronts: 4 a front at
+	// first, 6 from minute 10, 4 more where enemies came by lately; 3 beside an outlying supply building. Rocket
+	// soldiers go first and are trained for seats nobody fills; past that share they stay in the army. They stay in,
+	// even in a building about to fall, and only leave before an enemy that clears buildings (flame, toxins,
+	// flash-bangs, Microwave, artillery) gets in reach.
+	AI_RULES_GARRISON_INFANTRY,
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: money decides most games, and people who beat the Hard AI claim
+	// supplies early: their second supply center goes down at minute 1.9, a third by 3.5 and a fourth by 6, where ours
+	// built the second only once the first pile ran dry (minute 6). The AI now keeps that schedule on every side,
+	// replaces drained centers, and leaves a due center's price in the bank for up to a minute.
+	AI_RULES_CLAIM_SUPPLIES,
+	// GeneralsX @feature ClaudeCode 27/12/2026 Janis: players put two rocket soldiers in a Humvee and later a sniper
+	// in some of them; the winners loaded transports 12-15 times by minute 10. A small transport the passengers
+	// fire from takes two rocket soldiers while it waits at home, trained when none stands idle, and every second
+	// one a sniper once one can be trained.
+	AI_RULES_HUMVEE_CREWS,
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis's review of a Tournament Desert game against Hard: the AI sent its
+	// builder to a small pile in the middle, where it stood for a minute waiting for the money and died; it built two
+	// War Factories on one supply center; its big pile on its own side came at minute 5.5. People on that map put their
+	// second supply center on their own side pile at minute 1.1 and their second War Factory at minute 3 to 5. A
+	// Maverick AI (not the Rush AI) now takes a pile on its own half before a nearer one toward the enemy, claims a
+	// near one from minute 1, builds no more War Factories than it has working supply centers in the first six minutes,
+	// and keeps a builder at home while it cannot pay for an expansion or the spot is not safe.
+	AI_RULES_OPENING_SUPPLIES,
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: a supply center goes where its trucks barely drive. EA put it at
+	// the closest legal spot, so trucks did not fit between pile and center and drove round it. It now stands at the
+	// gap that made the most money per worker in our measurements, on the side facing the base where that is free.
+	AI_RULES_SUPPLY_SPOT,
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: the bunker rule took the Red Guard walking to capture the oil
+	// derrick. A captured building is worth more than the soldier, so no unit busy capturing goes into a building.
+	// Snipers are as welcome in buildings as rocket soldiers, one a building.
+	AI_RULES_CAPTURERS_STAY_OUT,
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: the first Tank Hunter walked alone into the enemy's Stinger
+	// site. It was the scout, sent to look at an enemy start the AI already knew. A ground scout now turns back as
+	// soon as it sees an enemy defense: into an empty civilian building nearby, one it can shoot the defense from
+	// first, else home. Later trips go only to that building.
+	AI_RULES_SAFE_SCOUTS,
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: a soldier capturing a building keeps at it even under fire and
+	// hurt: the building is worth more than the soldier. Only while still walking to it does it answer the fire (from
+	// AI_RULES_CAPTURE_YIELDS_UNDER_FIRE). Black Lotus has her own capture and is not held to it.
+	AI_RULES_FINISH_CAPTURES,
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: 95% of what our army killed by minute 12 were army units; the
+	// winning players' kills were 19% buildings and 11% workers. Workers, trucks and dozers count three times their
+	// price in the target choice, and a unit nothing armed can reach shoots at Supply Centers and oil derricks in reach.
+	AI_RULES_ECONOMY_TARGETS,
+	AI_RULES_CURRENT = AI_RULES_ECONOMY_TARGETS
 };
