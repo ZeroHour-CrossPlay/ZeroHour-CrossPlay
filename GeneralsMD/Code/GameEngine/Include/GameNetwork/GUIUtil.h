@@ -60,7 +60,7 @@ void EnableAcceptControls(Bool Enabled, GameInfo *myGame, GameWindow *comboPlaye
 										GameWindow *buttonMapStartPosition[], Int slotNum = -1);
 
 // GeneralsX @feature Bluejanis 15/12/2026 Select a saved match in a network lobby.
-// Moves Select Map up and shrinks the map preview to make room, unless the button exists already.
+// Moves Select Map up and shrinks the map preview to make room.
 GameWindow *CreateLoadGameButton( GameWindow *buttonSelectMap, GameWindow *windowMap, GameWindow *textEntryMapDisplay, const char *name );
 
 // Row of buttons above the map list that limits it to maps for a number of players. The choice is kept for the

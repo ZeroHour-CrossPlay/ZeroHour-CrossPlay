@@ -6,6 +6,7 @@ Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/
 
 - 44 new maps from the community come with the game, among them the contest maps of 2020 to 2023 and many for 3, 5, 6 and 7 players. They count as official maps. [Who made them](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/blob/main/assets/COMMUNITY_MAPS.md)
 - The map selection has a filter for the number of players.
+- The skirmish menu no longer shows a second No Rush box after a match.
 
 ## Good to know
 

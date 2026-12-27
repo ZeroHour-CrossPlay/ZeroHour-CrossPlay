@@ -1445,6 +1445,8 @@ void SkirmishGameOptionsMenuInit( WindowLayout *layout, void *userData )
 //-------------------------------------------------------------------------------------------------
 static void shutdownComplete( WindowLayout *layout )
 {
+	if (windowMap)
+		windowMap->winSetUserData(nullptr);
 
 	// hide the layout
 	layout->hide( TRUE );
@@ -1586,7 +1588,8 @@ WindowMsgHandledType SkirmishGameOptionsMenuSystem( GameWindow *window, Unsigned
 		//-------------------------------------------------------------------------------------------------
 		case GWM_DESTROY:
 			{
-				if (windowMap)
+				// a reopened menu has its new windows by the time the old ones are destroyed
+				if (windowMap && window == parentSkirmishGameOptions)
 					windowMap->winSetUserData(nullptr);
 
 				break;

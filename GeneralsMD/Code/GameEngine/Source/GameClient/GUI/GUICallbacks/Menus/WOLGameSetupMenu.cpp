@@ -3272,9 +3272,6 @@ WindowMsgHandledType WOLGameSetupMenuSystem( GameWindow *window, UnsignedInt msg
 		//-------------------------------------------------------------------------------------------------
 		case GWM_DESTROY:
 			{
-				if (windowMap)
-					windowMap->winSetUserData(nullptr);
-
 				break;
 			}
 		//-------------------------------------------------------------------------------------------------

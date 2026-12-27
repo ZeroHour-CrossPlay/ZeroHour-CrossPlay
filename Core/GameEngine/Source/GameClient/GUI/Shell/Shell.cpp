@@ -524,13 +524,7 @@ void Shell::showShell( Bool runInit )
 	// runInit is used if we want show shell to run
 	if(runInit)
 	{
-		WindowLayout *layout = top();
-
-		if( layout )
-		{
-			layout->runInit( nullptr );
-		//	layout->bringForward();
-		}
+		reopenTop();
 	}
 	// @todo remove this hack
 //	TheGlobalData->m_inGame = FALSE;
@@ -748,10 +742,10 @@ Bool Shell::doPush( AsciiString layoutFile, Bool restoreTopOnFail )
 		fflush(stderr);
 		if (restoreTopOnFail)
 		{
+			reopenTop();
 			WindowLayout *currentTop = top();
 			if (currentTop)
 			{
-				currentTop->runInit(nullptr);
 				currentTop->hide(FALSE);
 				currentTop->bringForward();
 			}
@@ -798,17 +792,35 @@ void Shell::doPop( Bool impendingPush, Bool runNewTopInit )
 	}
 
 	// run the init for the new top of the stack if present
-	WindowLayout *newTop = top();
 	// GeneralsX @bugfix fbraz3 02/11/2026 Guard newTop initialization when suppressed by caller or when shell is inactive
-	if( newTop && !impendingPush && runNewTopInit && m_isShellActive )
-	{
-		newTop->runInit( nullptr );
-		//newTop->bringForward();
-	}
+	if( !impendingPush && runNewTopInit && m_isShellActive )
+		reopenTop();
 
 	if (TheIMEManager)
 		TheIMEManager->detach();
 
+}
+
+//-------------------------------------------------------------------------------------------------
+/** Show the top screen again after it was shut down for another screen or a match. A menu's init adds
+	* and moves windows, so it always gets freshly loaded ones, the same as after a push. */
+//-------------------------------------------------------------------------------------------------
+void Shell::reopenTop()
+{
+	WindowLayout *shutDownScreen = top();
+	if( !shutDownScreen )
+		return;
+
+	WindowLayout *screen = TheWindowManager->winCreateLayout( shutDownScreen->getFilename() );
+	if( screen )
+	{
+		unlinkScreen( shutDownScreen );
+		shutDownScreen->destroyWindows();
+		deleteInstance( shutDownScreen );
+		linkScreen( screen );
+	}
+
+	top()->runInit( nullptr );
 }
 
 //-------------------------------------------------------------------------------------------------

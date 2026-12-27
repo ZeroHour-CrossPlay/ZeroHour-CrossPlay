@@ -172,6 +172,7 @@ protected:
 	Bool doPush( AsciiString layoutFile, Bool restoreTopOnFail = FALSE );	///< workhorse for push action
 	// GeneralsX @bugfix fbraz3 02/11/2026 Allow suppressing runInit on uncovered layout (#328, #390)
 	void doPop( Bool impendingPush, Bool runNewTopInit = TRUE );	///< workhorse for pop action
+	void reopenTop();																			///< build the top screen from its .wnd file again and init it
 
 	enum { MAX_SHELL_STACK = 16 };													///< max simultaneous shell screens
 	WindowLayout *m_screenStack[ MAX_SHELL_STACK ];					///< the screen layout stack

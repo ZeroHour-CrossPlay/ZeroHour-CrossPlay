@@ -597,6 +597,8 @@ static void shutdownComplete( WindowLayout *layout )
 //-------------------------------------------------------------------------------------------------
 void LanLobbyMenuShutdown( WindowLayout *layout, void *userData )
 {
+	SignalUIInteraction(SHELL_SCRIPT_HOOK_LAN_CLOSED);
+
 	LANPreferences prefs;
 	prefs["UserName"] = UnicodeStringToQuotedPrintable(GadgetTextEntryGetText( textEntryPlayerName ));
 	prefs.write();
@@ -750,7 +752,6 @@ WindowMsgHandledType LanLobbyMenuSystem( GameWindow *window, UnsignedInt msg,
 
 		case GWM_DESTROY:
 			{
-				SignalUIInteraction(SHELL_SCRIPT_HOOK_LAN_CLOSED);
 				break;
 			}
 

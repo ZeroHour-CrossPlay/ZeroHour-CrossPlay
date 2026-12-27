@@ -1251,9 +1251,6 @@ WindowMsgHandledType LanGameOptionsMenuSystem( GameWindow *window, UnsignedInt m
 		//-------------------------------------------------------------------------------------------------
 		case GWM_DESTROY:
 			{
-				if (windowMap)
-					windowMap->winSetUserData(nullptr);
-
 				break;
 			}
 		//-------------------------------------------------------------------------------------------------

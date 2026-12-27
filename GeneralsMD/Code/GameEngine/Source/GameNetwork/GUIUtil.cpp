@@ -700,9 +700,6 @@ GameWindow *CreateLoadGameButton( GameWindow *buttonSelectMap, GameWindow *windo
 {
 	const NameKeyType id = NAMEKEY(name);
 	GameWindow *parent = buttonSelectMap->winGetParent();
-	GameWindow *existingButton = TheWindowManager->winGetWindowFromId( parent, id );
-	if (existingButton)
-		return existingButton;
 
 	ICoord2D position, size, mapSize, mapDisplayPosition;
 	buttonSelectMap->winGetPosition( &position.x, &position.y );
