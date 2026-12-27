@@ -383,6 +383,7 @@ void WaypointMap::update()
 }
 
 const char *const MapCache::m_mapCacheName = "MapCache.ini";
+const char *const MapCache::m_communityMapCacheName = "CommunityMapCache.ini";
 
 AsciiString MapCache::getMapDir() const
 {
@@ -401,11 +402,11 @@ AsciiString MapCache::getMapExtension() const
 	return "map";
 }
 
-AsciiString MapCache::getCachePath( const AsciiString &mapDir )
+AsciiString MapCache::getCachePath( const AsciiString &mapDir, const char *cacheName )
 {
 	AsciiString path = mapDir;
 	FileSystem::ensureTrailingPathSeparatorInPath(path);
-	path.concat(m_mapCacheName);
+	path.concat(cacheName);
 	return path;
 }
 
@@ -539,6 +540,8 @@ void MapCache::updateCache()
 	if (m_doLoadStandardMapCacheINI)
 	{
 		loadMapsFromMapCacheINI(mapDir);
+		// GeneralsX @feature Bluejanis 27/12/2026 The community maps in generalsx.big have their own cache.
+		loadMapsFromMapCacheINI(mapDir, m_communityMapCacheName);
 		m_doLoadStandardMapCacheINI = FALSE;
 	}
 
@@ -687,10 +690,10 @@ Bool MapCache::clearUnseenMaps( const AsciiString &mapDir )
 	return erasedSomething;
 }
 
-void MapCache::loadMapsFromMapCacheINI( const AsciiString &mapDir )
+void MapCache::loadMapsFromMapCacheINI( const AsciiString &mapDir, const char *cacheName )
 {
 	INI ini;
-	AsciiString fname = getCachePath(mapDir);
+	AsciiString fname = getCachePath(mapDir, cacheName);
 
 	if (TheFileSystem->doesFileExist(fname.str()))
 	{
@@ -1208,12 +1211,12 @@ Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isM
 
 	for (; curNumPlayersInMap <= MAX_SLOTS; ++curNumPlayersInMap)
 	{
-		buildMapListForNumPlayers(mapNames, fileNames, curNumPlayersInMap);
-
-		const Bool ok = addMapCollectionToMapListbox(lbData, mapDir, mapNames, fileNames);
 		if (numPlayers != ANY_PLAYER_COUNT && numPlayers != curNumPlayersInMap)
 			continue;
 
+		buildMapListForNumPlayers(mapNames, fileNames, curNumPlayersInMap);
+
+		const Bool ok = addMapCollectionToMapListbox(lbData, mapDir, mapNames, fileNames);
 
 		mapNames.clear();
 		fileNames.clear();
@@ -1288,7 +1291,7 @@ AsciiString getDefaultMap( Bool isMultiplayer )
 	MapCache::iterator it = TheMapCache->begin();
 	for (; it != TheMapCache->end(); ++it)
 	{
-		if (isMultiplayer == it->second.m_isMultiplayer && !it->second.m_savedMatch)
+		if (isMultiplayer == it->second.m_isMultiplayer && !it->second.m_savedMatch && !it->second.m_isCommunityMap)
 		{
 			return it->first;
 		}
@@ -1307,7 +1310,7 @@ AsciiString getDefaultOfficialMap()
 	MapCache::iterator it = TheMapCache->begin();
 	for (; it != TheMapCache->end(); ++it)
 	{
-		if (it->second.m_isMultiplayer && it->second.m_isOfficial)
+		if (it->second.m_isMultiplayer && it->second.m_isOfficial && !it->second.m_isCommunityMap)
 		{
 			return it->first;
 		}

@@ -1364,6 +1364,9 @@ static CommandLineParam paramsForEngineInit[] =
 	// TheSuperHackers @feature xezon 03/08/2025 Force full viewport for 'Control Bar Pro' Addons like GenTool did it.
 	{ "-forcefullviewport", parseFullViewport },
 
+	// GeneralsX @feature Bluejanis 27/12/2026 Writes Maps\MapCache.ini for the maps in the Maps folder and quits.
+	{ "-buildmapcache", parseBuildMapCache },
+
 #if defined(RTS_DEBUG)
 	{ "-noaudio", parseNoAudio },
 	{ "-map", parseMapName },
@@ -1471,7 +1474,6 @@ static CommandLineParam paramsForEngineInit[] =
 	{ "-noshroud", parseNoShroud },
 #endif
 	{ "-forceBenchmark", parseForceBenchmark },
-	{ "-buildmapcache", parseBuildMapCache },
 	{ "-noshadowvolumes", parseNoShadows },
 	{ "-nofx", parseNoFX },
 	{ "-ignoresync", parseSync },

@@ -81,6 +81,7 @@ public:
 
 	Bool m_isMultiplayer;
 	Bool m_isOfficial;
+	Bool m_isCommunityMap = FALSE;	///< Official map that is not from the original game
 	Bool m_doesExist; ///< Flag to indicate whether the map physically exists. Should be true.
 	UnsignedInt m_filesize;
 	UnsignedInt m_CRC;
@@ -123,10 +124,10 @@ public:
 	void addShippingMap(AsciiString mapName) { mapName.toLower(); m_allowedMaps.insert(mapName); }
 
 private:
-	static AsciiString getCachePath(const AsciiString &mapDir);
+	static AsciiString getCachePath(const AsciiString &mapDir, const char *cacheName = m_mapCacheName);
 	void prepareUnseenMaps(const AsciiString &mapDir);
 	Bool clearUnseenMaps(const AsciiString &mapDir);
-	void loadMapsFromMapCacheINI(const AsciiString &mapDir);
+	void loadMapsFromMapCacheINI(const AsciiString &mapDir, const char *cacheName = m_mapCacheName);
 	Bool loadMapsFromDisk(const AsciiString &mapDir, Bool isOfficial, Bool filterByAllowedMaps = FALSE); // returns true if we needed to (re)parse a map
 	Bool addMap(const AsciiString &mapDir, const AsciiString &fname, const AsciiString &lowerFname, FileInfo &fileInfo, Bool isOfficial); ///< returns true if it had to (re)parse the map
 	void writeCacheINI(const AsciiString &mapDir);
@@ -134,6 +135,7 @@ private:
 	void addSavedMatch(const AsciiString &filePath, const AsciiString &key, const FileInfo &fileInfo);
 
 	static const char *const m_mapCacheName;
+	static const char *const m_communityMapCacheName;
 
 	MapNameSet m_allowedMaps;
 	std::map<AsciiString, WinTimeStamp> m_ignoredSaves;	///< Not multiplayer saves; checked again only when the file changes

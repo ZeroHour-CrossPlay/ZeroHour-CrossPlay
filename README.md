@@ -22,6 +22,7 @@ It is a free, open-source and independent fork of [GeneralsX](https://github.com
 
 ### Playing together
 - 💾 **Multiplayer savegames**: Save a match in the quit menu and continue it later with **Load Game** in the lobby. Players who don't have the save get a copy from the host (in online lobbies only if the lobby has a password).
+- 🏆 **44 community maps included**: The contest maps of recent years and more maps for 3, 5, 6 and 7 players. [Who made them](assets/COMMUNITY_MAPS.md)
 - 🗺️ **Custom maps are copied in the lobby**: Players who don't have the host's map get it before the match starts.
 - 🔌 **Lost connections don't end the match**: The match is saved automatically. In LAN lobbies, the host's lobby then reopens with this save and the other players join again by themselves.
 - 🔄 **Automatic updates**: The game downloads new releases and installs them when you quit, so everyone has the same version.

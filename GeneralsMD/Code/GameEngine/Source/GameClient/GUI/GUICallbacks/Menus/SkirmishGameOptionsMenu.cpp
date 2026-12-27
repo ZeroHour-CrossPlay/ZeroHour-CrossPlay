@@ -1978,7 +1978,7 @@ void populateSkirmishBattleHonors()
 	Bool missingBrutal = FALSE;
 	for (it = TheMapCache->begin(); it != TheMapCache->end(); ++it)
 	{
-		if (!it->second.m_isOfficial || !it->second.m_isMultiplayer)
+		if (!it->second.m_isOfficial || it->second.m_isCommunityMap || !it->second.m_isMultiplayer)
 			continue;
 
 		Bool easy = TRUE;
@@ -2114,7 +2114,7 @@ void populateSkirmishBattleHonors()
 	Bool perfect = TRUE;
 	for (it = TheMapCache->begin(); it != TheMapCache->end(); ++it)
 	{
-		if (!it->second.m_isOfficial || !it->second.m_isMultiplayer)
+		if (!it->second.m_isOfficial || it->second.m_isCommunityMap || !it->second.m_isMultiplayer)
 			continue;
 
 		Int totalOpponentSlots = it->second.m_numPlayers - 1;

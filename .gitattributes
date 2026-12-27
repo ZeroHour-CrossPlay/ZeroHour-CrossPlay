@@ -1,0 +1,2 @@
+# Players need identical map files on every platform.
+assets/generalsx-big/Maps/** -text

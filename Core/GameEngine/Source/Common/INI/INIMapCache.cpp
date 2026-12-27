@@ -69,6 +69,7 @@ public:
 	AsciiString m_asciiNameLookupTag;
 
 	Bool m_isOfficial;
+	Bool m_isCommunityMap = FALSE;
 	WinTimeStamp m_timestamp;
 	UnsignedInt m_filesize;
 	UnsignedInt m_CRC;
@@ -104,6 +105,7 @@ const FieldParse MapMetaDataReader::m_mapFieldParseTable[] =
 {
 
 	{ "isOfficial",							INI::parseBool,			nullptr,	offsetof( MapMetaDataReader, m_isOfficial ) },
+	{ "isCommunityMap",					INI::parseBool,			nullptr,	offsetof( MapMetaDataReader, m_isCommunityMap ) },
 	{ "isMultiplayer",					INI::parseBool,			nullptr,	offsetof( MapMetaDataReader, m_isMultiplayer ) },
 	{ "extentMin",							INI::parseCoord3D,	nullptr, offsetof( MapMetaDataReader, m_extent.lo ) },
 	{ "extentMax",							INI::parseCoord3D,	nullptr, offsetof( MapMetaDataReader, m_extent.hi ) },
@@ -150,6 +152,7 @@ void INI::parseMapCacheDefinition( INI* ini )
 
 	md.m_extent = mdr.m_extent;
 	md.m_isOfficial = mdr.m_isOfficial != 0;
+	md.m_isCommunityMap = mdr.m_isCommunityMap != 0;
 	md.m_doesExist = TRUE;
 	md.m_isMultiplayer = mdr.m_isMultiplayer != 0;
 	md.m_numPlayers = mdr.m_numPlayers;
@@ -168,7 +171,10 @@ void INI::parseMapCacheDefinition( INI* ini )
 	{
 		// maps without localized name tags
 		AsciiString tempdisplayname;
-		tempdisplayname = getFileName(name.str());
+		if (md.m_isCommunityMap)
+			tempdisplayname = QuotedPrintableToAsciiString(mdr.m_asciiDisplayName);
+		else
+			tempdisplayname = getFileName(name.str());
 		md.m_displayName.translate(tempdisplayname);
 		if (md.m_numPlayers >= 2)
 		{
