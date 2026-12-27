@@ -2494,7 +2494,7 @@ void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName, Bo
 		    TheGameLogic->followsAIRules(AI_RULES_SUPPLY_SPOT))
 		{
 			Coord3D spot;
-			if (supplyCenterSpot(bestSupplyWarehouse, tTemplate, atan2f(-offset.y, -offset.x), ownBaseOnly, &spot))
+			if (supplyCenterSpot(bestSupplyWarehouse, tTemplate, WWMath::Atan2(-offset.y, -offset.x), ownBaseOnly, &spot))
 			{
 				if (TheGlobalData->m_aiTrace)
 					printf("GX_SUPPLY_SPOT %u %d %s %.0f %.0f %.0f %.0f\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(),

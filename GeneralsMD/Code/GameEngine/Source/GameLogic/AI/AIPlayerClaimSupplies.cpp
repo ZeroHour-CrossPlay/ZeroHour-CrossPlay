@@ -248,8 +248,8 @@ Bool AIPlayer::supplyCenterSpot(const Object *pile, const ThingTemplate *center,
 		for (Int extra = 0; extra <= 2 && !found; ++extra)
 		{
 			Coord3D p = at;
-			p.x += cosf(a) * (want + extra * PATHFIND_CELL_SIZE_F);
-			p.y += sinf(a) * (want + extra * PATHFIND_CELL_SIZE_F);
+			p.x += Cos(a) * (want + extra * PATHFIND_CELL_SIZE_F);
+			p.y += Sin(a) * (want + extra * PATHFIND_CELL_SIZE_F);
 			// At ground height: the engine's distance to the supplies compares the shapes in 3D, and at height 0 a spot
 			// too close to the pile passed here and was refused when the builder came.
 			p.z = TheTerrainLogic->getGroundHeight(p.x, p.y);
