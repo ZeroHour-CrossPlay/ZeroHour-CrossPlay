@@ -1102,9 +1102,9 @@ void NGMP_OnlineServicesManager::requestLobbyDetailsForGeneration(int64_t target
                     fprintf(stderr, "[NGMP] Local player %lld no longer in lobby %lld members roster\n",
                         (long long)m_userId, (long long)targetId);
                     fflush(stderr);
-                    NGMPEvent leftEv;
-                    leftEv.type = NGMPEvent::EVENT_LOBBY_LEFT;
-                    postEvent(leftEv);
+                    NGMPEvent kickedEv;
+                    kickedEv.type = NGMPEvent::EVENT_LOBBY_KICKED;
+                    postEvent(kickedEv);
                     return;
                 }
 
@@ -1170,42 +1170,52 @@ void NGMP_OnlineServicesManager::requestLobbyDetailsForGeneration(int64_t target
     }).detach();
 }
 
-static void sendLobbyPostUpdate(const std::string& authToken, int64_t lobbyId, const json& payload) {
+static void postLobbyUpdate(const std::string& authToken, int64_t lobbyId, const json& payload) {
+    CURL* curl = curl_easy_init();
+    if (!curl) return;
+
+    std::string url = NGMP::GetAPIEndpoint(("Lobby/" + std::to_string(lobbyId)).c_str());
+    std::string payloadStr = payload.dump(-1, ' ', false, json::error_handler_t::replace);
+    NGMP::Internal::CurlResponse response;
+
+    struct curl_slist* headers = nullptr;
+    headers = curl_slist_append(headers, "Content-Type: application/json");
+    std::string authHeader = "Authorization: Bearer " + authToken;
+    headers = curl_slist_append(headers, authHeader.c_str());
+
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_POSTFIELDS, payloadStr.c_str());
+    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, NGMP::Internal::WriteCallback);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 5L);
+
+    CURLcode res = curl_easy_perform(curl);
+    long httpCode = 0;
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &httpCode);
+
+    curl_slist_free_all(headers);
+    curl_easy_cleanup(curl);
+
+    if (res != CURLE_OK || (httpCode != 200 && httpCode != 204)) {
+        fprintf(stderr, "[NGMP] Lobby POST update failed (field=%d, curl=%d, http=%ld, resp=%s)\n",
+            payload.value("field", -1), res, httpCode, response.text.c_str());
+        fflush(stderr);
+    }
+}
+
+// The server handles them in this order.
+static void sendLobbyPostUpdates(const std::string& authToken, int64_t lobbyId, const std::vector<json>& payloads) {
     if (lobbyId < 0 || authToken.empty()) return;
 
-    std::thread([authToken, lobbyId, payload]() {
-        CURL* curl = curl_easy_init();
-        if (!curl) return;
-
-        std::string url = NGMP::GetAPIEndpoint(("Lobby/" + std::to_string(lobbyId)).c_str());
-        std::string payloadStr = payload.dump(-1, ' ', false, json::error_handler_t::replace);
-        NGMP::Internal::CurlResponse response;
-
-        struct curl_slist* headers = nullptr;
-        headers = curl_slist_append(headers, "Content-Type: application/json");
-        std::string authHeader = "Authorization: Bearer " + authToken;
-        headers = curl_slist_append(headers, authHeader.c_str());
-
-        curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
-        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, payloadStr.c_str());
-        curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
-        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, NGMP::Internal::WriteCallback);
-        curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
-        curl_easy_setopt(curl, CURLOPT_TIMEOUT, 5L);
-
-        CURLcode res = curl_easy_perform(curl);
-        long httpCode = 0;
-        curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &httpCode);
-
-        curl_slist_free_all(headers);
-        curl_easy_cleanup(curl);
-
-        if (res != CURLE_OK || (httpCode != 200 && httpCode != 204)) {
-            fprintf(stderr, "[NGMP] Lobby POST update failed (field=%d, curl=%d, http=%ld, resp=%s)\n",
-                payload.value("field", -1), res, httpCode, response.text.c_str());
-            fflush(stderr);
-        }
+    std::thread([authToken, lobbyId, payloads]() {
+        for (const json& payload : payloads)
+            postLobbyUpdate(authToken, lobbyId, payload);
     }).detach();
+}
+
+static void sendLobbyPostUpdate(const std::string& authToken, int64_t lobbyId, const json& payload) {
+    sendLobbyPostUpdates(authToken, lobbyId, std::vector<json>(1, payload));
 }
 
 void NGMP_OnlineServicesManager::updateLobbyMap(const std::string& mapName, const std::string& mapPath, bool isOfficial, int maxPlayers) {
@@ -1275,13 +1285,25 @@ void NGMP_OnlineServicesManager::updateLobbyMyTeam(int team) {
     sendLobbyPostUpdate(getAuthToken(), m_currentLobbyId, payload);
 }
 
-void NGMP_OnlineServicesManager::updateLobbySlotState(int slotIndex, int slotState) {
-    json payload = {
+static json makeSlotStateUpdate(int slotIndex, int slotState) {
+    return {
         {"field", 12}, // HOST_ACTION_SET_SLOT_STATE
         {"slot_index", slotIndex},
         {"slot_state", slotState}
     };
-    sendLobbyPostUpdate(getAuthToken(), m_currentLobbyId, payload);
+}
+
+void NGMP_OnlineServicesManager::updateLobbySlotState(int slotIndex, int slotState) {
+    sendLobbyPostUpdate(getAuthToken(), m_currentLobbyId, makeSlotStateUpdate(slotIndex, slotState));
+}
+
+void NGMP_OnlineServicesManager::kickLobbyPlayer(int64_t userId, int slotIndex, int newSlotState) {
+    const json kick = {
+        {"field", 11}, // HOST_ACTION_KICK_USER
+        {"userid", userId}
+    };
+    // The server keeps the slot of a player as it is, so the player has to be gone first.
+    sendLobbyPostUpdates(getAuthToken(), m_currentLobbyId, { kick, makeSlotStateUpdate(slotIndex, newSlotState) });
 }
 
 void NGMP_OnlineServicesManager::updateLobbySlotChoices(const std::vector<LobbySlotChoice>& choices) {

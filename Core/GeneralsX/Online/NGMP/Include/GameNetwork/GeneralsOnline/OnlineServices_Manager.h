@@ -59,6 +59,7 @@ struct NGMPEvent {
         EVENT_LOBBY_CREATED,
         EVENT_LOBBY_CREATE_FAILED,
         EVENT_LOBBY_LEFT,
+        EVENT_LOBBY_KICKED,
         EVENT_HOST_MIGRATED,
         EVENT_GAME_START, // GeneralsX @feature fbraz3 27/08/2026 START_GAME broadcast
         EVENT_PLAYERS_UPDATED,
@@ -222,6 +223,7 @@ public:
     void updateLobbyMyTeam(int team);
     void updateLobbyMyStartPos(int startPos);
     void updateLobbySlotState(int slotIndex, int slotState);
+    void kickLobbyPlayer(int64_t userId, int slotIndex, int newSlotState);
     struct LobbySlotChoice { int slot; int side; int color; int team; int startPos; };
     void updateLobbySlotChoices(const std::vector<LobbySlotChoice>& choices);
     void updateLobbyAISide(int slot, int side, int startPos = -1);

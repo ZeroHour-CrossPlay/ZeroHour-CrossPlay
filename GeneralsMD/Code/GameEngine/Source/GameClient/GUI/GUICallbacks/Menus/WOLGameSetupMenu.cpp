@@ -2182,7 +2182,7 @@ void WOLGameSetupMenuUpdate( WindowLayout * layout, void *userData)
 			WOLDisplayGameOptions();
 		}
 		// Joining fails here when the lobby is gone after a longer connection loss.
-		else if (ev.type == NGMPEvent::EVENT_LOBBY_LEFT || ev.type == NGMPEvent::EVENT_LOBBY_JOIN_FAILED) {
+		else if (ev.type == NGMPEvent::EVENT_LOBBY_LEFT || ev.type == NGMPEvent::EVENT_LOBBY_KICKED || ev.type == NGMPEvent::EVENT_LOBBY_JOIN_FAILED) {
 			if (InterruptedMatch::isOnlineMatch() || isShuttingDown)
 				continue;
 			// The match goes on between the players, and its saves need the players of the lobby.
@@ -2191,6 +2191,8 @@ void WOLGameSetupMenuUpdate( WindowLayout * layout, void *userData)
 			buttonPushed = true;
 			if (NGMP_OnlineServicesManager::getInstance().isRejoiningLobby()) {
 				GSMessageBoxOk(UnicodeString(L"Connection lost"), UnicodeString(L"The connection to the server was lost for too long, and you are no longer in the game. If you were the host, create a new game to get the same settings back."));
+			} else if (ev.type == NGMPEvent::EVENT_LOBBY_KICKED) {
+				GSMessageBoxOk(TheGameText->fetch("GUI:GSErrorTitle"), TheGameText->fetch("GUI:GSKicked"));
 			} else {
 				GSMessageBoxOk(TheGameText->fetch("GUI:HostLeftTitle"), TheGameText->fetch("GUI:HostLeft"));
 			}
@@ -3352,7 +3354,6 @@ WindowMsgHandledType WOLGameSetupMenuSystem( GameWindow *window, UnsignedInt msg
 								  req.options = "true";
 								  TheGameSpyPeerMessageQueue->addRequest(req);
 
-								  UnicodeString name = myGame->getSlot(i)->getName();
 								  myGame->getSlot(i)->setState(selectedState);
 								  myGame->getSlot(i)->setAICheats(choice.aiCheats);
 								  myGame->resetAccepted();
@@ -3360,8 +3361,7 @@ WindowMsgHandledType WOLGameSetupMenuSystem( GameWindow *window, UnsignedInt msg
 #if defined(SAGE_USE_NGMP)
 								  if (pLobbyInterface != nullptr)
 								  {
-									  pLobbyInterface->UpdateCurrentLobby_KickUser(0, name);
-									  pLobbyInterface->UpdateCurrentLobby_SetSlotState(i, static_cast<uint16_t>(selectedState));
+									  pLobbyInterface->UpdateCurrentLobby_KickPlayer(i, selectedState);
 								  }
 #endif
 								  WOLDisplaySlotList();

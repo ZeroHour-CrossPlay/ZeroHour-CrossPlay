@@ -111,21 +111,11 @@ void NGMP_OnlineServices_LobbyInterface::UpdateCurrentLobby_AIStartPos(int slot,
 	NGMP_OnlineServicesManager::getInstance().updateLobbyAIStartPos(slot, startpos);
 }
 
-void NGMP_OnlineServices_LobbyInterface::UpdateCurrentLobby_KickUser(int64_t userID, UnicodeString name)
+void NGMP_OnlineServices_LobbyInterface::UpdateCurrentLobby_KickPlayer(int slotIndex, SlotState newSlotState)
 {
-	// Set slot state to open
-	if (TheNGMPGame)
-	{
-		for (int i = 0; i < MAX_SLOTS; ++i)
-		{
-			NGMPGameSlot* slot = TheNGMPGame->getGameSpySlot(i);
-			if (slot && slot->m_userID == userID)
-			{
-				UpdateCurrentLobby_SetSlotState(i, SlotState::SLOT_OPEN);
-				break;
-			}
-		}
-	}
+	const NGMPGameSlot* slot = TheNGMPGame ? TheNGMPGame->getGameSpySlot(slotIndex) : nullptr;
+	if (slot)
+		NGMP_OnlineServicesManager::getInstance().kickLobbyPlayer(slot->m_userID, slotIndex, newSlotState);
 }
 
 void NGMP_OnlineServices_LobbyInterface::UpdateCurrentLobby_SetSlotState(uint16_t slotIndex, uint16_t slotState)

@@ -103,7 +103,7 @@ public:
 	void UpdateCurrentLobby_AITeam(int slot, int team);
 	void UpdateCurrentLobby_AIStartPos(int slot, int startpos);
 
-	void UpdateCurrentLobby_KickUser(int64_t userID, UnicodeString name);
+	void UpdateCurrentLobby_KickPlayer(int slotIndex, SlotState newSlotState);
 	void UpdateCurrentLobby_SetSlotState(uint16_t slotIndex, uint16_t slotState);
 	void UpdateCurrentLobby_ForceReady();
 
