@@ -63,6 +63,12 @@ void EnableAcceptControls(Bool Enabled, GameInfo *myGame, GameWindow *comboPlaye
 // Moves Select Map up and shrinks the map preview to make room, unless the button exists already.
 GameWindow *CreateLoadGameButton( GameWindow *buttonSelectMap, GameWindow *windowMap, GameWindow *textEntryMapDisplay, const char *name );
 
+// Row of buttons above the map list that limits it to maps for a number of players. The choice is kept for the
+// next map selection as long as it includes the selected map.
+void CreateMapPlayersFilter( GameWindow *mapList, GameWindow *radioButtonSystemMaps, const AsciiString &selectedMap );
+Bool SelectMapPlayersFilter( Int controlID );		///< FALSE if the control does not belong to the filter
+Int GetMapPlayersFilter();
+
 // Turns a map selection screen into a list of the saved matches.
 void ShowSavedMatches( GameWindow *parent, GameWindow *listbox, GameWindow *radioButtonSystemMaps,
 										GameWindow *radioButtonUserMaps, const AsciiString &selectedMap );

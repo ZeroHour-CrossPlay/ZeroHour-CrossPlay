@@ -40,6 +40,7 @@
 #include "GameClient/GadgetTextEntry.h"
 #include "GameClient/GadgetStaticText.h"
 #include "GameClient/GadgetPushButton.h"
+#include "GameClient/GadgetRadioButton.h"
 #include "GameClient/GameText.h"
 #include "GameLogic/GameLogic.h" // SUPERWEAPON_RESTRICT_COUNT
 #include "GameNetwork/GameInfo.h"
@@ -727,6 +728,106 @@ GameWindow *CreateLoadGameButton( GameWindow *buttonSelectMap, GameWindow *windo
 		position.x, position.y, size.x, size.y, &instData, buttonSelectMap->winGetFont(), FALSE );
 	GadgetButtonSetText( button, TheGameText->fetch("GUI:LoadGame") );
 	return button;
+}
+
+static Int s_mapPlayersFilter = ANY_PLAYER_COUNT;
+static const Int MapPlayersFilterChoices[] = { ANY_PLAYER_COUNT, 2, 3, 4, 5, 6, 7, 8 };
+
+static NameKeyType getMapPlayersFilterID( Int numPlayers )
+{
+	AsciiString name;
+	name.format("GeneralsX:RadioButtonMapPlayers%d", numPlayers);
+	return TheNameKeyGenerator->nameToKey(name);
+}
+
+// The boxes at both ends of the usual radio button leave no room for the text of a narrow one.
+static void setPushButtonLook( GameWindow *radioButton )
+{
+	static const char *const Parts[] = { "Left", "Middle", "Right" };
+	for (Int i = 0; i < ARRAY_SIZE(Parts); ++i)
+	{
+		auto findImage = [&](const char *state) {
+			AsciiString name;
+			name.format("Buttons-%s%s", state, Parts[i]);
+			return TheMappedImageCollection->findImageByName(name);
+		};
+		radioButton->winSetEnabledImage( i, findImage("") );
+		radioButton->winSetDisabledImage( i, findImage("Disabled-") );
+		radioButton->winSetHiliteImage( i, findImage("HiLite-") );
+		radioButton->winSetHiliteImage( ARRAY_SIZE(Parts) + i, findImage("Pushed-") );
+	}
+}
+
+void CreateMapPlayersFilter( GameWindow *mapList, GameWindow *radioButtonSystemMaps, const AsciiString &selectedMap )
+{
+	if (!mapList || !radioButtonSystemMaps)
+		return;
+
+	const MapMetaData *map = TheMapCache->findMap(selectedMap);
+	if (map && map->m_numPlayers != s_mapPlayersFilter)
+		s_mapPlayersFilter = ANY_PLAYER_COUNT;
+
+	ICoord2D position, size, buttonSize;
+	mapList->winGetPosition( &position.x, &position.y );
+	mapList->winGetSize( &size.x, &size.y );
+	radioButtonSystemMaps->winGetSize( &buttonSize.x, &buttonSize.y );
+
+	const Int rowHeight = buttonSize.y + buttonSize.y / 6;
+	mapList->winSetPosition( position.x, position.y + rowHeight );
+	mapList->winSetSize( size.x, size.y - rowHeight );
+
+	RadioButtonData radioData = *(RadioButtonData *)radioButtonSystemMaps->winGetUserData();
+	++radioData.group;
+
+	const Int count = ARRAY_SIZE(MapPlayersFilterChoices);
+	for (Int i = 0; i < count; ++i)
+	{
+		const Int numPlayers = MapPlayersFilterChoices[i];
+		const Int left = size.x * i / count;
+		const Int right = size.x * (i + 1) / count;
+
+		WinInstanceData instData = *radioButtonSystemMaps->winGetInstanceData();
+		instData.m_text = nullptr;
+		instData.m_tooltip = nullptr;
+		instData.m_videoBuffer = nullptr;
+		instData.m_id = getMapPlayersFilterID(numPlayers);
+		instData.m_state = 0;
+		instData.m_decoratedNameString.clear();
+		instData.m_textLabelString.clear();
+		instData.m_tooltipString.clear();
+
+		GameWindow *button = TheWindowManager->gogoGadgetRadioButton( mapList->winGetParent(), radioButtonSystemMaps->winGetStatus(),
+			position.x + left, position.y, right - left, buttonSize.y, &instData, &radioData, radioButtonSystemMaps->winGetFont(), FALSE );
+		setPushButtonLook( button );
+
+		UnicodeString label;
+		if (numPlayers == ANY_PLAYER_COUNT)
+			label = TheGameText->FETCH_OR_SUBSTITUTE("GUI:AllMaps", L"All");
+		else
+			label.format(L"%d", numPlayers);
+		GadgetRadioSetText( button, label );
+
+		if (numPlayers == s_mapPlayersFilter)
+			GadgetRadioSetSelection( button, FALSE );
+	}
+}
+
+Bool SelectMapPlayersFilter( Int controlID )
+{
+	for (Int numPlayers : MapPlayersFilterChoices)
+	{
+		if (controlID == getMapPlayersFilterID(numPlayers))
+		{
+			s_mapPlayersFilter = numPlayers;
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+Int GetMapPlayersFilter()
+{
+	return s_mapPlayersFilter;
 }
 
 static void setMapSelectionTitle( GameWindow *parent, const UnicodeString &title )

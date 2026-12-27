@@ -1155,7 +1155,7 @@ static Bool addMapCollectionToMapListbox(
 //-------------------------------------------------------------------------------------------------
 /** Load the listbox with all the map files available to play */
 //-------------------------------------------------------------------------------------------------
-Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect )
+Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect, Int numPlayers )
 {
 	if(!TheMapCache)
 		return -1;
@@ -1211,6 +1211,9 @@ Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isM
 		buildMapListForNumPlayers(mapNames, fileNames, curNumPlayersInMap);
 
 		const Bool ok = addMapCollectionToMapListbox(lbData, mapDir, mapNames, fileNames);
+		if (numPlayers != ANY_PLAYER_COUNT && numPlayers != curNumPlayersInMap)
+			continue;
+
 
 		mapNames.clear();
 		fileNames.clear();
@@ -1244,7 +1247,7 @@ Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isM
 //-------------------------------------------------------------------------------------------------
 /** Load the listbox with all the map files available to play */
 //-------------------------------------------------------------------------------------------------
-Int populateMapListbox( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect )
+Int populateMapListbox( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect, Int numPlayers )
 {
 	if(!TheMapCache)
 		return -1;
@@ -1255,7 +1258,7 @@ Int populateMapListbox( GameWindow *listbox, Bool useSystemMaps, Bool isMultipla
 	// reset the listbox content
 	GadgetListBoxReset( listbox );
 
-	return populateMapListboxNoReset( listbox, useSystemMaps, isMultiplayer, mapToSelect );
+	return populateMapListboxNoReset( listbox, useSystemMaps, isMultiplayer, mapToSelect, numPlayers );
 }
 
 

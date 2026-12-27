@@ -123,6 +123,27 @@ static void showGameSpyGameOptionsUnderlyingGUIElements( Bool show )
 // PUBLIC FUNCTIONS ///////////////////////////////////////////////////////////////////////////////
 
 
+static Bool showsSystemMaps = TRUE;
+
+static AsciiString getSelectedMap()
+{
+	return TheNGMPGame ? TheNGMPGame->getMap() : getDefaultMap(TRUE);
+}
+
+static void showMaps( Bool systemMaps )
+{
+	showsSystemMaps = systemMaps;
+	if (TheMapCache)
+	{
+		TheMapCache->updateCache();
+		if (TheMapCache->size() > 0)
+		{
+			GadgetListBoxSetListLength(mapList, TheMapCache->size());
+		}
+	}
+	populateMapListbox( mapList, systemMaps, TRUE, getSelectedMap(), GetMapPlayersFilter() );
+}
+
 //-------------------------------------------------------------------------------------------------
 /** Initialize the MapSelect menu */
 //-------------------------------------------------------------------------------------------------
@@ -211,7 +232,8 @@ void WOLMapSelectMenuInit( WindowLayout *layout, void *userData )
 		}
 		else
 		{
-			populateMapListbox( mapList, usesSystemMapDir, TRUE, TheNGMPGame ? TheNGMPGame->getMap() : getDefaultMap(TRUE) );
+			CreateMapPlayersFilter( mapList, TheWindowManager->winGetWindowFromId( parent, radioButtonSystemMapsID ), getSelectedMap() );
+			showMaps( usesSystemMapDir );
 		}
 	}
 
@@ -424,33 +446,21 @@ WindowMsgHandledType WOLMapSelectMenuSystem( GameWindow *window, UnsignedInt msg
 			}
 			else if ( controlID == radioButtonSystemMapsID )
 			{
-				if (TheMapCache)
-				{
-					TheMapCache->updateCache();
-					if (TheMapCache->size() > 0)
-					{
-						GadgetListBoxSetListLength(mapList, TheMapCache->size());
-					}
-				}
-				populateMapListbox( mapList, TRUE, TRUE, TheNGMPGame ? TheNGMPGame->getMap() : getDefaultMap(TRUE) );
+				showMaps( TRUE );
 				CustomMatchPreferences pref;
 				pref.setUsesSystemMapDir(TRUE);
 				pref.write();
 			}
 			else if ( controlID == radioButtonUserMapsID )
 			{
-				if (TheMapCache)
-				{
-					TheMapCache->updateCache();
-					if (TheMapCache->size() > 0)
-					{
-						GadgetListBoxSetListLength(mapList, TheMapCache->size());
-					}
-				}
-				populateMapListbox( mapList, FALSE, TRUE, TheNGMPGame ? TheNGMPGame->getMap() : getDefaultMap(TRUE) );
+				showMaps( FALSE );
 				CustomMatchPreferences pref;
 				pref.setUsesSystemMapDir(FALSE);
 				pref.write();
+			}
+			else if ( SelectMapPlayersFilter( controlID ) )
+			{
+				showMaps( showsSystemMaps );
 			}
 			else if( controlID == buttonOK )
 			{

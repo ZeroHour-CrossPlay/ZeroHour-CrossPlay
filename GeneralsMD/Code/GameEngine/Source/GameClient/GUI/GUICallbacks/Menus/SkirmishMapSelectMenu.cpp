@@ -44,6 +44,7 @@
 #include "GameClient/GadgetStaticText.h"
 #include "GameNetwork/LANAPICallbacks.h"
 #include "GameClient/MapUtil.h"
+#include "GameNetwork/GUIUtil.h"
 
 // PRIVATE DATA ///////////////////////////////////////////////////////////////////////////////////
 static NameKeyType buttonBack = NAMEKEY_INVALID;
@@ -243,6 +244,27 @@ void showSkirmishGameOptionsUnderlyingGUIElements( Bool show )
 	win->winEnable( show );
 }
 
+static Bool showsSystemMaps = TRUE;
+
+static void showMaps( Bool systemMaps )
+{
+	showsSystemMaps = systemMaps;
+	if (TheMapCache)
+		TheMapCache->updateCache();
+
+	const AsciiString selectedMap = TheSkirmishGameInfo->getMap();
+	const Int numPlayers = GetMapPlayersFilter();
+	if (systemMaps)
+	{
+		populateMapListbox( mapList, TRUE, TRUE, selectedMap, numPlayers );
+	}
+	else
+	{
+		populateMapListbox( mapList, FALSE, FALSE, selectedMap, numPlayers );
+		populateMapListboxNoReset( mapList, FALSE, TRUE, selectedMap, numPlayers );
+	}
+}
+
 //-------------------------------------------------------------------------------------------------
 /** Initialize the MapSelect menu */
 //-------------------------------------------------------------------------------------------------
@@ -299,17 +321,8 @@ void SkirmishMapSelectMenuInit( WindowLayout *layout, void *userData )
 	mapList = TheWindowManager->winGetWindowFromId( parent, mapListID );
 	if( mapList )
 	{
-		if (TheMapCache)
-			TheMapCache->updateCache();
-		if (usesSystemMapDir)
-		{
-			populateMapListbox( mapList, TRUE, TRUE, TheSkirmishGameInfo->getMap() );
-		}
-		else
-		{
-			populateMapListbox( mapList, FALSE, FALSE, TheSkirmishGameInfo->getMap() );
-			populateMapListboxNoReset( mapList, FALSE, TRUE, TheSkirmishGameInfo->getMap() );
-		}
+		CreateMapPlayersFilter( mapList, radioButtonSystemMaps, TheSkirmishGameInfo->getMap() );
+		showMaps( usesSystemMapDir );
 		mapList->winSetTooltipFunc(mapListTooltipFunc);
 	}
 
@@ -502,22 +515,21 @@ WindowMsgHandledType SkirmishMapSelectMenuSystem( GameWindow *window, UnsignedIn
 
 			if ( controlID == radioButtonSystemMapsID )
 			{
-				if (TheMapCache)
-					TheMapCache->updateCache();
-				populateMapListbox( mapList, TRUE, TRUE, TheSkirmishGameInfo->getMap() );
+				showMaps( TRUE );
 				//LANPreferences pref;
 				//pref["UseSystemMapDir"] = "yes";
 				//pref.write();
 			}
 			else if ( controlID == radioButtonUserMapsID )
 			{
-				if (TheMapCache)
-					TheMapCache->updateCache();
-				populateMapListbox( mapList, FALSE, FALSE, TheSkirmishGameInfo->getMap() );
-				populateMapListboxNoReset( mapList, FALSE, TRUE, TheSkirmishGameInfo->getMap() );
+				showMaps( FALSE );
 				//LANPreferences pref;
 				//pref["UseSystemMapDir"] = "no";
 				//pref.write();
+			}
+			else if ( SelectMapPlayersFilter( controlID ) )
+			{
+				showMaps( showsSystemMaps );
 			}
 			else if ( controlID == buttonBack )
 			{
