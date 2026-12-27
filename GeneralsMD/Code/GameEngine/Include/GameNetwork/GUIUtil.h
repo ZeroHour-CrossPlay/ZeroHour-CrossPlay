@@ -59,6 +59,9 @@ void EnableAcceptControls(Bool Enabled, GameInfo *myGame, GameWindow *comboPlaye
 										GameWindow *comboTeam[], GameWindow *buttonAccept[], GameWindow *buttonStart,
 										GameWindow *buttonMapStartPosition[], Int slotNum = -1);
 
+// For push buttons made in code.
+void SetPushButtonImages( GameWindow *button );
+
 // GeneralsX @feature Bluejanis 15/12/2026 Select a saved match in a network lobby.
 // Moves Select Map up and shrinks the map preview to make room.
 GameWindow *CreateLoadGameButton( GameWindow *buttonSelectMap, GameWindow *windowMap, GameWindow *textEntryMapDisplay, const char *name );

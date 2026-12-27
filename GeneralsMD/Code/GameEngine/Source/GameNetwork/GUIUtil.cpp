@@ -737,21 +737,39 @@ static NameKeyType getMapPlayersFilterID( Int numPlayers )
 	return TheNameKeyGenerator->nameToKey(name);
 }
 
+static const Image *findButtonImage( const char *state, const char *part )
+{
+	AsciiString name;
+	name.format("Buttons-%s%s", state, part);
+	return TheMappedImageCollection->findImageByName(name);
+}
+
+void SetPushButtonImages( GameWindow *button )
+{
+	GadgetButtonSetLeftEnabledImage( button, findButtonImage("", "Left") );
+	GadgetButtonSetMiddleEnabledImage( button, findButtonImage("", "Middle") );
+	GadgetButtonSetRightEnabledImage( button, findButtonImage("", "Right") );
+	GadgetButtonSetLeftDisabledImage( button, findButtonImage("Disabled-", "Left") );
+	GadgetButtonSetMiddleDisabledImage( button, findButtonImage("Disabled-", "Middle") );
+	GadgetButtonSetRightDisabledImage( button, findButtonImage("Disabled-", "Right") );
+	GadgetButtonSetLeftHiliteImage( button, findButtonImage("HiLite-", "Left") );
+	GadgetButtonSetMiddleHiliteImage( button, findButtonImage("HiLite-", "Middle") );
+	GadgetButtonSetRightHiliteImage( button, findButtonImage("HiLite-", "Right") );
+	GadgetButtonSetLeftHiliteSelectedImage( button, findButtonImage("Pushed-", "Left") );
+	GadgetButtonSetMiddleHiliteSelectedImage( button, findButtonImage("Pushed-", "Middle") );
+	GadgetButtonSetRightHiliteSelectedImage( button, findButtonImage("Pushed-", "Right") );
+}
+
 // The boxes at both ends of the usual radio button leave no room for the text of a narrow one.
-static void setPushButtonLook( GameWindow *radioButton )
+static void setRadioButtonImages( GameWindow *radioButton )
 {
 	static const char *const Parts[] = { "Left", "Middle", "Right" };
 	for (Int i = 0; i < ARRAY_SIZE(Parts); ++i)
 	{
-		auto findImage = [&](const char *state) {
-			AsciiString name;
-			name.format("Buttons-%s%s", state, Parts[i]);
-			return TheMappedImageCollection->findImageByName(name);
-		};
-		radioButton->winSetEnabledImage( i, findImage("") );
-		radioButton->winSetDisabledImage( i, findImage("Disabled-") );
-		radioButton->winSetHiliteImage( i, findImage("HiLite-") );
-		radioButton->winSetHiliteImage( ARRAY_SIZE(Parts) + i, findImage("Pushed-") );
+		radioButton->winSetEnabledImage( i, findButtonImage("", Parts[i]) );
+		radioButton->winSetDisabledImage( i, findButtonImage("Disabled-", Parts[i]) );
+		radioButton->winSetHiliteImage( i, findButtonImage("HiLite-", Parts[i]) );
+		radioButton->winSetHiliteImage( ARRAY_SIZE(Parts) + i, findButtonImage("Pushed-", Parts[i]) );
 	}
 }
 
@@ -795,7 +813,7 @@ void CreateMapPlayersFilter( GameWindow *mapList, GameWindow *radioButtonSystemM
 
 		GameWindow *button = TheWindowManager->gogoGadgetRadioButton( mapList->winGetParent(), radioButtonSystemMaps->winGetStatus(),
 			position.x + left, position.y, right - left, buttonSize.y, &instData, &radioData, radioButtonSystemMaps->winGetFont(), FALSE );
-		setPushButtonLook( button );
+		setRadioButtonImages( button );
 
 		UnicodeString label;
 		if (numPlayers == ANY_PLAYER_COUNT)

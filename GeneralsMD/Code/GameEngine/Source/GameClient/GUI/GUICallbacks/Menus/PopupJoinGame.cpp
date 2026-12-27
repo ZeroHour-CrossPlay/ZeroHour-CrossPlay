@@ -65,6 +65,7 @@
 #include "GameNetwork/GameSpy/PeerDefs.h"
 #include "GameNetwork/GameSpy/PeerThread.h"
 #include "GameNetwork/GameSpyOverlay.h"
+#include "GameNetwork/GUIUtil.h"
 
 
 #if defined(SAGE_USE_NGMP)
@@ -116,6 +117,13 @@ void PopupJoinGameInit( WindowLayout *layout, void *userData )
 	buttonOk = TheWindowManager->winGetWindowFromId(parentPopup, buttonOkID);
 	if (!buttonOk && parentPopup)
 	{
+		// GeneralsX @bugfix ClaudeCode 27/12/2026 The popup is scaled with the screen, so the button goes next to the entry.
+		Int x, y, width, height;
+		textEntryGamePassword->winGetPosition(&x, &y);
+		textEntryGamePassword->winGetSize(&width, &height);
+		const Int buttonWidth = width / 5;
+		textEntryGamePassword->winSetSize(width - buttonWidth - width / 40, height);
+
 		WinInstanceData instData;
 		instData.init();
 		BitSet(instData.m_style, GWS_PUSH_BUTTON | GWS_MOUSE_TRACK);
@@ -123,11 +131,12 @@ void PopupJoinGameInit( WindowLayout *layout, void *userData )
 
 		buttonOk = TheWindowManager->gogoGadgetPushButton(parentPopup,
 			WIN_STATUS_ENABLED | WIN_STATUS_IMAGE,
-			355, 314, 90, 26,
-			&instData, nullptr, TRUE);
+			x + width - buttonWidth, y, buttonWidth, height,
+			&instData, textEntryGamePassword->winGetFont(), TRUE);
 		if (buttonOk)
 		{
 			buttonOk->winSetWindowId(buttonOkID);
+			SetPushButtonImages(buttonOk);
 			if (TheGameText)
 			{
 				GadgetButtonSetText(buttonOk, TheGameText->fetch("GUI:OK"));
