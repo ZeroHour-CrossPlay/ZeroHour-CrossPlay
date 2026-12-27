@@ -19,8 +19,8 @@ final class UpdateCheck {
     private UpdateCheck() {
     }
 
-    /** The newer version, or null if there is none or nobody answers. */
-    static String findNewer(Context context) {
+    /** The newer version, or null if there is none. */
+    static String findNewer(Context context) throws IOException {
         try {
             String installed = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
             // The page redirects to .../releases/tag/1.6.18
@@ -32,8 +32,10 @@ final class UpdateCheck {
             String target = connection.getHeaderField("Location");
             connection.disconnect();
             int tag = target == null ? -1 : target.lastIndexOf("/tag/");
-            return tag < 0 ? null : newer(target.substring(tag + 5), installed);
-        } catch (IOException | PackageManager.NameNotFoundException e) {
+            if (tag < 0)
+                throw new IOException("No release found");
+            return newer(target.substring(tag + 5), installed);
+        } catch (PackageManager.NameNotFoundException e) {
             return null;
         }
     }

@@ -53,6 +53,14 @@ public class GameActivity extends SDLActivity {
         });
     }
 
+    /** Called by the game when the player wants the update. */
+    @SuppressWarnings("unused")
+    public void installUpdate() {
+        runOnUiThread(() -> startActivity(new Intent(this, SetupActivity.class)
+                .putExtra(SetupActivity.INSTALL_UPDATE, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK)));
+    }
+
     /** SDL reports the background only after the drawing surface is gone, and drawing without one crashes. */
     private static native void setPaused(boolean paused);
 

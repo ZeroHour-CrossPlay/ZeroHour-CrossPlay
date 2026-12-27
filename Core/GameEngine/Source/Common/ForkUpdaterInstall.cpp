@@ -28,10 +28,12 @@
 // macOS: ditto unpacks the zip beside the .app, which is then swapped whole.
 // Linux: only the Flatpak updates itself, by reinstalling the bundle on the
 // host through flatpak-spawn (needs --talk-name=org.freedesktop.Flatpak).
+// Android and iOS: the game only finds out about a newer release.
 
 #ifdef SAGE_UPDATE_CHECK
 
 #include "ForkUpdaterPlatform.h"
+#include "Platform/PlatformMobile.h"
 
 #include <stdarg.h>
 #include <stdint.h>
@@ -505,6 +507,22 @@ bool ForkUpdaterPlatform::removeFile(const std::string &path)
 {
 	return DeleteFileW(widen(path).c_str()) != 0;
 }
+
+#elif GX_MOBILE
+// ===========================================================================
+// Android and iOS
+// ===========================================================================
+void ForkUpdaterPlatform::captureLaunch(int, char **) {}
+const char *ForkUpdaterPlatform::assetName() { return nullptr; }
+bool ForkUpdaterPlatform::stagingDir(std::string *, bool) { return false; }
+bool ForkUpdaterPlatform::canInstall() { return false; }
+bool ForkUpdaterPlatform::unpack(const std::string &, const std::string &) { return false; }
+bool ForkUpdaterPlatform::install(const std::string &) { return false; }
+void ForkUpdaterPlatform::discard(const std::string &) {}
+int ForkUpdaterPlatform::relaunch(int fallback) { return fallback; }
+void ForkUpdaterPlatform::cleanupLeftovers() {}
+FILE *ForkUpdaterPlatform::openFile(const std::string &path, const char *mode) { return fopen(path.c_str(), mode); }
+bool ForkUpdaterPlatform::removeFile(const std::string &path) { return remove(path.c_str()) == 0; }
 
 #else
 // ===========================================================================

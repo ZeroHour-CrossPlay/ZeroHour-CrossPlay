@@ -316,7 +316,7 @@ static void threadFunc()
         }
     }
 
-    if (hasUpdate)
+    if (hasUpdate && ForkUpdater::hasPackageForThisPlatform(responseBody))
     {
         strncpy(s_latestTag, latestTag, sizeof(s_latestTag) - 1);
         s_latestTag[sizeof(s_latestTag) - 1] = '\0';

@@ -29,6 +29,9 @@ import java.util.Locale;
 
 /** Copies the player's own game files into the app once, then only starts the game. */
 public class SetupActivity extends Activity {
+    /** The player already agreed to the update in the game. */
+    static final String INSTALL_UPDATE = "installUpdate";
+
     private static final int CHOOSE_ZERO_HOUR = 1;
     private static final int CHOOSE_GENERALS = 2;
     private static final int ALLOW_UPDATES = 3;
@@ -91,20 +94,35 @@ public class SetupActivity extends Activity {
             askFor(CHOOSE_ZERO_HOUR);
     }
 
-    /** Everyone in a match needs the same version. Without an answer the game simply starts. */
+    /** Everyone in a match needs the same version. Without an answer the game simply starts, unless the player asked for the update. */
     private void checkForUpdate() {
         text.setText(R.string.checking);
         int asked = screenNumber;
+        boolean agreed = getIntent().getBooleanExtra(INSTALL_UPDATE, false) && !isLaunchedFromHistory(getIntent());
         new Thread(() -> {
-            String version = UpdateCheck.findNewer(this);
+            String message = null;
+            boolean found = false;
+            try {
+                String version = UpdateCheck.findNewer(this);
+                found = version != null;
+                if (found)
+                    message = getString(R.string.update_available, version);
+            } catch (IOException e) {
+                if (agreed)
+                    message = getString(R.string.update_unreachable);
+            }
+            String offer = message;
+            boolean install = found && agreed;
             runOnUiThread(() -> {
                 if (screenNumber != asked || isFinishing())
                     return;
-                if (version == null) {
+                if (offer == null) {
                     startGame();
                     return;
                 }
-                offerUpdate(getString(R.string.update_available, version));
+                offerUpdate(offer);
+                if (install)
+                    installUpdate();
             });
         }, "update-check").start();
     }
@@ -214,10 +232,14 @@ public class SetupActivity extends Activity {
             openLink(intent);
     }
 
+    /** A screen from the list of recent apps still has its old intent. */
+    private static boolean isLaunchedFromHistory(Intent intent) {
+        return (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+    }
+
     /** The QR code in the game on the PC leads here. */
     private boolean openLink(Intent intent) {
-        // A screen from the list of recent apps still has the old link.
-        if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0)
+        if (isLaunchedFromHistory(intent))
             return false;
         String address = PcDownload.parse(intent.getData());
         if (address == null)

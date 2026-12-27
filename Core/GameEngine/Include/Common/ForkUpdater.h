@@ -55,6 +55,9 @@ namespace ForkUpdater
 	// Starts the background check and download (once per session).
 	void start();
 
+	// Whether this kind of install can replace itself with a newer release.
+	bool hasInstaller();
+
 	State state();
 	const char *latestTag();
 	int progressPercent();
@@ -83,6 +86,9 @@ namespace ForkUpdater
 		{ "https://api.github.com/repos/Bluejanis/GeneralsX/releases/latest",
 			"https://github.com/Bluejanis/GeneralsX/releases/latest" },
 	};
+
+	// The iPhone app is published some time after the rest of a release.
+	bool hasPackageForThisPlatform(const std::string &json);
 
 	// Pure helpers, exposed for tests.
 	bool isNewerRelease(const char *remoteTag, const char *localTag);

@@ -128,15 +128,16 @@ bool hasGameData(const std::string &folder)
 }
 
 #if GX_ANDROID
-void tellActivity(const char *method, bool value)
+template <typename... Arguments>
+void tellActivity(const char *method, const char *signature, Arguments... arguments)
 {
 	JNIEnv *env = static_cast<JNIEnv *>(SDL_GetAndroidJNIEnv());
 	jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
 	if (!env || !activity)
 		return;
 	jclass type = env->GetObjectClass(activity);
-	if (jmethodID id = env->GetMethodID(type, method, "(Z)V"))
-		env->CallVoidMethod(activity, id, value ? JNI_TRUE : JNI_FALSE);
+	if (jmethodID id = env->GetMethodID(type, method, signature))
+		env->CallVoidMethod(activity, id, arguments...);
 	env->ExceptionClear();
 	env->DeleteLocalRef(type);
 	env->DeleteLocalRef(activity);
@@ -322,6 +323,11 @@ bool waitUntilVisible()
 	s_inactive.store(false);
 	return true;
 }
+
+void installUpdate()
+{
+	tellActivity("installUpdate", "()V");
+}
 #endif
 
 bool shouldPollEvents()
@@ -337,7 +343,7 @@ bool shouldPauseGame(NetworkGame networkGame, bool pausedByHost)
 	if (networkGame != current)
 	{
 		if ((networkGame == NetworkGame::None) != (current == NetworkGame::None))
-			tellActivity("setNetworkGameRunning", networkGame != NetworkGame::None);
+			tellActivity("setNetworkGameRunning", "(Z)V", static_cast<jboolean>(networkGame != NetworkGame::None));
 		current = networkGame;
 		// A match that starts while the player is away gets its own three minutes.
 		s_backgroundSince.store(SDL_GetTicks());

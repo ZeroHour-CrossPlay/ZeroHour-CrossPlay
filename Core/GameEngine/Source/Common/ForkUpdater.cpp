@@ -24,6 +24,7 @@
 
 #include "Common/ForkUpdater.h"
 #include "ForkUpdaterPlatform.h"
+#include "Platform/PlatformMobile.h"
 
 #include "Common/GlobalData.h"
 #include "GameNetwork/NetworkInterface.h"
@@ -347,7 +348,7 @@ void runCheck()
 		setState(ForkUpdater::STATE_FAILED);
 		return;
 	}
-	if (!ForkUpdater::isNewerRelease(remote.c_str(), local))
+	if (!ForkUpdater::isNewerRelease(remote.c_str(), local) || !ForkUpdater::hasPackageForThisPlatform(body))
 	{
 		say("%s is current (latest release %s)", local, remote.c_str());
 		setState(ForkUpdater::STATE_UP_TO_DATE);
@@ -515,6 +516,22 @@ bool ForkUpdater::findAsset(const std::string &json, const char *assetName, std:
 	return false;
 }
 
+bool ForkUpdater::hasPackageForThisPlatform(const std::string &json)
+{
+#if GX_IOS
+	std::string url;
+	std::string digest;
+	return findAsset(json, "ios-arm64-GeneralsXZH.ipa", &url, &digest);
+#else
+	return true;
+#endif
+}
+
+bool ForkUpdater::hasInstaller()
+{
+	return ForkUpdaterPlatform::assetName() != nullptr;
+}
+
 void ForkUpdater::start()
 {
 	if (s_started)
@@ -566,7 +583,12 @@ void ForkUpdater::requestRestart()
 
 const char *ForkUpdater::releasesPage()
 {
+#if GX_IOS
+	// With the steps for the installation.
+	return "https://zerohour.tigerware.eu/iphone/";
+#else
 	return SOURCES[SDL_GetAtomicInt(&s_source)].page;
+#endif
 }
 
 bool ForkUpdater::installAtStartup(int argc, char **argv, int *exitCode)

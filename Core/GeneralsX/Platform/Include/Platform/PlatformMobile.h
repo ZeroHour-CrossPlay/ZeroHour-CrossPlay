@@ -70,6 +70,9 @@ bool isSuspended();
 // There is no drawing surface while the screen is off or another app is in front, and asking for one crashes.
 // For the start of the game, before anything calls shouldPauseGame(). Returns false when the app gets closed.
 bool waitUntilVisible();
+
+// Leaves the game for the start screen of the app, which downloads and installs the update.
+void installUpdate();
 #endif
 
 // SDL takes 0.1 seconds for this while an Android app is in the background, which would slow down a network match.

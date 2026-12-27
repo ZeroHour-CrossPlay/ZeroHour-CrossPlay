@@ -113,6 +113,7 @@ static void showMultiplayerAccessHelp()
 #include "GeneralsX/Services/UpdateChecker.h"
 #include "Common/ForkUpdater.h"
 #include "GameClient/GadgetPushButton.h"
+#include "Platform/PlatformMobile.h"
 #include "Platform/PlatformOS.h"
 #endif
 
@@ -1256,12 +1257,17 @@ static void runStagedUpdate()
 	quitCallback();
 }
 
-#if defined(SAGE_USE_NGMP)
-static void openReleasesPage()
+// For installs that the game cannot update from inside.
+static void updateOutsideGame()
 {
-	NGMP::OpenURL(ForkUpdater::releasesPage());
+#if GX_ANDROID
+	GeneralsX::Platform::Mobile::installUpdate();
+#else
+	GeneralsX::Platform::openBrowserURL(ForkUpdater::releasesPage());
+#endif
 }
 
+#if defined(SAGE_USE_NGMP)
 static void cancelUpdateBeforeOnline()
 {
 	s_updateWhenReady = FALSE;
@@ -1281,13 +1287,18 @@ static void offerUpdateBeforeOnline()
 {
 	const AsciiString version = releaseVersion(UpdateChecker::getLatestTag());
 	const ForkUpdater::State state = ForkUpdater::state();
-	const Bool canInstall = state == ForkUpdater::STATE_CHECKING
-		|| state == ForkUpdater::STATE_DOWNLOADING || state == ForkUpdater::STATE_READY;
+	const Bool canInstall = ForkUpdater::hasInstaller() && (state == ForkUpdater::STATE_CHECKING
+		|| state == ForkUpdater::STATE_DOWNLOADING || state == ForkUpdater::STATE_READY);
+#if GX_ANDROID
+	const WideChar *outsideGame = L"Update now? The game closes for it.";
+#else
+	const WideChar *outsideGame = L"Open the download page?";
+#endif
 
 	UnicodeString msg;
 	msg.format(L"You need ZeroHour CrossPlay %hs to play online. %ls", version.str(),
-		canInstall ? L"Update now? The game restarts by itself." : L"Open the download page?");
-	GSMessageBoxYesNo(UnicodeString(L"Update Required"), msg, canInstall ? startUpdateBeforeOnline : openReleasesPage,
+		canInstall ? L"Update now? The game restarts by itself." : outsideGame);
+	GSMessageBoxYesNo(UnicodeString(L"Update Required"), msg, canInstall ? startUpdateBeforeOnline : updateOutsideGame,
 		cancelUpdateBeforeOnline);
 }
 
@@ -1319,7 +1330,7 @@ static void refreshUpdateProgressBox()
 		default:
 			cancelUpdateBeforeOnline();
 			GSMessageBoxYesNo(UnicodeString(L"Update"),
-				UnicodeString(L"The update failed. Open the download page?"), openReleasesPage, nullptr);
+				UnicodeString(L"The update failed. Open the download page?"), updateOutsideGame, nullptr);
 			break;
 	}
 }
@@ -1398,7 +1409,7 @@ void MainMenuUpdate( WindowLayout *layout, void *userData )
 				text.format(L"UPDATE TO %hs", version.str());
 				break;
 			case ForkUpdater::STATE_MANUAL:
-				text.format(L"DOWNLOAD %hs", version.str());
+				text.format(GX_ANDROID ? L"UPDATE TO %hs" : L"DOWNLOAD %hs", version.str());
 				break;
 			default:
 				break;
@@ -2217,7 +2228,7 @@ WindowMsgHandledType MainMenuSystem( GameWindow *window, UnsignedInt msg,
 						s_updateWhenReady = TRUE;
 						break;
 					case ForkUpdater::STATE_MANUAL:
-						GeneralsX::Platform::openBrowserURL(ForkUpdater::releasesPage());
+						updateOutsideGame();
 						break;
 					default:
 						break;
