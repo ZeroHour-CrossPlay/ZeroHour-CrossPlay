@@ -1671,6 +1671,11 @@ struct VulkanBackend::Impl
 	{
 		vk.vkDeviceWaitIdle(device);
 #if GX_ANDROID
+		if (GeneralsX::Platform::Mobile::isSuspended())
+		{
+			setError("No drawing surface in the background");
+			return false;
+		}
 		// Android destroys the window of an app in the background; the old surface cannot be used again.
 		const unsigned int resumeCount = GeneralsX::Platform::Mobile::getResumeCount();
 		if (surfaceLost || resumeCount != surfaceResumeCount)
@@ -2722,7 +2727,7 @@ const std::string &VulkanBackend::lastError() const
 	return m_impl->lastError;
 }
 
-bool VulkanBackend::canSubmitFrameActive()
+bool VulkanBackend::submitOrSkipFrameActive()
 {
 	VulkanBackend *active = g_activeVulkanBackend.load(std::memory_order_acquire);
 	if (!active || active->canSubmitFrame())
@@ -3110,6 +3115,13 @@ bool VulkanBackend::createDevice(const RHI::GfxSwapchainDesc &desc)
 		return false;
 	}
 
+#if GX_ANDROID
+	if (!GeneralsX::Platform::Mobile::waitUntilVisible())
+	{
+		m_impl->setError("The app was closed before it had a drawing surface");
+		return false;
+	}
+#endif
 	if (!SDL_Vulkan_CreateSurface(m_impl->window, m_impl->instance, nullptr, &m_impl->surface))
 	{
 		m_impl->setError(std::string("SDL_Vulkan_CreateSurface failed: ") + SDL_GetError());

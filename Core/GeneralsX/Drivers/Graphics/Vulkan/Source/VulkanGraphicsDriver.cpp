@@ -168,7 +168,7 @@ void shutdownImpl()
 
 bool canSubmitFrameImpl()
 {
-	return VulkanBackend::canSubmitFrameActive();
+	return VulkanBackend::submitOrSkipFrameActive();
 }
 
 ::IDirect3D8 *createDirect3D8Impl(uint32_t)

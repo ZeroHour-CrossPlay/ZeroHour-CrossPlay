@@ -197,9 +197,6 @@ void SDL3GameEngine::init(void)
 	m_IsActive = true;
 
 	fprintf(stderr, "INFO: SDL3GameEngine using pre-initialized window\n");
-#if GX_MOBILE
-	GeneralsX::Platform::Mobile::installLifecycleWatcher();
-#endif
 
 	// Call parent init to initialize game subsystems
 	GameEngine::init();

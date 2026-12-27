@@ -308,6 +308,22 @@ bool isSuspended()
 	return s_background.load() || s_inactive.load();
 }
 
+#if GX_ANDROID
+bool waitUntilVisible()
+{
+	SDL_PumpEvents();
+	while (s_background.load() || s_activityPaused.load())
+	{
+		if (SDL_HasEvent(SDL_EVENT_QUIT))
+			return false;
+		SDL_Delay(20);
+		SDL_PumpEvents();
+	}
+	s_inactive.store(false);
+	return true;
+}
+#endif
+
 bool shouldPollEvents()
 {
 	return !(s_background.load() && s_activityPaused.load());

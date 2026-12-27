@@ -66,6 +66,12 @@ void addScreenResolutionArguments(int &argc, char **&argv);
 void installLifecycleWatcher();
 bool isSuspended();
 
+#if GX_ANDROID
+// There is no drawing surface while the screen is off or another app is in front, and asking for one crashes.
+// For the start of the game, before anything calls shouldPauseGame(). Returns false when the app gets closed.
+bool waitUntilVisible();
+#endif
+
 // SDL takes 0.1 seconds for this while an Android app is in the background, which would slow down a network match.
 bool shouldPollEvents();
 

@@ -64,7 +64,7 @@ public:
 		uint32_t funcDwords) override;
 	void destroyVertexShader(RHI::VertexShaderHandle handle) override;
 
-	static bool canSubmitFrameActive();
+	static bool submitOrSkipFrameActive();
 	void skipFrame();
 
 	RHI::TextureHandle createTexture(const RHI::GfxTextureDesc &desc) override;
