@@ -145,7 +145,7 @@ final class AppUpdate {
             }
         }
         if (total >= 0 && done != total)
-            throw new EOFException();
+            throw new EOFException("connection lost");
     }
 
     private IntentSender resultTarget() {
