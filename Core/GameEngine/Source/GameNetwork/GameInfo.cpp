@@ -932,6 +932,10 @@ Bool GameInfo::isMultiPlayer()
 Bool GameInfo::isSandbox()
 {
 	Int localSlotNum = getLocalSlotNum();
+	// Without a slot after the lobby is gone in the middle of a match.
+	if (localSlotNum < 0)
+		return FALSE;
+
 	Int localTeam = getConstSlot(localSlotNum)->getTeamNumber();
 	for (Int i=0; i<MAX_SLOTS; ++i)
 	{

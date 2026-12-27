@@ -11,6 +11,7 @@ Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/
 - Android: the game no longer uses more and more memory while the phone is locked during a match, until Android ended it.
 - Android: the game no longer crashes when the screen turns off, or you switch to another app, while it starts.
 - If the connection to the server is lost for too long in the lobby, the game says so instead of "The host has left".
+- Leaving a match no longer crashes the game after the connection to the lobby was lost.
 - Android: the app downloads and installs updates itself. The first time, Android asks you to allow it.
 
 ## Good to know
