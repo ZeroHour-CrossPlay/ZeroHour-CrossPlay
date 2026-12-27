@@ -393,5 +393,10 @@ enum AIRules
 	// built the second only once the first pile ran dry (minute 6). The AI now keeps that schedule on every side,
 	// replaces drained centers, and leaves a due center's price in the bank for up to a minute.
 	AI_RULES_CLAIM_SUPPLIES,
-	AI_RULES_CURRENT = AI_RULES_CLAIM_SUPPLIES
+	// GeneralsX @feature ClaudeCode 27/12/2026 Janis: players put two rocket soldiers in a Humvee and later a sniper
+	// in some of them; the winners loaded transports 12-15 times by minute 10. A small transport the passengers
+	// fire from takes two rocket soldiers while it waits at home, trained when none stands idle, and every second
+	// one a sniper once one can be trained.
+	AI_RULES_HUMVEE_CREWS,
+	AI_RULES_CURRENT = AI_RULES_HUMVEE_CREWS
 };

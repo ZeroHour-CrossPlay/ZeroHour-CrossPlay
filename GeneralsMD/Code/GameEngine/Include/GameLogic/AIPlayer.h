@@ -683,6 +683,7 @@ protected:
 	void defendBuildings();
 	void protectWorkers();
 	void garrisonInfantry();
+	void crewTransports();
 	UnsignedInt m_garrisonerOrdered = 0;	///< not saved: last rocket soldier trained for an empty building
 	const ThingTemplate *m_garrisonTraineeType = nullptr;	///< not saved: rocket soldier trained for a seat, on its way
 	ObjectID m_garrisonTraineeFloor = INVALID_ID;	///< not saved: it has this id or a higher one
@@ -695,6 +696,9 @@ protected:
 	Int m_garrisonSentNext = 0;
 	GarrisonRefused m_garrisonRefused[GARRISON_MEMORY];	///< not saved: buildings infantry could not get into
 	Int m_garrisonRefusedNext = 0;
+	UnsignedInt m_crewOrdered = 0;	///< not saved: when the last Humvee passenger was ordered
+	const ThingTemplate *m_crewTraineeType = nullptr;	///< not saved: what was ordered for a Humvee
+	ObjectID m_crewTraineeFloor = INVALID_ID;	///< not saved: units from this id on can be that trainee
 	void doIncomeRaids(Bool defendingHome);
 	Object *incomeRaidTarget(const Coord3D &from, Real within, Real power, Bool piles, Bool antiAir) const;
 	void endIncomeRaid(const char *why);

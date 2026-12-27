@@ -49,6 +49,21 @@ Bool isRocketInfantry(const ThingTemplate *t)
 	return FALSE;
 }
 
+// Snipers (Pathfinder) pick off infantry from a building, safe from the tanks that would run them over outside.
+Bool isSniperInfantry(const ThingTemplate *t)
+{
+	if (!t->isKindOf(KINDOF_INFANTRY))
+		return FALSE;
+	const WeaponTemplateSetVector &sets = t->getWeaponTemplateSets();
+	for (Int slot = 0; !sets.empty() && slot < WEAPONSLOT_COUNT; ++slot)
+	{
+		const WeaponTemplate *w = sets[0].getNth((WeaponSlotType)slot);
+		if (w && w->getDamageType() == DAMAGE_SNIPER)
+			return TRUE;
+	}
+	return FALSE;
+}
+
 Real healthShare(const Object *o)
 {
 	const BodyModuleInterface *body = o->getBodyModule();
@@ -363,5 +378,145 @@ void AIPlayer::garrisonInfantry()
 		if (TheGlobalData->m_aiTrace)
 			printf("GX_GARRISON_TRAIN_ROCKET %u %d %s %d %d\n", now, me, cheapest->getName().str(), wanted,
 			       frontInside[0] + frontInside[1] + frontInside[2]);
+	}
+}
+
+// From AI_RULES_HUMVEE_CREWS: small transports the passengers fire from (Humvee) take two rocket soldiers while they
+// wait at home, and every second one a sniper once one can be trained (Janis).
+void AIPlayer::crewTransports()
+{
+	if (!isMaverickAI() || !m_baseCenterSet || TheGameLogic->isInSinglePlayerGame())
+		return;
+	const UnsignedInt now = TheGameLogic->getFrame();
+	const Int me = m_player->getPlayerIndex();
+	const Team *gathering[64];
+	Int numGathering = 0;
+	for (DLINK_ITERATOR<TeamInQueue> q = iterate_TeamBuildQueue(); !q.done() && numGathering < 64; q.advance())
+		if (!q.cur()->m_reinforcement)
+			gathering[numGathering++] = q.cur()->m_team;
+	for (DLINK_ITERATOR<TeamInQueue> q = iterate_TeamReadyQueue(); !q.done() && numGathering < 64; q.advance())
+		if (!q.cur()->m_reinforcement)
+			gathering[numGathering++] = q.cur()->m_team;
+
+	struct Ride { Object *car; Int rockets; Bool sniper; Int room; };
+	Ride rides[16];
+	Int numRides = 0, cars = 0, sniperCars = 0;
+	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+	{
+		ContainModuleInterface *contain = o->getContain();
+		if (o->getControllingPlayer() != m_player || o->isEffectivelyDead() || !contain || contain->isGarrisonable() ||
+		    !o->isKindOf(KINDOF_VEHICLE) || o->isKindOf(KINDOF_AIRCRAFT) || !contain->isPassengerAllowedToFire() ||
+		    contain->getContainMax() < 2 || contain->getContainMax() > 5 || o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+			continue;
+		++cars;
+		Int rockets = 0;
+		Bool sniper = FALSE;
+		const ContainedItemsList *items = contain->getContainCount() > 0 ? contain->getContainedItemsList() : nullptr;
+		for (ContainedItemsList::const_iterator it = items ? items->begin() : ContainedItemsList::const_iterator(); items && it != items->end(); ++it)
+		{
+			rockets += isRocketInfantry((*it)->getTemplate()) ? 1 : 0;
+			sniper = sniper || isSniperInfantry((*it)->getTemplate());
+		}
+		sniperCars += sniper ? 1 : 0;
+		// Only while it waits at home: idle or with a team still gathering, near the base.
+		const Bool waiting = o->getAI() && (o->getAI()->isIdle() || maverickInTeamArray(o->getTeam(), gathering, numGathering));
+		const Int room = contain->getContainMax() - Int(contain->getContainCount());
+		if (waiting && room > 0 && numRides < 16 && wingDist(*o->getPosition(), m_baseCenter) <= sqr(m_baseRadius * 1.5f + 300.0f))
+		{
+			const Ride ride = { o, rockets, sniper, room };
+			rides[numRides++] = ride;
+		}
+	}
+	if (!numRides)
+		return;
+
+	const Bool trainee = m_crewTraineeType && now < m_crewOrdered + 90u * LOGICFRAMES_PER_SECOND;
+	Object *infantry[64];
+	Int numInfantry = 0;
+	for (Object *unit = TheGameLogic->getFirstObject(); unit && numInfantry < 64; unit = unit->getNextObject())
+	{
+		const Bool fresh = trainee && unit->getTemplate() == m_crewTraineeType && unit->getID() >= m_crewTraineeFloor;
+		if (unit->getControllingPlayer() != m_player || unit->isEffectivelyDead() || unit->isContained() ||
+		    !unit->isKindOf(KINDOF_INFANTRY) || unit->isKindOf(KINDOF_HERO) || !unit->getAI() ||
+		    (!fresh && !unit->getAI()->isIdle()) || maverickIsBound(unit) || healthShare(unit) < 0.6f ||
+		    (!fresh && maverickInTeamArray(unit->getTeam(), gathering, numGathering)) ||
+		    !(isRocketInfantry(unit->getTemplate()) || isSniperInfantry(unit->getTemplate())))
+			continue;
+		const ObjectID id = unit->getID();
+		if (id == m_capturerID || id == m_hijackerID || id == m_scoutID[0] || id == m_scoutID[1] || isIncomeRaider(id) ||
+		    isOilCapturer(id) || activeCaptureTarget(unit) != INVALID_ID)
+			continue;
+		infantry[numInfantry++] = unit;
+	}
+
+	const Bool snipersWanted = 2 * sniperCars < cars;
+	Int missing = 0;	// 1: a sniper, 2: a rocket soldier
+	for (Int r = 0; r < numRides; ++r)
+	{
+		Ride &ride = rides[r];
+		ContainModuleInterface *contain = ride.car->getContain();
+		for (Int pass = 0; pass < 2 && ride.room > 0; ++pass)
+		{
+			const Bool wantSniper = pass == 1;
+			if ((!wantSniper && ride.rockets >= 2) || (wantSniper && (ride.sniper || ride.rockets < 2 || !snipersWanted)))
+				continue;
+			Int best = -1;
+			Real bestDist = sqr(900.0f);
+			for (Int i = 0; i < numInfantry; ++i)
+			{
+				const ThingTemplate *kind = infantry[i]->getTemplate();
+				if ((wantSniper ? !isSniperInfantry(kind) : !isRocketInfantry(kind)) || !contain->isValidContainerFor(infantry[i], TRUE))
+					continue;
+				const Real d = wingDist(*infantry[i]->getPosition(), *ride.car->getPosition());
+				if (d < bestDist)
+				{
+					bestDist = d;
+					best = i;
+				}
+			}
+			if (best < 0)
+			{
+				if (!missing)
+					missing = wantSniper ? 1 : 2;
+				continue;
+			}
+			Object *unit = infantry[best];
+			infantry[best] = infantry[--numInfantry];
+			if (unit->getTeam() != m_player->getDefaultTeam())
+				unit->setTeam(m_player->getDefaultTeam());
+			unit->getAI()->aiEnter(ride.car, CMD_FROM_AI);
+			--ride.room;
+			if (wantSniper)
+				ride.sniper = TRUE;
+			else
+				++ride.rockets;
+			if (m_crewTraineeType && unit->getTemplate() == m_crewTraineeType && unit->getID() >= m_crewTraineeFloor)
+				m_crewTraineeType = nullptr;
+			if (TheGlobalData->m_aiTrace)
+				printf("GX_CREW_ENTER %u %d %d %s %d %s\n", now, me, int(unit->getID()), unit->getTemplate()->getName().str(),
+				       int(ride.car->getID()), ride.car->getTemplate()->getName().str());
+			if (!wantSniper && ride.rockets < 2)
+				--pass;	// the second rocket soldier
+		}
+	}
+
+	// Nobody idle to ride along: train the cheapest of the kind missing, one at a time.
+	if (!missing || trainee || now < m_crewOrdered + 20u * LOGICFRAMES_PER_SECOND || m_player->getMoney()->countMoney() < 800)
+		return;
+	const Bool sniperMissing = missing == 1;
+	const ThingTemplate *cheapest = nullptr;
+	for (const ThingTemplate *t = TheThingFactory->firstTemplate(); t; t = t->friend_getNextTemplate())
+		if (t->isKindOf(KINDOF_INFANTRY) && !t->isKindOf(KINDOF_HERO) && m_player->canBuild(t) &&
+		    (sniperMissing ? isSniperInfantry(t) : isRocketInfantry(t)) && findFactory(t, true) &&
+		    (!cheapest || t->calcCostToBuild(m_player) < cheapest->calcCostToBuild(m_player)))
+			cheapest = t;
+	const ObjectID floor = TheGameLogic->getObjectIDCounter();
+	if (cheapest && queueMaverickDefaultTeamUnit(cheapest))
+	{
+		m_crewOrdered = now;
+		m_crewTraineeType = cheapest;
+		m_crewTraineeFloor = floor;
+		if (TheGlobalData->m_aiTrace)
+			printf("GX_CREW_TRAIN %u %d %s %d %d\n", now, me, cheapest->getName().str(), cars, numRides);
 	}
 }

@@ -565,6 +565,8 @@ void AIPlayer::doTactics()
 		defendBuildings();
 	if (TheGameLogic->followsAIRules(AI_RULES_INCOME_RAIDS))
 		doIncomeRaids(defendingHome);
+	if (TheGameLogic->followsAIRules(AI_RULES_HUMVEE_CREWS) && (now / (LOGICFRAMES_PER_SECOND / 2)) % 4 == 0)
+		crewTransports();
 	if (TheGameLogic->followsAIRules(AI_RULES_GARRISON_INFANTRY) && (now / (LOGICFRAMES_PER_SECOND / 2)) % 4 == 0)
 		garrisonInfantry();
 	if (TheGameLogic->followsAIRules(AI_RULES_CLAIM_SUPPLIES) && (now / (LOGICFRAMES_PER_SECOND / 2)) % 6 == 1)
