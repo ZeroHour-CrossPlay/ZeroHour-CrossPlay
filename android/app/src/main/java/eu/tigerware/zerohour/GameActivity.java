@@ -11,13 +11,13 @@ import org.libsdl.app.SDLActivity;
 
 /** Runs the game (libmain.so) in the activity that comes with SDL. */
 public class GameActivity extends SDLActivity {
-    /** Three minutes in the background (SDL3Mobile.cpp), the longest pause by the host, and a little more to say goodbye. */
-    private static final long BACKGROUND_TIME_MS = (3 + 10 + 1) * 60 * 1000;
+    /** The lobby and the match in the background (SDL3Mobile.cpp), the longest pause by the host, and a little more to say goodbye. */
+    private static final long BACKGROUND_TIME_MS = (10 + 3 + 10 + 1) * 60 * 1000;
 
     private WifiManager.MulticastLock multicastLock;
     private WifiManager.WifiLock wifiLock;
     private PowerManager.WakeLock wakeLock;
-    private boolean matchRunning;
+    private boolean networkGameRunning;
 
     @Override
     protected String[] getLibraries() {
@@ -37,11 +37,11 @@ public class GameActivity extends SDLActivity {
         wakeLock.setReferenceCounted(false);
     }
 
-    /** Called by the game when a network match starts and ends. */
+    /** Called by the game when the player enters and leaves an online lobby or a network match. */
     @SuppressWarnings("unused")
-    public void setMatchRunning(boolean running) {
+    public void setNetworkGameRunning(boolean running) {
         runOnUiThread(() -> {
-            matchRunning = running;
+            networkGameRunning = running;
             Intent service = new Intent(this, MatchService.class);
             if (!running) {
                 stopService(service);
@@ -59,7 +59,7 @@ public class GameActivity extends SDLActivity {
     @Override
     protected void onPause() {
         setPaused(true);
-        if (matchRunning) {
+        if (networkGameRunning) {
             wakeLock.acquire(BACKGROUND_TIME_MS);
             if (wifiLock != null && !wifiLock.isHeld())
                 wifiLock.acquire();

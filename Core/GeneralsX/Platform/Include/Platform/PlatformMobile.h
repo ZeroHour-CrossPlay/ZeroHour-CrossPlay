@@ -69,9 +69,12 @@ bool isSuspended();
 // SDL takes 0.1 seconds for this while an Android app is in the background, which would slow down a network match.
 bool shouldPollEvents();
 
+enum class NetworkGame { None, OnlineLobby, Match };
+
 // Another app is in front, or the screen is locked. A network match goes on for three minutes then, so that
-// a phone call does not end it for everybody. A pause by the host does not count. Call it every frame, after the events.
-bool shouldPauseGame(bool inNetworkMatch, bool pausedByHost);
+// a phone call does not end it for everybody, and a lobby stays open for ten. A pause by the host does not count.
+// Call it every frame, after the events.
+bool shouldPauseGame(NetworkGame networkGame, bool pausedByHost);
 
 // Counts how often the app came back; the drawing surface is a new one each time on Android.
 unsigned int getResumeCount();

@@ -10,7 +10,7 @@ import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
 
-/** Without it Android freezes the game, and with it the match, as soon as the phone is locked. */
+/** Without it Android freezes the game, and with it the lobby or match, as soon as the phone is locked. */
 public class MatchService extends Service {
     private static final String CHANNEL = "match";
 

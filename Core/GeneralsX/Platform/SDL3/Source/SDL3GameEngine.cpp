@@ -55,6 +55,9 @@
 #include "Common/GlobalData.h"
 #include "Common/MessageStream.h"
 #include "GameNetwork/NetworkInterface.h"
+#if defined(SAGE_USE_NGMP)
+#include "GameNetwork/GeneralsOnline/OnlineServices_Manager.h"
+#endif
 #include <SDL3/SDL.h>
 #if defined(__EMSCRIPTEN__) && defined(RTS_ZEROHOUR)
 #include <emscripten.h>
@@ -225,8 +228,15 @@ void SDL3GameEngine::update(void)
 #if GX_MOBILE
 	// GeneralsX @feature ClaudeCode 24/12/2026 The system takes the screen away while another app is in front.
 	// Drawing then crashes or hangs (W3DDisplay::draw), and without a match the game waits.
-	if (GeneralsX::Platform::Mobile::shouldPauseGame(TheNetwork && TheGameLogic && TheGameLogic->isInMultiplayerGame(),
-		TheNetwork && TheNetwork->isMatchPaused()))
+	using GeneralsX::Platform::Mobile::NetworkGame;
+	NetworkGame networkGame = NetworkGame::None;
+	if (TheNetwork && TheGameLogic && TheGameLogic->isInMultiplayerGame())
+		networkGame = NetworkGame::Match;
+#if defined(SAGE_USE_NGMP)
+	else if (NGMP_OnlineServicesManager::getInstance().getCurrentLobbyId() >= 0)
+		networkGame = NetworkGame::OnlineLobby;
+#endif
+	if (GeneralsX::Platform::Mobile::shouldPauseGame(networkGame, TheNetwork && TheNetwork->isMatchPaused()))
 	{
 		SDL_Delay(50);
 		return;

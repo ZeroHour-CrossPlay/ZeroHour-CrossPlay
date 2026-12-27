@@ -64,6 +64,7 @@ std::atomic<unsigned int> s_resumeCount{0};
 std::atomic<Uint64> s_backgroundSince{0};
 
 constexpr Uint64 BACKGROUND_MATCH_MS = 3 * 60 * 1000;
+constexpr Uint64 BACKGROUND_LOBBY_MS = 10 * 60 * 1000;
 
 void suspend(std::atomic<bool> &reason)
 {
@@ -312,24 +313,27 @@ bool shouldPollEvents()
 	return !(s_background.load() && s_activityPaused.load());
 }
 
-bool shouldPauseGame(bool inNetworkMatch, bool pausedByHost)
+bool shouldPauseGame(NetworkGame networkGame, bool pausedByHost)
 {
 	s_updateCount.fetch_add(1);
 #if GX_ANDROID
-	static bool matchRunning = false;
-	if (inNetworkMatch != matchRunning)
+	static NetworkGame current = NetworkGame::None;
+	if (networkGame != current)
 	{
-		matchRunning = inNetworkMatch;
-		tellActivity("setMatchRunning", inNetworkMatch);
+		if ((networkGame == NetworkGame::None) != (current == NetworkGame::None))
+			tellActivity("setNetworkGameRunning", networkGame != NetworkGame::None);
+		current = networkGame;
+		// A match that starts while the player is away gets its own three minutes.
+		s_backgroundSince.store(SDL_GetTicks());
 	}
 	if (!s_activityPaused.load())
 		s_inactive.store(false);
 	if (pausedByHost)
 		s_backgroundSince.store(SDL_GetTicks());
-	if (inNetworkMatch && isSuspended())
-		return SDL_GetTicks() - s_backgroundSince.load() > BACKGROUND_MATCH_MS;
+	if (networkGame != NetworkGame::None && isSuspended())
+		return SDL_GetTicks() - s_backgroundSince.load() > (networkGame == NetworkGame::Match ? BACKGROUND_MATCH_MS : BACKGROUND_LOBBY_MS);
 #else
-	(void)inNetworkMatch;
+	(void)networkGame;
 	(void)pausedByHost;
 #endif
 	return isSuspended();
