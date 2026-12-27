@@ -2,12 +2,6 @@ ZeroHour CrossPlay, an independent fork based on GeneralsX 1.5.1.
 
 Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/blob/main/CHANGELOG.md)
 
-## New in 1.6.23
-
-- 44 new maps from the community come with the game, among them the contest maps of 2020 to 2023 and many for 3, 5, 6 and 7 players. They count as official maps. [Who made them](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/blob/main/assets/COMMUNITY_MAPS.md)
-- The map selection has a filter for the number of players.
-- The skirmish menu no longer shows a second No Rush box after a match.
-
 ## Good to know
 
 - Grid hotkeys and keyboard-layout-aware labels are enabled by default. Set `GridHotkeys = No` and `KeyboardOverlay = No` in `Options.ini` to turn them off.

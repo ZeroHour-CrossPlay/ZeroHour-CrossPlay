@@ -2,6 +2,12 @@
 
 Changes in released versions, newest first. The notes of the next release are in [.github/fork-release-notes.md](.github/fork-release-notes.md).
 
+## 1.6.23
+
+- 44 new maps from the community come with the game, among them the contest maps of 2020 to 2023 and many for 3, 5, 6 and 7 players. They count as official maps. [Who made them](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/blob/main/assets/COMMUNITY_MAPS.md)
+- The map selection has a filter for the number of players.
+- The skirmish menu no longer shows a second No Rush box after a match.
+
 ## 1.6.22
 
 - Online: a new game starts with the settings of the last one you hosted: map, computer players, armies, teams, colors, positions, money and No Rush. A player who joins again gets the same army and team back.
