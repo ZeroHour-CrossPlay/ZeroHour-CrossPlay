@@ -374,6 +374,10 @@ void AISkirmishPlayer::processBaseBuilding()
 				DEBUG_LOG(("Forcing build of power plant."));
 			}
 		}
+		// Which building takes the turn while a supply center waits.
+		if (TheGlobalData->m_aiTrace && hasPlannedSupplyCenter() && TheGameLogic->getFrame() % (15 * LOGICFRAMES_PER_SECOND) == 0)
+			printf("GX_BUILD_PICK %u %d %s %d %s\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), bldgPlan ? bldgPlan->getName().str() : "-",
+			       int(isPriority), powerPlan ? powerPlan->getName().str() : "-");
 		if (bldgPlan && bldgInfo) {
 #ifdef USE_DOZER
 			// dozer-construct the building

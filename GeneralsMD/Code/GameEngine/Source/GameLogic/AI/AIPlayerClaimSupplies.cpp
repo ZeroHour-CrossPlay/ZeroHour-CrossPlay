@@ -25,6 +25,7 @@
 #include "MaverickAI.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
 #include "GameLogic/GameLogic.h"
@@ -87,10 +88,58 @@ void AIPlayer::claimSupplies(UnsignedInt cash)
 	const Bool planned = hasPlannedSupplyCenter();
 	const Object *pile = planned ? nullptr : findSupplyCenter(1000);
 	if (!planned && !pile)
+	{
+		// Why no pile: how many hold supplies, how many we or an ally serve, how many lie nearer the enemy.
+		if (TheGlobalData->m_aiTrace && (now / (LOGICFRAMES_PER_SECOND / 2)) % 60 == 1)
+		{
+			Int piles = 0, served = 0, enemySide = 0, theirs = 0;
+			for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+			{
+				if (!o->isKindOf(KINDOF_STRUCTURE) || !o->isKindOf(KINDOF_SUPPLY_SOURCE) || o->isEffectivelyDead())
+					continue;
+				static const NameKeyType key = NAMEKEY("SupplyWarehouseDockUpdate");
+				const SupplyWarehouseDockUpdate *dock = (const SupplyWarehouseDockUpdate *)o->findUpdateModule(key);
+				if (!dock || dock->getBoxesStored() * TheGlobalData->m_baseValuePerSupplyBox < 1000)
+					continue;
+				++piles;
+				Bool oursNear = FALSE, enemyNear = FALSE;
+				for (Object *c = TheGameLogic->getFirstObject(); c; c = c->getNextObject())
+					if (c->isKindOf(KINDOF_FS_SUPPLY_CENTER) && !c->isEffectivelyDead() &&
+					    wingDist(*c->getPosition(), *o->getPosition()) < sqr(400.0f))
+					{
+						if (m_player->getRelationship(c->getTeam()) == ENEMIES)
+							enemyNear = TRUE;
+						else
+							oursNear = TRUE;
+					}
+				if (oursNear)
+					++served;
+				else if (enemyNear)
+					++theirs;
+				else if (isCloserToEnemy(o->getPosition()))
+					++enemySide;
+			}
+			printf("GX_CLAIM_NOPILE %u %d %d %d piles=%d served=%d theirs=%d enemyside=%d\n", now, m_player->getPlayerIndex(), working,
+			       wanted, piles, served, theirs, enemySide);
+		}
 		return;
+	}
 	// From AI_RULES_OPENING_SUPPLIES a planned center keeps its price in the bank until it stands: the money otherwise
 	// went into units while the builder waited at home for it, and the center never came.
 	const Bool keepForPlanned = planned && TheGameLogic->followsAIRules(AI_RULES_OPENING_SUPPLIES) && !isRushAI();
+	// Why a planned center is not built: its site, the front and the builders.
+	if (planned && TheGlobalData->m_aiTrace && (now / (LOGICFRAMES_PER_SECOND / 2)) % 30 == 1)
+		for (BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext())
+		{
+			const ThingTemplate *t = TheThingFactory->findTemplate(info->getTemplateName());
+			if (!t || !t->isKindOf(KINDOF_FS_SUPPLY_CENTER) || !info->isPriorityBuild() || !info->isBuildable() || info->getObjectID() != INVALID_ID)
+				continue;
+			Object *dozer = findDozer(info->getLocation());
+			printf("GX_CLAIM_STUCK %u %d %.0f %.0f cash=%u cost=%u safe=%d closer=%d auto=%d dozer=%d canmake=%d stamp=%u\n", now,
+			       m_player->getPlayerIndex(), info->getLocation()->x, info->getLocation()->y, cash, cost,
+			       int(isLocationSafe(info->getLocation(), t)), int(isCloserToEnemy(info->getLocation())), int(info->isAutomaticBuild()),
+			       dozer ? int(dozer->getID()) : -1, dozer ? int(TheBuildAssistant->canMakeUnit(dozer, t)) : -1, info->getObjectTimestamp());
+		}
 	if (cash >= cost)
 	{
 		if (keepForPlanned)

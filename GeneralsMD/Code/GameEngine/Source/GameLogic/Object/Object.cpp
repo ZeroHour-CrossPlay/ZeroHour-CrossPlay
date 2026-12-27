@@ -4794,6 +4794,9 @@ void Object::onCapture( Player *oldOwner, Player *newOwner )
 
 //-------------------------------------------------------------------------------------------------
 /// Object level events that need to happen upon game death
+// GeneralsX @feature ClaudeCode 27/12/2026 Janis: the last orders of a dying unit, for GX_DEATH_ORDERS (AIUpdate.cpp).
+void gxDescribeLastOrders(ObjectID id, char *out, size_t size);
+
 void Object::onDie( DamageInfo *damageInfo )
 {
 	MatchTrace::onDie(this, damageInfo);
@@ -4813,6 +4816,20 @@ void Object::onDie( DamageInfo *damageInfo )
 		printf("GX_DEATH %u %d %d %d %d %s\n", TheGameLogic->getFrame(), getControllingPlayer()->getPlayerIndex(),
 		       int(getID()), int(damageInfo->in.m_sourceID), killerOwner ? killerOwner->getPlayerIndex() : -1,
 		       getTemplate()->getName().str());
+		// GeneralsX @feature ClaudeCode 27/12/2026 Janis: what a unit was doing when it died (units lost alone).
+		if (const AIUpdateInterface *ai = getAI())
+		{
+			const Coord3D *goal = ai->getGoalPosition();
+			const AIPlayer *owner = getControllingPlayer()->getComputerController();
+			printf("GX_DEATH_STATE %u %d %d state=%d moving=%d attacking=%d src=%d goal=%.0f,%.0f at=%.0f,%.0f team=%s strategy=%s\n",
+			       TheGameLogic->getFrame(), getControllingPlayer()->getPlayerIndex(), int(getID()), int(ai->getAIStateType()),
+			       int(ai->isMoving()), int(ai->isAttacking()), int(ai->getLastCommandSource()), goal ? goal->x : 0.0f, goal ? goal->y : 0.0f,
+			       getPosition()->x, getPosition()->y, getTeam() ? getTeam()->getName().str() : "-",
+			       owner ? owner->getStrategy() : "-");
+			char orders[640];
+			gxDescribeLastOrders(getID(), orders, sizeof(orders));
+			printf("GX_DEATH_ORDERS %u %d %d %s\n", TheGameLogic->getFrame(), getControllingPlayer()->getPlayerIndex(), int(getID()), orders);
+		}
 		// GeneralsX @feature ClaudeCode 23/12/2026 Janis: deaths to mines, to measure how well the AI keeps out of them.
 		if (killer && (killer->isKindOf(KINDOF_MINE) || killer->isKindOf(KINDOF_DEMOTRAP) || killer->isKindOf(KINDOF_BOOBY_TRAP)))
 			printf("GX_MINE_KILL %u %d %s %s %.0f %.0f stealthed=%d detected=%d\n", TheGameLogic->getFrame(),

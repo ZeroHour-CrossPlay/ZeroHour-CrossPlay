@@ -75,6 +75,35 @@
 #include "GameLogic/Weapon.h"
 #include "Common/Radar.h"									// For TheRadar
 
+// GeneralsX @feature ClaudeCode 27/12/2026 Janis: which code gave a computer player's unit its last orders, printed with
+// GX_DEATH_STATE so a trace shows the job (raid, oil guard, repair trip ...) that left a unit alone. Trace runs only.
+#include <array>
+#include <unordered_map>
+namespace
+{
+struct GXOrder { UnsignedInt frame; Int cmd; unsigned short depth; std::array<void *, 10> stack; };
+std::unordered_map<ObjectID, std::array<GXOrder, 3>> s_gxOrders;
+}
+void gxDescribeLastOrders(ObjectID id, char *out, size_t size)
+{
+	snprintf(out, size, "orders=-");
+#ifdef _WIN32
+	auto it = s_gxOrders.find(id);
+	if (it == s_gxOrders.end()) return;
+	const uintptr_t base = uintptr_t(GetModuleHandleA(nullptr));
+	int n = snprintf(out, size, "orders=");
+	for (const GXOrder &o : it->second)
+	{
+		if (!o.depth || n >= int(size) - 40) continue;
+		n += snprintf(out + n, size - n, "%d@%u:", o.cmd, TheGameLogic->getFrame() - o.frame);
+		for (unsigned short i = 0; i < o.depth && n < int(size) - 24; ++i)
+			n += snprintf(out + n, size - n, "%s%llx", i ? "," : "", (unsigned long long)(uintptr_t(o.stack[i]) - base));
+		n += snprintf(out + n, size - n, ";");
+	}
+	s_gxOrders.erase(it);
+#endif
+}
+
 #define SLEEPY_AI
 
 
@@ -2635,6 +2664,18 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 
 	if (!isAllowedToRespondToAiCommands(parms))
 		return;
+#ifdef _WIN32
+	if (TheGlobalData->m_aiTrace && parms->m_cmdSource != CMD_FROM_PLAYER && getObject()->getControllingPlayer() &&
+	    getObject()->getControllingPlayer()->getPlayerType() == PLAYER_COMPUTER)
+	{
+		auto &orders = s_gxOrders[getObject()->getID()];
+		orders[2] = orders[1];
+		orders[1] = orders[0];
+		orders[0].frame = TheGameLogic->getFrame();
+		orders[0].cmd = Int(parms->m_cmd);
+		orders[0].depth = RtlCaptureStackBackTrace(1, 10, orders[0].stack.data(), nullptr);
+	}
+#endif
 
 #ifdef ALLOW_SURRENDER
 	// surrendered items have very limited options, and only via AI cmds
