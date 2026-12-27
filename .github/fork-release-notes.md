@@ -2,6 +2,13 @@ ZeroHour CrossPlay, an independent fork based on GeneralsX 1.5.1.
 
 Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/blob/main/CHANGELOG.md)
 
+## New in 1.6.24
+
+- A saved match is copied to the other players in every online lobby, with or without a password. Before, this did not work even with a password.
+- Online lobbies with a password no longer limit the host's pauses to 2 minutes.
+- After "Load Game", the lobby shows the computer players, teams, colors and armies of the saved match.
+- The OK button for a lobby password is next to the entry field on every screen size.
+
 ## Good to know
 
 - Grid hotkeys and keyboard-layout-aware labels are enabled by default. Set `GridHotkeys = No` and `KeyboardOverlay = No` in `Options.ini` to turn them off.

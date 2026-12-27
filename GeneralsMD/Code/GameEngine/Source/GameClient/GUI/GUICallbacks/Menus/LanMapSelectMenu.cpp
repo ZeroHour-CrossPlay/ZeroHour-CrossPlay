@@ -399,7 +399,16 @@ WindowMsgHandledType LanMapSelectMenuSystem( GameWindow *window, UnsignedInt msg
 					if (md != nullptr)
 					{
 						if (md->m_savedMatch)
+						{
 							TheLAN->GetMyGame()->setMap( md->m_fileName ); // The map cache only knows the name in lower case
+
+							// The match brings its own AI players.
+							for (Int i = 0; i < MAX_SLOTS; ++i)
+							{
+								if (TheLAN->GetMyGame()->getSlot(i)->isAI())
+									TheLAN->GetMyGame()->getSlot(i)->setState(SLOT_OPEN);
+							}
+						}
 						TheLAN->GetMyGame()->getSlot(0)->setMapAvailability(true);
 						TheLAN->GetMyGame()->setMapCRC( md->m_CRC );
 						TheLAN->GetMyGame()->setMapSize( md->m_filesize );

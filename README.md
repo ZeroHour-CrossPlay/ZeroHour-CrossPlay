@@ -21,7 +21,7 @@ It is a free, open-source and independent fork of [GeneralsX](https://github.com
 ## ⭐ What's Different
 
 ### Playing together
-- 💾 **Multiplayer savegames**: Save a match in the quit menu and continue it later with **Load Game** in the lobby. Players who don't have the save get a copy from the host (in online lobbies only if the lobby has a password).
+- 💾 **Multiplayer savegames**: Save a match in the quit menu and continue it later with **Load Game** in the lobby. Players who don't have the save get a copy from the host.
 - 🏆 **44 community maps included**: The contest maps of recent years and more maps for 3, 5, 6 and 7 players. [Who made them](assets/COMMUNITY_MAPS.md)
 - 🗺️ **Custom maps are copied in the lobby**: Players who don't have the host's map get it before the match starts.
 - 🔌 **Lost connections don't end the match**: The match is saved automatically. In LAN lobbies, the host's lobby then reopens with this save and the other players join again by themselves.
@@ -61,12 +61,12 @@ It is a free, open-source and independent fork of [GeneralsX](https://github.com
 
 **Save a match and continue it later**
 1. Save the match in the quit menu.
-2. The host creates a game and chooses the save with **Load Game**. Online, the lobby needs a password, otherwise the save is not copied to the other players.
+2. The host creates a game and chooses the save with **Load Game**.
 3. The same players join and the host starts the match.
 
 **If a player loses the connection**, the match is saved automatically with a name that starts with "Connection lost".
 - **Network**: The host's lobby reopens with this save and the others join it automatically.
-- **Online**: The host creates a new game with a password and chooses the save with **Load Game**.
+- **Online**: The host creates a new game and chooses the save with **Load Game**.
 
 ### 📂 Asset Paths & Launcher Workspaces
 ZeroHour CrossPlay automatically resolves game assets from multiple sources, preferring complete local workspaces (e.g., [GenHub](https://github.com/community-outpost/GenHub) profiles or portable setups) over the system registry. You can also specify asset paths explicitly:

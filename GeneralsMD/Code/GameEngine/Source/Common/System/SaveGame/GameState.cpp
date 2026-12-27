@@ -85,6 +85,7 @@ static const Int MAX_SAVE_FILE_NUMBER  =  99999999;
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 #define GAME_STATE_BLOCK_STRING "CHUNK_GameState"  // block of save game data with game info data
+#define GAME_STATE_MAP_BLOCK_STRING "CHUNK_GameStateMap"
 #define CAMPAIGN_BLOCK_STRING "CHUNK_Campaign"		 // block of game data that has campaign info
 
 // ------------------------------------------------------------------------------------------------
@@ -458,7 +459,7 @@ void GameState::init()
 	addSnapshotBlock( GAME_STATE_BLOCK_STRING,				TheGameState,							SNAPSHOT_SAVELOAD );
 	addSnapshotBlock( CAMPAIGN_BLOCK_STRING,					TheCampaignManager,				SNAPSHOT_SAVELOAD );
 	addSnapshotBlock( MULTIPLAYER_MATCH_BLOCK_STRING,			&s_multiplayerMatchSnapshot,		SNAPSHOT_SAVELOAD );	// before all blocks that create objects
-	addSnapshotBlock( "CHUNK_GameStateMap",						TheGameStateMap,					SNAPSHOT_SAVELOAD );
+	addSnapshotBlock( GAME_STATE_MAP_BLOCK_STRING,				TheGameStateMap,					SNAPSHOT_SAVELOAD );
 	addSnapshotBlock( "CHUNK_TerrainLogic",						TheTerrainLogic,					SNAPSHOT_SAVELOAD );
 	addSnapshotBlock( "CHUNK_TeamFactory",						TheTeamFactory,						SNAPSHOT_SAVELOAD );
 	addSnapshotBlock( "CHUNK_Players",								ThePlayerList,						SNAPSHOT_SAVELOAD );
@@ -1498,6 +1499,71 @@ void GameState::getSaveGameInfoFromFile( AsciiString filename, SaveGameInfo *sav
 }
 
 // ------------------------------------------------------------------------------------------------
+/** Reads teams, colors and armies for the lobby. They follow the embedded map, see GameStateMap::xfer */
+// ------------------------------------------------------------------------------------------------
+static void readSavedSlotSettings( const AsciiString& path, MultiplayerSaveInfo& info )
+{
+	XferLoad xferLoad;
+	try
+	{
+		xferLoad.open( path );
+	}
+	catch( ... )
+	{
+		return;
+	}
+	xferLoad.setOptions( XO_NO_POST_PROCESSING );
+
+	try
+	{
+		AsciiString token;
+		xferLoad.xferAsciiString( &token );
+		while( token.compareNoCase( GAME_STATE_MAP_BLOCK_STRING ) != 0 )
+		{
+			if( token.compareNoCase( SAVE_FILE_EOF ) == 0 )
+				throw SC_INVALID_DATA;
+			xferLoad.skip( xferLoad.beginBlock() );
+			xferLoad.xferAsciiString( &token );
+		}
+		xferLoad.beginBlock();
+
+		const XferVersion currentVersion = 2;
+		XferVersion version = currentVersion;
+		xferLoad.xferVersion( &version, currentVersion );
+		AsciiString saveGameMapName, pristineMapName;
+		xferLoad.xferAsciiString( &saveGameMapName );
+		xferLoad.xferAsciiString( &pristineMapName );
+		Int gameMode = GAME_NONE;
+		if( version >= 2 )
+			xferLoad.xferInt( &gameMode );
+		xferLoad.skip( xferLoad.beginBlock() );
+		ObjectID objectID = INVALID_ID;
+		xferLoad.xferObjectID( &objectID );
+		DrawableID drawableID = INVALID_DRAWABLE_ID;
+		xferLoad.xferDrawableID( &drawableID );
+
+		if( gameMode == GAME_SKIRMISH )
+		{
+			SkirmishGameInfo match;
+			xferLoad.xferSnapshot( &match );
+			for( Int i = 0; i < MAX_SLOTS; ++i )
+			{
+				const GameSlot *slot = match.getConstSlot( i );
+				info.slots[i].playerTemplate = slot->getOriginalPlayerTemplate();
+				info.slots[i].color = slot->getColor();
+				info.slots[i].teamNumber = slot->getTeamNumber();
+				info.slots[i].aiCheats = slot->hasAICheats();
+			}
+		}
+	}
+	catch( ... )
+	{
+		// The match can still be continued, the lobby only does not show these settings.
+	}
+	xferLoad.close();
+}
+
+// ------------------------------------------------------------------------------------------------
 /** Returns FALSE if the file cannot be read or is not a multiplayer save */
 // ------------------------------------------------------------------------------------------------
 Bool GameState::getMultiplayerSaveInfoFromFile( const AsciiString& filename, MultiplayerSaveInfo& info )
@@ -1554,6 +1620,8 @@ Bool GameState::getMultiplayerSaveInfoFromFile( const AsciiString& filename, Mul
 		isFound = FALSE;
 	}
 	xferLoad.close();
+	if( isFound )
+		readSavedSlotSettings( getSaveGamePathForRead( filename ), info );
 	return isFound;
 }
 

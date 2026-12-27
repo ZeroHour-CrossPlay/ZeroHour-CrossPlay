@@ -260,7 +260,7 @@ void StartPressed()
 
 	// Check for too many players
 	const MapMetaData *md = TheMapCache->findMap( myGame->getMap() );
-	if (!md || md->m_numPlayers < numUsers)
+	if (!md || (!md->m_savedMatch && md->m_numPlayers < numUsers))
 	{
 		if (TheLAN->AmIHost())
 		{
@@ -383,7 +383,8 @@ void StartPressed()
 			if (slot && slot->isOpen())
 			{
 				slot->setState( SLOT_CLOSED );
-				GadgetComboBoxSetSelectedPos(comboBoxPlayer[i], SLOT_CLOSED);
+				if (!MultiplayerSave::hasSelectedSave(*myGame))
+					GadgetComboBoxSetSelectedPos(comboBoxPlayer[i], SLOT_CLOSED);
 			}
 		}
 		Int seconds = TheMultiplayerSettings->getStartCountdownTimerSeconds();
@@ -1291,6 +1292,8 @@ WindowMsgHandledType LanGameOptionsMenuSystem( GameWindow *window, UnsignedInt m
         {
 				  for (Int i = 0; i < MAX_SLOTS; i++)
 				  {
+					  if (IsShownFromSavedMatch(myGame, i, controlID == comboBoxPlayerID[i]))
+						  continue;
 					  if (controlID == comboBoxColorID[i])
 					  {
 						  handleColorSelection(i);
@@ -1313,10 +1316,12 @@ WindowMsgHandledType LanGameOptionsMenuSystem( GameWindow *window, UnsignedInt m
 						  GadgetComboBoxGetSelectedPos(comboBoxPlayer[i], &pos);
 						  if( pos >= 0 )
 						  {
-							  const LobbyPlayerChoice choice = LobbyPlayerChoice::fromItemData(GadgetComboBoxGetItemData(comboBoxPlayer[i], pos));
-							  const SlotState selectedState = choice.state;
-							  if( selectedState == SLOT_PLAYER )
+							  LobbyPlayerChoice choice = LobbyPlayerChoice::fromItemData(GadgetComboBoxGetItemData(comboBoxPlayer[i], pos));
+							  if( choice.state == SLOT_PLAYER )
 								  continue;
+							  if( MultiplayerSave::hasSelectedSave(*myGame) )
+								  choice = { SLOT_OPEN, TRUE }; // Another player has to take the place
+							  const SlotState selectedState = choice.state;
 							  if( myGame->getLANSlot(i)->getState() == SLOT_PLAYER )
 							  {
 								  UnicodeString name = myGame->getPlayerName(i);

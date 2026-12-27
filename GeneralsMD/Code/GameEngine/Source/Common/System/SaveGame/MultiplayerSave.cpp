@@ -82,7 +82,7 @@ UnicodeString getPlayerNames(const MultiplayerSaveInfo &info)
 				names.concat(L", ");
 			names.concat(slot.name);
 		}
-		else if (slot.state != SLOT_OPEN && slot.state != SLOT_CLOSED)
+		else if (slot.isAI())
 		{
 			++aiPlayers;
 		}
@@ -248,17 +248,7 @@ void MultiplayerSave::populateListbox(GameWindow *listbox, const AsciiString &se
 Bool MultiplayerSave::matchPlayersToSlots(const MultiplayerSaveInfo &info, const GameInfo &lobby, SlotAssignment &assignment)
 {
 	Bool isTaken[MAX_SLOTS] = {};
-	Int humans = 0;
-
-	for (Int i = 0; i < MAX_SLOTS; ++i)
-	{
-		assignment.lobbySlots[i] = -1;
-		if (lobby.getConstSlot(i)->isHuman())
-			++humans;
-	}
-
-	if (humans != info.getNeededHumanCount())
-		return FALSE;
+	std::fill_n(assignment.lobbySlots, MAX_SLOTS, -1);
 
 	// Players with the same name as in the saved match get their own slot back. All others, for example players who changed
 	// their name, fill the remaining slots in order.
@@ -282,6 +272,70 @@ Bool MultiplayerSave::matchPlayersToSlots(const MultiplayerSaveInfo &info, const
 				break;
 			}
 		}
+	}
+
+	Int humans = 0;
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		if (lobby.getConstSlot(i)->isHuman())
+			++humans;
+	}
+	return humans == info.getNeededHumanCount();
+}
+
+Bool MultiplayerSave::getDisplayedSlots(const GameInfo &lobby, GameSlot (&displayedSlots)[MAX_SLOTS])
+{
+	const MapMetaData *save = hasSelectedSave(lobby) ? TheMapCache->findMap(lobby.getMap()) : nullptr;
+	if (!save || !save->m_savedMatch)
+		return FALSE;
+
+	const MultiplayerSaveInfo &info = *save->m_savedMatch;
+	SlotAssignment assignment;
+	matchPlayersToSlots(info, lobby, assignment);
+
+	auto applySettings = [](GameSlot &slot, const MultiplayerSaveInfo::Slot &savedSlot) {
+		slot.setPlayerTemplate(savedSlot.playerTemplate);
+		slot.setColor(savedSlot.color);
+		slot.setTeamNumber(savedSlot.teamNumber);
+		slot.setStartPos(-1);
+	};
+
+	std::vector<const MultiplayerSaveInfo::Slot *> aiPlayers;
+	Int missingPlayers = 0;
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		displayedSlots[i] = *lobby.getConstSlot(i);
+		if (displayedSlots[i].isAI())
+			displayedSlots[i].setState(SLOT_OPEN);
+	}
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		const MultiplayerSaveInfo::Slot &savedSlot = info.slots[i];
+		if (savedSlot.isAI())
+			aiPlayers.push_back(&savedSlot);
+		else if (assignment.lobbySlots[i] >= 0)
+			applySettings(displayedSlots[assignment.lobbySlots[i]], savedSlot);
+		else if (savedSlot.needsPlayer())
+			++missingPlayers;
+	}
+
+	// Missing players join in the first open slots.
+	size_t nextAI = 0;
+	for (GameSlot &slot : displayedSlots)
+	{
+		if (slot.isHuman())
+			continue;
+		if (slot.isOpen() && missingPlayers > 0)
+		{
+			--missingPlayers;
+			continue;
+		}
+		if (nextAI == aiPlayers.size())
+			break;
+		const MultiplayerSaveInfo::Slot &savedSlot = *aiPlayers[nextAI++];
+		slot.setState(savedSlot.state);
+		slot.setAICheats(savedSlot.aiCheats);
+		applySettings(slot, savedSlot);
 	}
 	return TRUE;
 }

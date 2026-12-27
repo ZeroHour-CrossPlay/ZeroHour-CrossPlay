@@ -45,10 +45,21 @@ struct MultiplayerSaveInfo
 		Slot() : state(SLOT_CLOSED), isConnected(FALSE) {}
 
 		Bool needsPlayer() const { return state == SLOT_PLAYER && isConnected; }
+		Bool isAI() const
+		{
+			return state == SLOT_EASY_AI || state == SLOT_MED_AI || state == SLOT_BRUTAL_AI ||
+				state == SLOT_MAVERICK_AI || state == SLOT_RUSH_AI;
+		}
 
 		SlotState state;
 		UnicodeString name;
 		Bool isConnected;				///< FALSE for human players that had already left the match
+
+		// Only for display, the match gets these from the save itself
+		Int playerTemplate = PLAYERTEMPLATE_RANDOM;
+		Int color = -1;
+		Int teamNumber = -1;
+		Bool aiCheats = TRUE;
 	};
 
 	Int getPlayerCount() const;				///< Number of players in the match, human and AI
@@ -84,6 +95,10 @@ public:
 	// Lobbies that did not select a save can always start.
 	static UnicodeString getStartProblem(const GameInfo &lobby);
 
+	// The players in the lobby with their settings from the saved match, and its AI players. Returns FALSE if no save is
+	// selected or the file is not here yet.
+	static Bool getDisplayedSlots(const GameInfo &lobby, GameSlot (&displayedSlots)[MAX_SLOTS]);
+
 	// Moves the players to their slots in the saved match. Call this before the network connections are created.
 	// All machines get the same result, because they have the same save and the same lobby.
 	static Bool assignSlots(LANGameInfo &game);
@@ -106,6 +121,7 @@ private:
 		Int lobbySlots[MAX_SLOTS];
 	};
 
+	// Always fills the assignment. Returns FALSE if the lobby has too few or too many human players.
 	static Bool matchPlayersToSlots(const MultiplayerSaveInfo &info, const GameInfo &lobby, SlotAssignment &assignment);
 
 	template <typename Slot, typename Game>

@@ -516,7 +516,20 @@ WindowMsgHandledType WOLMapSelectMenuSystem( GameWindow *window, UnsignedInt msg
 						}
 
 						if (md->m_savedMatch && TheNGMPGame)
+						{
 							TheNGMPGame->setMap( md->m_fileName ); // The map cache only knows the name in lower case
+
+							// The match brings its own AI players.
+							NGMP_OnlineServices_LobbyInterface *lobby = NGMP_OnlineServicesManager::GetInterface<NGMP_OnlineServices_LobbyInterface>();
+							for (Int i = 0; i < MAX_SLOTS; ++i)
+							{
+								if (!TheNGMPGame->getSlot(i)->isAI())
+									continue;
+								TheNGMPGame->getSlot(i)->setState(SLOT_OPEN);
+								if (lobby)
+									lobby->UpdateCurrentLobby_SetSlotState(i, SLOT_OPEN);
+							}
+						}
 
 						newMaxPlayers = md->m_numPlayers;
 						strMapName.translate(md->m_displayName);

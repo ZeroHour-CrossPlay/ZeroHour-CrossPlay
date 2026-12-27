@@ -87,7 +87,6 @@ private:
 
 	LobbyTransfer m_lobbyTransfer;
 	int64_t m_hostUserID = -1;
-	UnsignedInt m_passwordHintShownForCRC = 0;
 
 	int64_t m_lobbyRulesLobbyID = -1;
 	uint32_t m_lobbyRulesRevision = 0;

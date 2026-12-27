@@ -523,6 +523,12 @@ static Bool isReceivingFile( const GameInfo *lobby )
 	return TheLAN && lobby == TheLAN->GetMyGame() && TheLAN->isReceivingFile();
 }
 
+Bool IsShownFromSavedMatch( const GameInfo *myGame, Int slotNum, Bool isPlayerList )
+{
+	return myGame && MultiplayerSave::hasSelectedSave(*myGame) &&
+		!(isPlayerList && myGame->getConstSlot(slotNum)->isHuman());
+}
+
 //  -----------------------------------------------------------------------------------------
 // The slot list displaying function
 //-------------------------------------------------------------------------------------------------
@@ -549,6 +555,9 @@ void UpdateSlotList( GameInfo *myGame, GameWindow *comboPlayer[],
 	{
 		willTransfer = WouldMapTransfer(myGame->getMap());
 	}
+
+	GameSlot displayedSlots[MAX_SLOTS];
+	const Bool showsSavedMatch = myGame && MultiplayerSave::getDisplayedSlots(*myGame, displayedSlots);
 
 	if (myGame)
 	{
@@ -588,6 +597,8 @@ void UpdateSlotList( GameInfo *myGame, GameWindow *comboPlayer[],
 				EnableAcceptControls(FALSE, myGame, comboPlayer, comboColor, comboPlayerTemplate,
 					comboTeam, buttonAccept, buttonStart, buttonMapStartPosition, i);
 			}
+			if (showsSavedMatch)
+				slot = &displayedSlots[i];
 			if(slot->isHuman())
 			{
 				UnicodeString newName = slot->getName();
@@ -648,6 +659,22 @@ void UpdateSlotList( GameInfo *myGame, GameWindow *comboPlayer[],
 				if (comboPlayer[i])
 					comboPlayer[i]->winEnable( TRUE );
 			}
+			if (showsSavedMatch)
+			{
+				// Nobody can change these.
+				if (comboColor[i])
+				{
+					SkirmishGameInfo noColorsTaken;
+					PopulateColorComboBox(i, comboColor, &noColorsTaken, FALSE);
+				}
+				for (GameWindow *combo : { comboColor[i], comboPlayerTemplate[i], comboTeam[i] })
+				{
+					if (combo)
+						combo->winEnable( FALSE );
+				}
+				if (comboPlayer[i] && !slot->isHuman())
+					comboPlayer[i]->winEnable( FALSE );
+			}
 			//if( i == myGame->getLocalSlotNum())
       if((comboColor[i] != nullptr) && BitIsSet(comboColor[i]->winGetStatus(), WIN_STATUS_ENABLED))
 				PopulateColorComboBox(i, comboColor, myGame, myGame->getConstSlot(i)->getPlayerTemplate() == PLAYERTEMPLATE_OBSERVER);
@@ -689,6 +716,9 @@ void UpdateSlotList( GameInfo *myGame, GameWindow *comboPlayer[],
 						break;
 					}
 				}
+				// The list of a former AI slot has no entry for observers
+				if (idx == max && slot->getPlayerTemplate() == PLAYERTEMPLATE_OBSERVER)
+					GadgetComboBoxSetText(comboPlayerTemplate[i], TheGameText->fetch("GUI:Observer"));
 			}
 		}
 	}

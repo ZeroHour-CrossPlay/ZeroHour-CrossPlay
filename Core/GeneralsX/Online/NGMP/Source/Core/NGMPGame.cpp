@@ -645,15 +645,6 @@ Bool NGMPGame::updateLobbyTransfer(UnicodeString &message)
 	const UnsignedInt mapCRC = getSelectedMapCRC();
 	const Bool hasMap = getSlot(localSlotNum)->hasMap();
 
-	// A save runs code paths that are not made for data from strangers. With a password, the players know who the host is.
-	const Bool isAllowed = !isSavedMatch || getHasPassword();
-	if (!isAllowed && m_passwordHintShownForCRC != mapCRC && (amIHost() || !hasMap))
-	{
-		m_passwordHintShownForCRC = mapCRC;
-		message = TheGameText->FETCH_OR_SUBSTITUTE("GUI:MultiplayerSaveNeedsPassword",
-			L"This lobby has no password. The saved match is only copied to other players in a lobby with a password.");
-	}
-
 	if (amIHost())
 	{
 		m_lobbyTransfer.offer(getMap(), mapCRC);
@@ -689,8 +680,6 @@ Bool NGMPGame::updateLobbyTransfer(UnicodeString &message)
 		m_lobbyTransfer.confirm(mapCRC, m_hostUserID);
 		return rulesChanged;
 	}
-	if (!isAllowed)
-		return rulesChanged;
 
 	const LobbyTransfer::Event event = m_lobbyTransfer.receive(getMap(), mapCRC, m_hostUserID);
 	if (event == LobbyTransfer::EVENT_NONE)
@@ -1084,7 +1073,6 @@ void NGMPGame::reset(void)
 	m_bHasCommittedOutcome = false;
 	m_bCommittingOutcome = false;
 	m_lobbyTransfer.stop();
-	m_passwordHintShownForCRC = 0;
 	m_lobbyRulesLobbyID = -1;
 	m_hostUserID = -1;
 	m_startHostedRestore = FALSE;

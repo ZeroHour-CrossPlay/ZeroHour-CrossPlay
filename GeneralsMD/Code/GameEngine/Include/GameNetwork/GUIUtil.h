@@ -62,6 +62,9 @@ void EnableAcceptControls(Bool Enabled, GameInfo *myGame, GameWindow *comboPlaye
 // For push buttons made in code.
 void SetPushButtonImages( GameWindow *button );
 
+// Showing a saved match also sends GCM_SELECTED. Only the list of a human player can still be used, to remove the player.
+Bool IsShownFromSavedMatch( const GameInfo *myGame, Int slotNum, Bool isPlayerList );
+
 // GeneralsX @feature Bluejanis 15/12/2026 Select a saved match in a network lobby.
 // Moves Select Map up and shrinks the map preview to make room.
 GameWindow *CreateLoadGameButton( GameWindow *buttonSelectMap, GameWindow *windowMap, GameWindow *textEntryMapDisplay, const char *name );

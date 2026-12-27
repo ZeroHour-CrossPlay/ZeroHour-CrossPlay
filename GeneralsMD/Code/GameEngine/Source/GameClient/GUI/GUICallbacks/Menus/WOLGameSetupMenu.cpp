@@ -996,7 +996,7 @@ static void StartPressed()
 
 		// Check for too many players
 		const MapMetaData *md = TheMapCache ? TheMapCache->findMap(TheNGMPGame->getMap()) : nullptr;
-		if (md && md->m_numPlayers < playerCount)
+		if (md && !md->m_savedMatch && md->m_numPlayers < playerCount)
 		{
 			if (TheNGMPGame->amIHost())
 			{
@@ -3308,6 +3308,8 @@ WindowMsgHandledType WOLGameSetupMenuSystem( GameWindow *window, UnsignedInt msg
 #endif
 				  for (Int i = 0; i < MAX_SLOTS; i++)
 				  {
+					  if (IsShownFromSavedMatch(myGame, i, controlID == comboBoxPlayerID[i]))
+						  continue;
 					  if (controlID == comboBoxColorID[i])
 					  {
 						  handleColorSelection(i);
@@ -3332,10 +3334,12 @@ WindowMsgHandledType WOLGameSetupMenuSystem( GameWindow *window, UnsignedInt msg
 						  GadgetComboBoxGetSelectedPos(comboBoxPlayer[i], &pos);
 						  if( pos >= 0 )
 						  {
-							  const LobbyPlayerChoice choice = LobbyPlayerChoice::fromItemData(GadgetComboBoxGetItemData(comboBoxPlayer[i], pos));
-							  const SlotState selectedState = choice.state;
-							  if( selectedState == SLOT_PLAYER )
+							  LobbyPlayerChoice choice = LobbyPlayerChoice::fromItemData(GadgetComboBoxGetItemData(comboBoxPlayer[i], pos));
+							  if( choice.state == SLOT_PLAYER )
 								  continue;
+							  if( MultiplayerSave::hasSelectedSave(*myGame) )
+								  choice = { SLOT_OPEN, TRUE }; // Another player has to take the place
+							  const SlotState selectedState = choice.state;
 							  if( myGame->getSlot(i)->getState() == SLOT_PLAYER )
 							  {
 								  PeerRequest req;

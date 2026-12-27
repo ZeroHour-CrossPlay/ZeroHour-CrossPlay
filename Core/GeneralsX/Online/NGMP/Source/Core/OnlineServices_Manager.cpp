@@ -72,6 +72,7 @@ void NGMP_OnlineServicesManager::applyPendingCurrentLobby(const LobbyEntry& deta
     curLobby.match_id = details.match_id;
     curLobby.owner = details.owner;
     curLobby.name = details.name;
+    curLobby.passworded = details.passworded;
     curLobby.map_name = details.map_name;
     curLobby.map_path = details.map_path;
     curLobby.map_official = details.map_official;
