@@ -2189,11 +2189,8 @@ void WOLGameSetupMenuUpdate( WindowLayout * layout, void *userData)
 			if (TheNGMPGame && TheNGMPGame->isGameInProgress())
 				continue;
 			buttonPushed = true;
-			if (TheNGMPGame && TheNGMPGame->amIHost()) {
-				savePlayerInfo();
-				GSMessageBoxOk(UnicodeString(L"Connection lost"), UnicodeString(L"The connection to the server was lost for too long, so your game was closed. Host a new one to get the same settings back."));
-			} else if (ev.type == NGMPEvent::EVENT_LOBBY_JOIN_FAILED) {
-				GSMessageBoxOk(UnicodeString(L"Connection lost"), UnicodeString(L"The connection to the server was lost for too long, and you are no longer in this game."));
+			if (NGMP_OnlineServicesManager::getInstance().isRejoiningLobby()) {
+				GSMessageBoxOk(UnicodeString(L"Connection lost"), UnicodeString(L"The connection to the server was lost for too long, and you are no longer in the game. If you were the host, create a new game to get the same settings back."));
 			} else {
 				GSMessageBoxOk(TheGameText->fetch("GUI:HostLeftTitle"), TheGameText->fetch("GUI:HostLeft"));
 			}

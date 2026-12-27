@@ -112,6 +112,7 @@ int64_t NGMP_OnlineServicesManager::invalidatePendingLobbyData() {
     m_currentLobbyId = -1;
     m_hostUserId = -1;
     m_isLobbyOwner = false;
+    m_isRejoiningLobby = false;
     m_pendingCurrentLobby.reset();
     m_pendingLobbyPlayers.clear();
     m_hasPendingLobbyPlayers = false;
@@ -1079,6 +1080,7 @@ void NGMP_OnlineServicesManager::requestLobbyDetailsForGeneration(int64_t target
                     m_hostUserId = ownerId;
                     m_currentLobbyId = targetId;
                     m_isLobbyOwner = (ownerId == m_userId);
+                    m_isRejoiningLobby = false;
                     m_pendingCurrentLobby = std::move(parsedLobby);
                     if (!updatedLobbyPlayers.empty()) {
                         m_pendingLobbyPlayers = std::move(updatedLobbyPlayers);
@@ -1860,6 +1862,11 @@ void NGMP_OnlineServicesManager::handleReconnected(bool sessionResumed) {
             std::lock_guard<std::mutex> lock(m_eventMutex);
             password = m_lobbyPassword;
         }
+        // Joining forgets who was the host.
+        if (TheNGMPGame) {
+            TheNGMPGame->rememberHostSettings();
+        }
+        m_isRejoiningLobby = true;
         joinLobbyAsync(lobbyId, password);
     }
 }

@@ -201,6 +201,8 @@ public:
 
     // Staging room / lobby details synchronization
     int64_t getCurrentLobbyId() const { return m_currentLobbyId; }
+    // The server gave up our place in the lobby after a connection loss, and we have not got it back.
+    bool isRejoiningLobby() const { return m_isRejoiningLobby; }
     void setCurrentLobbyId(int64_t id) { m_currentLobbyId = id; }
     bool isLobbyOwner() const { return m_isLobbyOwner; }
     // GeneralsX @bugfix khiziresmars 20/12/2026 Main thread only: apply lobby details staged by worker threads now
@@ -363,6 +365,7 @@ private:
     std::atomic<ReconnectResult> m_reconnectResult{ReconnectResult::FAILED};
     std::atomic<bool> m_hasServerSession{false};
     bool m_connectionLost = false;
+    std::atomic<bool> m_isRejoiningLobby{false};
     std::chrono::steady_clock::time_point m_nextReconnectTime{};
     std::chrono::seconds m_reconnectDelay{0};
     std::vector<std::string> m_unsentPayloads;
