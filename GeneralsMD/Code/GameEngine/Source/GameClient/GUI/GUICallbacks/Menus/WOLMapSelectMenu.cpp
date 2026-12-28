@@ -558,6 +558,9 @@ WindowMsgHandledType WOLMapSelectMenuSystem( GameWindow *window, UnsignedInt msg
 					{
 						AsciiString mapPathToSend = (TheGameSpyInfo && TheGameSpyInfo->getCurrentStagingRoom()) ? TheGameSpyInfo->getCurrentStagingRoom()->getMap() : (TheNGMPGame ? TheNGMPGame->getMap() : asciiMap);
 						pLobbyInterface->UpdateCurrentLobby_Map(strMapName, mapPathToSend, bOfficialMap, newMaxPlayers);
+						// Otherwise the lobby brings back the start spots of the old map.
+						if (TheNGMPGame)
+							TheNGMPGame->sendSlotChoices();
 					}
 
 					if (WOLMapSelectLayout)

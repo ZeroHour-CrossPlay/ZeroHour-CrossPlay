@@ -810,6 +810,24 @@ void GameInfo::resetStartSpots()
 	}
 }
 
+// GeneralsX @bugfix TigerWare 28/12/2026 A spot that was selected on a map with more spots left the player without a base.
+void GameInfo::resetImpossibleStartSpots(Int numPlayers)
+{
+	Bool taken[MAX_SLOTS] = {};
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		GameSlot *slot = getSlot(i);
+		if (slot == nullptr || !slot->isOccupied() || slot->getPlayerTemplate() == PLAYERTEMPLATE_OBSERVER)
+			continue;
+
+		const Int spot = slot->getStartPos();
+		if (spot < 0 || spot >= min(numPlayers, MAX_SLOTS) || taken[spot])
+			slot->setStartPos(-1);
+		else
+			taken[spot] = TRUE;
+	}
+}
+
 // adjust the slots in the game to open or closed
 // depending on the players in there now and the number of
 // players the map can hold.

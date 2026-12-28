@@ -49,6 +49,23 @@ SDL_AtomicInt s_finished = { 1 };
 SDL_AtomicInt s_source = { 0 };
 bool s_started = false;
 char s_tag[128] = { 0 };
+SDL_AtomicInt s_failure = { 0 };
+const char *const FAILURES[] = {
+	"",
+	"The release page did not answer.",
+	"The download stopped.",
+	"The downloaded file is damaged.",
+	"The files could not be unpacked. Is the disk full?",
+};
+
+enum Failure
+{
+	FAILURE_NONE,
+	FAILURE_CHECK,
+	FAILURE_DOWNLOAD,
+	FAILURE_CHECKSUM,
+	FAILURE_UNPACK
+};
 
 void say(const char *fmt, ...)
 {
@@ -64,6 +81,12 @@ void say(const char *fmt, ...)
 void setState(ForkUpdater::State state)
 {
 	SDL_SetAtomicInt(&s_state, state);
+}
+
+void fail(Failure failure)
+{
+	SDL_SetAtomicInt(&s_failure, failure);
+	setState(ForkUpdater::STATE_FAILED);
 }
 
 bool selfTest()
@@ -345,7 +368,7 @@ void runCheck()
 	std::string remote;
 	if (!fetchLatestRelease(&body, &remote))
 	{
-		setState(ForkUpdater::STATE_FAILED);
+		fail(FAILURE_CHECK);
 		return;
 	}
 	if (!ForkUpdater::isNewerRelease(remote.c_str(), local) || !ForkUpdater::hasPackageForThisPlatform(body))
@@ -383,14 +406,14 @@ void runCheck()
 	if (!downloadFile(url.c_str(), part, &actual))
 	{
 		ForkUpdaterPlatform::removeFile(part);
-		setState(ForkUpdater::STATE_FAILED);
+		fail(FAILURE_DOWNLOAD);
 		return;
 	}
 	if (actual != expected)
 	{
 		say("checksum mismatch: got %s, release says %s", actual.c_str(), expected.c_str());
 		ForkUpdaterPlatform::removeFile(part);
-		setState(ForkUpdater::STATE_FAILED);
+		fail(FAILURE_CHECKSUM);
 		return;
 	}
 
@@ -398,17 +421,18 @@ void runCheck()
 	while (inNetworkGame())
 		SDL_Delay(1000);
 
+	setState(ForkUpdater::STATE_UNPACKING);
 	if (!ForkUpdaterPlatform::unpack(part, dir))
 	{
 		say("unpacking %s failed", asset);
 		ForkUpdaterPlatform::removeFile(part);
-		setState(ForkUpdater::STATE_FAILED);
+		fail(FAILURE_UNPACK);
 		return;
 	}
 	ForkUpdaterPlatform::removeFile(part);
 	if (!writeSmallFile(marker, remote))
 	{
-		setState(ForkUpdater::STATE_FAILED);
+		fail(FAILURE_UNPACK);
 		return;
 	}
 	say("%s is ready and installs when the game quits", s_tag);
@@ -576,6 +600,11 @@ int ForkUpdater::progressPercent()
 	return SDL_GetAtomicInt(&s_progress);
 }
 
+const char *ForkUpdater::failureReason()
+{
+	return FAILURES[SDL_GetAtomicInt(&s_failure)];
+}
+
 void ForkUpdater::requestRestart()
 {
 	SDL_SetAtomicInt(&s_restart, 1);
@@ -639,10 +668,13 @@ int ForkUpdater::finishAtExit(int exitCode)
 	if (!ForkUpdaterPlatform::stagingDir(&dir, false))
 		return exitCode;
 	say("installing %s", s_tag);
-	if (!ForkUpdaterPlatform::install(dir))
-		return exitCode;
+	const bool installed = ForkUpdaterPlatform::install(dir);
 	if (SDL_GetAtomicInt(&s_restart) == 0)
 		return exitCode;
+	if (!installed && !selfTest())
+		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "ZeroHour CrossPlay",
+			"The update could not be installed, because another program uses the game's files. "
+			"The game starts again with the version you have.", nullptr);
 	return ForkUpdaterPlatform::relaunch(exitCode);
 }
 

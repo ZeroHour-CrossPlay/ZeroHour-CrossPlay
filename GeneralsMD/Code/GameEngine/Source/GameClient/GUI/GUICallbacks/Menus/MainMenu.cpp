@@ -211,10 +211,11 @@ static GameWindow *getUpdate = nullptr;
 static GameWindow *updateNotifyButton = nullptr;  // GeneralsX @feature BenderAI 21/04/2026 Dynamically created update notification button
 static UnicodeString s_updateButtonText;          // What the button says now
 static Bool s_updateWhenReady = FALSE;            // The player asked for the update before the download was done
+static UnsignedInt s_updateReadyTime = 0;         // Since when the box says that the game restarts
+static Bool s_updateProgressBoxOpen = FALSE;
 #if defined(SAGE_USE_NGMP)
 // GeneralsX @feature fbraz3 07/10/2026 Online flow update check gating and cancellation handling
 static Bool s_waitingUpdateCheckBeforeOnline = FALSE;
-static Bool s_updateProgressBoxOpen = FALSE;
 static void cancelUpdateCheckBeforeOnline()
 {
 	s_waitingUpdateCheckBeforeOnline = FALSE;
@@ -1253,6 +1254,7 @@ static AsciiString releaseVersion(const char *tag)
 static void runStagedUpdate()
 {
 	s_updateWhenReady = FALSE;
+	s_updateProgressBoxOpen = FALSE;
 	ForkUpdater::requestRestart();
 	quitCallback();
 }
@@ -1267,39 +1269,27 @@ static void updateOutsideGame()
 #endif
 }
 
-#if defined(SAGE_USE_NGMP)
-static void cancelUpdateBeforeOnline()
+static void cancelUpdate()
 {
 	s_updateWhenReady = FALSE;
 	s_updateProgressBoxOpen = FALSE;
 }
 
-static void startUpdateBeforeOnline()
+static void startUpdate()
 {
 	// MainMenuUpdate shows the progress and restarts the game.
 	s_updateWhenReady = TRUE;
 	s_updateProgressBoxOpen = TRUE;
-	GSMessageBoxCancel(UnicodeString(L"Update"), UnicodeString(L"Preparing the update..."), cancelUpdateBeforeOnline);
+	s_updateReadyTime = 0;
+	GSMessageBoxCancel(UnicodeString(L"Update"), UnicodeString(L"Preparing the update..."), cancelUpdate);
 }
 
-// GeneralsX @feature ClaudeCode 27/12/2026 Going online with an old version offers the update right there.
-static void offerUpdateBeforeOnline()
+static void setUpdateProgressText( const UnicodeString &text )
 {
-	const AsciiString version = releaseVersion(UpdateChecker::getLatestTag());
-	const ForkUpdater::State state = ForkUpdater::state();
-	const Bool canInstall = ForkUpdater::hasInstaller() && (state == ForkUpdater::STATE_CHECKING
-		|| state == ForkUpdater::STATE_DOWNLOADING || state == ForkUpdater::STATE_READY);
-#if GX_ANDROID
-	const WideChar *outsideGame = L"Update now? The game closes for it.";
-#else
-	const WideChar *outsideGame = L"Open the download page?";
-#endif
-
-	UnicodeString msg;
-	msg.format(L"You need ZeroHour CrossPlay %hs to play online. %ls", version.str(),
-		canInstall ? L"Update now? The game restarts by itself." : outsideGame);
-	GSMessageBoxYesNo(UnicodeString(L"Update Required"), msg, canInstall ? startUpdateBeforeOnline : updateOutsideGame,
-		cancelUpdateBeforeOnline);
+	static NameKeyType messageID = TheNameKeyGenerator->nameToKey( "MessageBox.wnd:StaticTextMessage" );
+	GameWindow *message = TheWindowManager->winGetWindowFromId( nullptr, messageID );
+	if (message && text.compare(GadgetStaticTextGetText( message )) != 0)
+		GadgetStaticTextSetText( message, text );
 }
 
 static void refreshUpdateProgressBox()
@@ -1312,27 +1302,49 @@ static void refreshUpdateProgressBox()
 		case ForkUpdater::STATE_CHECKING:
 			break;
 		case ForkUpdater::STATE_READY:
-			s_updateProgressBoxOpen = FALSE;
-			ClearGSMessageBoxes();
+			setUpdateProgressText(UnicodeString(L"The update is ready. Restarting the game..."));
+			break;
+		case ForkUpdater::STATE_UNPACKING:
+			setUpdateProgressText(UnicodeString(L"Unpacking the update. The game restarts in a moment..."));
 			break;
 		case ForkUpdater::STATE_DOWNLOADING:
 		{
-			static NameKeyType messageID = TheNameKeyGenerator->nameToKey( "MessageBox.wnd:StaticTextMessage" );
-			if (GameWindow *message = TheWindowManager->winGetWindowFromId( nullptr, messageID ))
-			{
-				UnicodeString text;
-				text.format(L"Downloading the update... %d%%", ForkUpdater::progressPercent());
-				if (text.compare(GadgetStaticTextGetText( message )) != 0)
-					GadgetStaticTextSetText( message, text );
-			}
+			UnicodeString text;
+			text.format(L"Downloading the update... %d%%", ForkUpdater::progressPercent());
+			setUpdateProgressText(text);
 			break;
 		}
 		default:
-			cancelUpdateBeforeOnline();
-			GSMessageBoxYesNo(UnicodeString(L"Update"),
-				UnicodeString(L"The update failed. Open the download page?"), updateOutsideGame, nullptr);
+		{
+			cancelUpdate();
+			UnicodeString text;
+			text.format(L"The update failed. %hs Open the download page?", ForkUpdater::failureReason());
+			GSMessageBoxYesNo(UnicodeString(L"Update"), text, updateOutsideGame, nullptr);
 			break;
+		}
 	}
+}
+
+#if defined(SAGE_USE_NGMP)
+// GeneralsX @feature ClaudeCode 27/12/2026 Going online with an old version offers the update right there.
+static void offerUpdateBeforeOnline()
+{
+	const AsciiString version = releaseVersion(UpdateChecker::getLatestTag());
+	const ForkUpdater::State state = ForkUpdater::state();
+	const Bool canInstall = ForkUpdater::hasInstaller() && (state == ForkUpdater::STATE_CHECKING
+		|| state == ForkUpdater::STATE_DOWNLOADING || state == ForkUpdater::STATE_UNPACKING
+		|| state == ForkUpdater::STATE_READY);
+#if GX_ANDROID
+	const WideChar *outsideGame = L"Update now? The game closes for it.";
+#else
+	const WideChar *outsideGame = L"Open the download page?";
+#endif
+
+	UnicodeString msg;
+	msg.format(L"You need ZeroHour CrossPlay %hs to play online. %ls", version.str(),
+		canInstall ? L"Update now? The game restarts by itself." : outsideGame);
+	GSMessageBoxYesNo(UnicodeString(L"Update Required"), msg, canInstall ? startUpdate : updateOutsideGame,
+		cancelUpdate);
 }
 #endif
 #endif
@@ -1385,14 +1397,17 @@ void MainMenuUpdate( WindowLayout *layout, void *userData )
 	// UpdateChecker still runs for the online gate, but upstream releases are not ours to install.
 #ifdef SAGE_UPDATE_CHECK
 	{
-#if defined(SAGE_USE_NGMP)
 		refreshUpdateProgressBox();
-#endif
-		// Asked for while it was still downloading
 		if (s_updateWhenReady && ForkUpdater::state() == ForkUpdater::STATE_READY)
 		{
-			runStagedUpdate();
-			return;
+			constexpr UnsignedInt READING_TIME_MS = 2000;
+			if (s_updateReadyTime == 0)
+				s_updateReadyTime = timeGetTime();
+			if (timeGetTime() - s_updateReadyTime >= READING_TIME_MS)
+			{
+				runStagedUpdate();
+				return;
+			}
 		}
 
 		UnicodeString text;
@@ -1400,11 +1415,7 @@ void MainMenuUpdate( WindowLayout *layout, void *userData )
 		switch (ForkUpdater::state())
 		{
 			case ForkUpdater::STATE_DOWNLOADING:
-				if (s_updateWhenReady)
-					text.format(L"UPDATING %d%%", ForkUpdater::progressPercent());
-				else
-					text.format(L"UPDATE TO %hs", version.str());
-				break;
+			case ForkUpdater::STATE_UNPACKING:
 			case ForkUpdater::STATE_READY:
 				text.format(L"UPDATE TO %hs", version.str());
 				break;
@@ -2221,11 +2232,10 @@ WindowMsgHandledType MainMenuSystem( GameWindow *window, UnsignedInt msg,
 				// GeneralsX @feature ClaudeCode 18/12/2026 Restart into a staged update, or open the release page
 				switch (ForkUpdater::state())
 				{
-					case ForkUpdater::STATE_READY:
-						runStagedUpdate();
-						break;
 					case ForkUpdater::STATE_DOWNLOADING:
-						s_updateWhenReady = TRUE;
+					case ForkUpdater::STATE_UNPACKING:
+					case ForkUpdater::STATE_READY:
+						startUpdate();
 						break;
 					case ForkUpdater::STATE_MANUAL:
 						updateOutsideGame();

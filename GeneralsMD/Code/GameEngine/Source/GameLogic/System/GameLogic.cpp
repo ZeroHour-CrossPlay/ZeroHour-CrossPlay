@@ -982,6 +982,8 @@ static void populateRandomStartPosition( GameInfo *game )
 		}
 	}
 
+	game->resetImpossibleStartSpots(numPlayers);
+
 	// see if a start spot has been chosen at all yet
 	Bool hasStartSpotBeenPicked = FALSE;
 	Bool taken[MAX_SLOTS];

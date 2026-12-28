@@ -308,6 +308,9 @@ void NGMPGame::UpdateSlotsFromCurrentLobby()
 			}
 		}
 	}
+	const MapMetaData *map = TheMapCache->findMap(getMap());
+	if (map && !MultiplayerSave::hasSelectedSave(*this))
+		resetImpossibleStartSpots(map->m_numPlayers);
 	restoreHostSettings();
 	updateMapAvailability();
 }
@@ -935,6 +938,19 @@ void NGMPGame::restoreHostSettings()
 		fprintf(stderr, "[NGMP] Restored the last settings of %d slot(s)\n", static_cast<int>(choices.size()));
 		services.updateLobbySlotChoices(choices);
 	}
+}
+
+void NGMPGame::sendSlotChoices() const
+{
+	std::vector<NGMP_OnlineServicesManager::LobbySlotChoice> choices;
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		const NGMPGameSlot &slot = m_Slots[i];
+		if (slot.isOccupied())
+			choices.push_back({ i, slot.getPlayerTemplate(), slot.getColor(), slot.getTeamNumber(), slot.getStartPos() });
+	}
+	if (!choices.empty())
+		NGMP_OnlineServicesManager::getInstance().updateLobbySlotChoices(choices);
 }
 
 void NGMPGame::launchGame(void)
