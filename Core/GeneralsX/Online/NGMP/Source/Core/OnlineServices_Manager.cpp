@@ -2,6 +2,7 @@
 #include "GameNetwork/GeneralsOnline/NGMPGame.h"
 #include "GameNetwork/GeneralsOnline/NetworkMesh.h"
 #include "GameNetwork/GeneralsOnline/NGMP_Helpers.h"
+#include "GameNetwork/GeneralsOnline/LobbyUpdates.h"
 #include "GameNetwork/GeneralsOnline/ngmp_curl_utils.h"
 #include "GameNetwork/GeneralsOnline/NGMPWebSocket.h"
 #include "GameNetwork/GeneralsOnline/OnlineServices_LobbyInterface.h"
@@ -1285,25 +1286,12 @@ void NGMP_OnlineServicesManager::updateLobbyMyTeam(int team) {
     sendLobbyPostUpdate(getAuthToken(), m_currentLobbyId, payload);
 }
 
-static json makeSlotStateUpdate(int slotIndex, int slotState) {
-    return {
-        {"field", 12}, // HOST_ACTION_SET_SLOT_STATE
-        {"slot_index", slotIndex},
-        {"slot_state", slotState}
-    };
-}
-
 void NGMP_OnlineServicesManager::updateLobbySlotState(int slotIndex, int slotState) {
-    sendLobbyPostUpdate(getAuthToken(), m_currentLobbyId, makeSlotStateUpdate(slotIndex, slotState));
+    sendLobbyPostUpdate(getAuthToken(), m_currentLobbyId, LobbyUpdates::setSlotState(slotIndex, slotState));
 }
 
 void NGMP_OnlineServicesManager::kickLobbyPlayer(int64_t userId, int slotIndex, int newSlotState) {
-    const json kick = {
-        {"field", 11}, // HOST_ACTION_KICK_USER
-        {"userid", userId}
-    };
-    // The server keeps the slot of a player as it is, so the player has to be gone first.
-    sendLobbyPostUpdates(getAuthToken(), m_currentLobbyId, { kick, makeSlotStateUpdate(slotIndex, newSlotState) });
+    sendLobbyPostUpdates(getAuthToken(), m_currentLobbyId, LobbyUpdates::kickPlayer(userId, slotIndex, newSlotState));
 }
 
 void NGMP_OnlineServicesManager::updateLobbySlotChoices(const std::vector<LobbySlotChoice>& choices) {

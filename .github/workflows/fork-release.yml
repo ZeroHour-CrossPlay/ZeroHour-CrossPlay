@@ -48,12 +48,10 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Checkout release notes and scripts
+      - name: Checkout release notes
         uses: actions/checkout@v6
         with:
-          sparse-checkout: |
-            .github
-            scripts/tooling
+          sparse-checkout: .github
           persist-credentials: false
 
       - name: Download macOS Apple Silicon bundle
@@ -107,8 +105,6 @@ jobs:
           windows=dist/windows-x64-GeneralsXZH.zip
           linux=dist/linux-x86_64-GeneralsXZH.flatpak
           android=dist/android-arm64-GeneralsXZH.apk
-          # Installed versions up to 1.6.25 cannot unpack every zip.
-          python3 scripts/tooling/updatable_zip.py "$windows"
           unzip -tq "$macos"
           unzip -tq "$windows"
           unzip -tq "$android"

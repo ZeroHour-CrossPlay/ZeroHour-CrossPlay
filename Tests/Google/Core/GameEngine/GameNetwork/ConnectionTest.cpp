@@ -175,4 +175,25 @@ TEST(FrameRecovery, ForwardedEmptyFrameKeepsItsOriginWhenPackedWithARetry)
 	}
 	deleteInstance(commands);
 }
+
+// After a player has left, the others wait only briefly for the last answers.
+TEST(QuittingConnection, GivesUpSoonerOnAPlayerWhoAlreadyLeft)
+{
+	for (bool hasLeft : { false, true })
+	{
+		RecordingTransport transport;
+		TestHop hop(transport);
+		hop.announce(1, 10);
+		hop.setQuitting();
+		if (hasLeft)
+			hop.shortenQuitFlush();
+		const UnsignedInt start = timeGetTime();
+		hop.sendDueCommands(start + 1000);
+		EXPECT_FALSE(hop.isQueueEmpty());
+		hop.sendDueCommands(start + 6000);
+		EXPECT_EQ(hop.isQueueEmpty(), hasLeft);
+		hop.sendDueCommands(start + 31000);
+		EXPECT_TRUE(hop.isQueueEmpty());
+	}
+}
 } // namespace

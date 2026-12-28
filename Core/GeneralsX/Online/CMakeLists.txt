@@ -23,6 +23,8 @@ target_sources(corei_gx_online_private INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Include/GameNetwork/GeneralsOnline/NGMP_interfaces.h
     ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Include/GameNetwork/GeneralsOnline/NGMP_json.h
     ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Include/GameNetwork/GeneralsOnline/NGMPGame.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Include/GameNetwork/GeneralsOnline/HostedSlots.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Include/GameNetwork/GeneralsOnline/LobbyUpdates.h
     ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Include/GameNetwork/GeneralsOnline/NGMP_Helpers.h
     ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Include/GameNetwork/GeneralsOnline/NGMPWebSocket.h
     ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Include/GameNetwork/GeneralsOnline/ngmp_curl_utils.h
@@ -42,6 +44,8 @@ if(SAGE_USE_NGMP)
         ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Source/Core/OnlineServices_StatsInterface.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Source/Core/OnlineServices_SocialInterface.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Source/Core/NGMPGame.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Source/Core/HostedSlots.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Source/Core/LobbyUpdates.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Source/Core/QAOnlineDriver.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Source/Core/NGMP_Helpers.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Source/Core/NetworkMesh.cpp
