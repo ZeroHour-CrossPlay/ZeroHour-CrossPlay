@@ -19,6 +19,10 @@ on:
   push:
     branches:
       - mobile
+      # Other branches and releases can only reuse the caches of main.
+      - main
+    paths-ignore:
+      - '**/*.md'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -53,12 +57,16 @@ jobs:
         with:
           vcpkgGitCommitId: 'ffc071e0c08432c60c9b64f00334c0227667931b'
 
+      - name: Find the compiler version
+        id: compiler
+        run: echo "version=$(basename "${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}")" >> "$GITHUB_OUTPUT"
+
       - name: Restore vcpkg binary cache
         id: vcpkg_cache
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/vcpkg-bincache
-          key: vcpkg-bincache-android-${{ hashFiles('vcpkg.json', 'cmake/ports/**', 'cmake/triplets/arm64-android.cmake') }}
+          key: vcpkg-bincache-android-${{ steps.compiler.outputs.version }}-${{ hashFiles('vcpkg.json', 'cmake/ports/**', 'cmake/triplets/arm64-android.cmake') }}
           restore-keys: |
             vcpkg-bincache-android-
 
@@ -100,7 +108,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/vcpkg-bincache
-          key: vcpkg-bincache-android-${{ hashFiles('vcpkg.json', 'cmake/ports/**', 'cmake/triplets/arm64-android.cmake') }}-${{ github.run_id }}
+          key: vcpkg-bincache-android-${{ steps.compiler.outputs.version }}-${{ hashFiles('vcpkg.json', 'cmake/ports/**', 'cmake/triplets/arm64-android.cmake') }}${{ job.status != 'success' && format('-{0}', github.run_id) || '' }}
 
       - name: Build
         env:
