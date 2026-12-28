@@ -30,7 +30,6 @@ set(COREI_GOOGLETEST_SRC
     Libraries/Compression/CompressionManagerTest.cpp
     Libraries/WWVegas/WW3D2/TextureAtlasTest.cpp
     Libraries/WWVegas/WW3D2/hlod_test.cpp
-    Libraries/WWVegas/WW3D2/soundrobj_test.cpp
     Libraries/WWVegas/WWMath/WWMathCalls.h
     Libraries/WWVegas/WWMath/WWMathDumps.h
     Libraries/WWVegas/WWMath/WWMathKeys.h
@@ -41,6 +40,9 @@ set(COREI_GOOGLETEST_SRC
 add_library(corei_googletest INTERFACE)
 
 target_sources(corei_googletest INTERFACE ${COREI_GOOGLETEST_SRC})
+if(RTS_TESTS_MILES)
+    target_sources(corei_googletest INTERFACE Libraries/WWVegas/WW3D2/soundrobj_test.cpp)
+endif()
 if(SAGE_USE_MINIAUDIO AND RTS_BUILD_OPTION_FFMPEG AND NOT EMSCRIPTEN)
     target_sources(corei_googletest INTERFACE GameEngineDevice/MiniAudioMusicStreamTest.cpp)
     target_include_directories(corei_googletest INTERFACE

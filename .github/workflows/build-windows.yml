@@ -156,14 +156,14 @@ jobs:
       - name: Build
         shell: pwsh
         run: |
-          cmake --build build/win64 --config RelWithDebInfo --target ${{ matrix.game.target }}
+          cmake --build build/win64 --config RelWithDebInfo --target ${{ matrix.game.target }} -- -k 0
           if ($LASTEXITCODE -ne 0) {
             throw "CMake build failed ($LASTEXITCODE)"
           }
           sccache --show-stats
 
       - name: Save sccache
-        if: ${{ steps.sccache_cache.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && steps.sccache_cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/sccache-cache

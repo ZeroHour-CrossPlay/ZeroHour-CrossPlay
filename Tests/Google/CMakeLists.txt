@@ -1,3 +1,9 @@
+# WWAudio needs the headers of the Miles sound library, which builds with another sound library don't have.
+set(RTS_TESTS_MILES ON)
+if(SAGE_USE_MINIAUDIO OR SAGE_USE_OPENAL)
+    set(RTS_TESTS_MILES OFF)
+endif()
+
 add_subdirectory(Dependencies)
 add_subdirectory(Core)
 
@@ -8,7 +14,7 @@ if(RTS_BUILD_ZEROHOUR)
     target_link_libraries(z_googletest PRIVATE
         corei_googletest
         z_gameenginedevice
-        z_wwaudio
+        $<$<BOOL:${RTS_TESTS_MILES}>:z_wwaudio>
         zi_always
     )
     add_test(NAME z_googletest COMMAND z_googletest)
@@ -19,7 +25,7 @@ if(RTS_BUILD_GENERALS)
     target_link_libraries(g_googletest PRIVATE
         corei_googletest
         g_gameenginedevice
-        g_wwaudio
+        $<$<BOOL:${RTS_TESTS_MILES}>:g_wwaudio>
         gi_always
     )
     add_test(NAME g_googletest COMMAND g_googletest)
