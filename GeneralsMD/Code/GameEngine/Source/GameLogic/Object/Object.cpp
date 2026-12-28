@@ -4829,6 +4829,12 @@ void Object::onDie( DamageInfo *damageInfo )
 			char orders[640];
 			gxDescribeLastOrders(getID(), orders, sizeof(orders));
 			printf("GX_DEATH_ORDERS %u %d %d %s\n", TheGameLogic->getFrame(), getControllingPlayer()->getPlayerIndex(), int(getID()), orders);
+			const Locomotor *mine = ai->getCurLocomotor();
+			const Locomotor *theirs = killer && killer->getAI() ? killer->getAI()->getCurLocomotor() : nullptr;
+			printf("GX_DEATH_SPEED %u %d %d speed=%.1f killer=%s,%.1f,%.0f\n", TheGameLogic->getFrame(), getControllingPlayer()->getPlayerIndex(),
+			       int(getID()), mine ? mine->getMaxSpeedForCondition(BODY_PRISTINE) : 0.0f, killer ? killer->getTemplate()->getName().str() : "-",
+			       theirs ? theirs->getMaxSpeedForCondition(BODY_PRISTINE) : 0.0f,
+			       killer ? sqrtf(sqr(killer->getPosition()->x - getPosition()->x) + sqr(killer->getPosition()->y - getPosition()->y)) : -1.0f);
 		}
 		// GeneralsX @feature ClaudeCode 23/12/2026 Janis: deaths to mines, to measure how well the AI keeps out of them.
 		if (killer && (killer->isKindOf(KINDOF_MINE) || killer->isKindOf(KINDOF_DEMOTRAP) || killer->isKindOf(KINDOF_BOOBY_TRAP)))

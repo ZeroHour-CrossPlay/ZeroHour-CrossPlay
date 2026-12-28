@@ -22,6 +22,7 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 #include "MaverickAI.h"
+#include "GameLogic/Locomotor.h"
 
 using namespace MaverickAI;
 
@@ -263,6 +264,9 @@ void AIPlayer::doRetreats()
 						}
 					}
 
+					const Object *dest = bestTunnel ? bestTunnel : bestHeal ? bestHeal : bestFactory;
+					if( TheGlobalData->m_aiTrace )
+						traceRepairTrip( unit, dest ? *dest->getPosition() : m_baseCenter );
 					// GeneralsX @feature ClaudeCode 19/12/2026 Janis: the way back goes round the known guns (AIPlayerSafeRoutes.cpp).
 					Coord3D way;
 					if( bestTunnel != nullptr && TheGameLogic->followsAIRules( AI_RULES_SAFE_ROUTES ) &&
@@ -641,4 +645,154 @@ void AIPlayer::doHijack()
 		if( TheGlobalData->m_aiTrace )
 			printf( "GX_HIJACK_LURK %u %d %d %.0f %.0f\n", TheGameLogic->getFrame(), me, int(thief->getID()), lurk.x, lurk.y );
 	}
+}
+
+// GeneralsX @feature ClaudeCode 27/12/2026 Janis: what a repair trip starts into, for the measurements of trips home.
+namespace
+{
+struct ArmyMember { Object *unit; Real value; Real group; };
+
+Real topSpeed(const Object *o)
+{
+	const AIUpdateInterface *ai = o->getAI();
+	const Locomotor *loco = ai ? ai->getCurLocomotor() : nullptr;
+	return loco ? loco->getMaxSpeedForCondition(BODY_PRISTINE) : 0.0f;
+}
+
+// Enemy ground units we know of that could chase: armed, not in a building or transport.
+Bool isChaser(const Object *o, const Player *player)
+{
+	return !o->isEffectivelyDead() && !o->isKindOf(KINDOF_STRUCTURE) && !o->isKindOf(KINDOF_AIRCRAFT) &&
+	       !o->isKindOf(KINDOF_DOZER) && !o->isKindOf(KINDOF_HARVESTER) && o->isKindOf(KINDOF_CAN_ATTACK) && !o->isContained() &&
+	       player->getRelationship(o->getTeam()) == ENEMIES && maverickKnowsAbout(o, player->getPlayerIndex()) &&
+	       maverickGroundReach(o) > 0.0f && topSpeed(o) > 0.0f;
+}
+const Real groupValue = 1500.0f, nearby = 300.0f, groupRadius = 350.0f;
+
+void scanArmy(Player *player, std::vector<ArmyMember> &army)
+{
+	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+	{
+		if (o->getControllingPlayer() != player || o->isEffectivelyDead() || o->isContained() || !o->getAI() ||
+		    !o->isKindOf(KINDOF_CAN_ATTACK) || o->isKindOf(KINDOF_STRUCTURE) || o->isKindOf(KINDOF_AIRCRAFT) ||
+		    o->isKindOf(KINDOF_DOZER) || o->isKindOf(KINDOF_HARVESTER) || o->isKindOf(KINDOF_DRONE) ||
+		    o->isKindOf(KINDOF_PROJECTILE) || maverickIsBound(o) || maverickGroundReach(o) <= 0.0f)
+			continue;
+		const ArmyMember m = { o, Real(o->getTemplate()->calcCostToBuild(player)), -1.0f };
+		army.push_back(m);
+	}
+}
+
+Real friendsNear(const std::vector<ArmyMember> &army, const Object *unit, Real radius)
+{
+	Real friends = 0.0f;
+	for (const ArmyMember &f : army)
+		if (f.unit != unit && wingDist(*f.unit->getPosition(), *unit->getPosition()) <= sqr(radius))
+			friends += f.value;
+	return friends;
+}
+
+// The nearest unit within reach with a group of the army around it, nearer to `home` than the unit is.
+Object *groupBehind(std::vector<ArmyMember> &army, const Object *unit, const Coord3D &home, Real within)
+{
+	const Coord3D &at = *unit->getPosition();
+	const Real mine = wingDist(at, home);
+	Object *anchor = nullptr;
+	Real anchorSqr = sqr(within);
+	for (ArmyMember &a : army)
+	{
+		if (a.unit == unit)
+			continue;
+		const Real d = wingDist(*a.unit->getPosition(), at);
+		if (d >= anchorSqr || wingDist(*a.unit->getPosition(), home) >= mine)
+			continue;
+		if (a.group < 0.0f)
+		{
+			a.group = a.value;
+			for (const ArmyMember &b : army)
+				if (b.unit != a.unit && b.unit != unit && wingDist(*b.unit->getPosition(), *a.unit->getPosition()) <= sqr(groupRadius))
+					a.group += b.value;
+		}
+		if (a.group >= groupValue)
+		{
+			anchor = a.unit;
+			anchorSqr = d;
+		}
+	}
+	return anchor;
+}
+}
+
+// Traces only: a repair trip that starts now (no trip order for the unit in the last 20 s), with what was around it:
+// the groups of ours, the enemy units near the way home that we know of and those we do not, and their speeds.
+
+void AIPlayer::traceRepairTrip(Object *unit, const Coord3D &dest)
+{
+	const UnsignedInt now = TheGameLogic->getFrame();
+	std::map<ObjectID, UnsignedInt>::iterator seen = m_repairTripSeen.find(unit->getID());
+	const Bool fresh = seen == m_repairTripSeen.end() || now > seen->second + 20u * LOGICFRAMES_PER_SECOND;
+	m_repairTripSeen[unit->getID()] = now;
+	if (!fresh)
+		return;
+	const Coord3D &at = *unit->getPosition();
+	const Int me = m_player->getPlayerIndex();
+	const Real way = sqrtf(wingDist(at, dest));
+	const Real look = min(way, 1200.0f);
+	Coord3D dir = { dest.x - at.x, dest.y - at.y, 0.0f };
+	dir.x /= max(way, 1.0f);
+	dir.y /= max(way, 1.0f);
+	Real knownValue = 0.0f, hiddenValue = 0.0f, knownFastest = 0.0f, hiddenFastest = 0.0f, nearestKnown = -1.0f, nearestHidden = -1.0f;
+	Int known = 0, hidden = 0;
+	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+	{
+		if (o->isEffectivelyDead() || o->isKindOf(KINDOF_STRUCTURE) || o->isKindOf(KINDOF_AIRCRAFT) ||
+		    o->isKindOf(KINDOF_DOZER) || o->isKindOf(KINDOF_HARVESTER) || !o->isKindOf(KINDOF_CAN_ATTACK) ||
+		    o->isContained() || m_player->getRelationship(o->getTeam()) != ENEMIES || maverickGroundReach(o) <= 0.0f)
+			continue;
+		const Coord3D &p = *o->getPosition();
+		const Real along = max(0.0f, min(look, (p.x - at.x) * dir.x + (p.y - at.y) * dir.y));
+		const Real dx = at.x + dir.x * along - p.x, dy = at.y + dir.y * along - p.y;
+		if (sqr(dx) + sqr(dy) > sqr(maverickGroundReach(o) + 400.0f))
+			continue;
+		const Real value = Real(o->getTemplate()->calcCostToBuild(o->getControllingPlayer()));
+		const Real d = sqrtf(wingDist(p, at));
+		if (maverickKnowsAbout(o, me))
+		{
+			++known; knownValue += value; knownFastest = max(knownFastest, topSpeed(o));
+			nearestKnown = nearestKnown < 0.0f ? d : min(nearestKnown, d);
+		}
+		else
+		{
+			++hidden; hiddenValue += value; hiddenFastest = max(hiddenFastest, topSpeed(o));
+			nearestHidden = nearestHidden < 0.0f ? d : min(nearestHidden, d);
+		}
+	}
+	std::vector<ArmyMember> army;
+	scanArmy(m_player, army);
+	const Real friends = friendsNear(army, unit, nearby);
+	const Object *behind = groupBehind(army, unit, dest, 3000.0f);
+	Real anyGroup = -1.0f;
+	for (ArmyMember &a : army)
+	{
+		if (a.unit == unit)
+			continue;
+		if (a.group < 0.0f)
+		{
+			a.group = a.value;
+			for (const ArmyMember &b : army)
+				if (b.unit != a.unit && b.unit != unit && wingDist(*b.unit->getPosition(), *a.unit->getPosition()) <= sqr(groupRadius))
+					a.group += b.value;
+		}
+		if (a.group >= groupValue)
+		{
+			const Real d = sqrtf(wingDist(*a.unit->getPosition(), at));
+			anyGroup = anyGroup < 0.0f ? d : min(anyGroup, d);
+		}
+	}
+	const BodyModuleInterface *body = unit->getBodyModule();
+	printf("GX_REPAIR_TRIP %u %d %d %s hp=%.2f at=%.0f,%.0f way=%.0f speed=%.1f friends=%.0f behind=%.0f group=%.0f "
+	       "known=%d,%.0f,%.1f,%.0f hidden=%d,%.0f,%.1f,%.0f\n", now, me, int(unit->getID()), unit->getTemplate()->getName().str(),
+	       body && body->getMaxHealth() > 0.0f ? body->getHealth() / body->getMaxHealth() : 1.0f, at.x, at.y, way, topSpeed(unit),
+	       friends, behind ? sqrtf(wingDist(*behind->getPosition(), at)) : -1.0f, anyGroup,
+	       known, knownValue, knownFastest, nearestKnown, hidden, hiddenValue, hiddenFastest, nearestHidden);
 }

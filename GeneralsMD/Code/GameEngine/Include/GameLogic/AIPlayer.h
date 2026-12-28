@@ -717,6 +717,8 @@ protected:
 public:
 	Bool isIncomeRaider(ObjectID id) const;
 protected:
+	void traceRepairTrip(Object *unit, const Coord3D &dest);
+	std::map<ObjectID, UnsignedInt> m_repairTripSeen;	///< not saved, traces only: last frame a unit was sent for repairs
 	struct WorkerAway { UnsignedInt threatened; Coord3D spot; ObjectID threats[3]; };
 	std::map<ObjectID, WorkerAway> m_workersAway;	///< not saved: workers moved out of a threat: when last threatened, where they worked
 	void rememberHit(const Object *target, ObjectID attacker);
