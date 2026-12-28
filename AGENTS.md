@@ -168,6 +168,21 @@ Janis explicitly requested no backporting to base Generals (21/12/2026). Do not 
 - **Windows executable icons (.ico)**: Windows builds embed `Generals/Code/Main/Generals.ico` and `GeneralsMD/Code/Main/Generals.ico` via `RTS.RC`. If source PNG icon assets (`assets/generalsx_icon.png` or `assets/generalsx-zh_icon.png`) are updated, regenerate the multi-resolution `.ico` files (sizes 16, 24, 32, 48, 64, 128, 256) to keep Windows executables in sync.
 
 ## Testing & Validation
+### Automatic tests
+`.github/workflows/tests.yml` runs on every push to main and every pull request, and a release only comes out when the same Windows build and tests pass:
+- `Tests/Google` (GoogleTest, `RTS_BUILD_OPTION_TESTS=ON`): game code that works without the original game files, e.g. updater, lobby, saved matches, AI rule numbers.
+- `scripts/qa/test_*.py`: the QA and release scripts.
+- The finished Windows zip is unpacked with the updater of the game.
+
+Add a test there for every bug that players reported, one that fails without the fix.
+
+### Before a release
+The original game files are not on GitHub, so play the rest on a PC that has them (no windows, one match after another):
+```bash
+python scripts/qa/release_check.py --exe <folder of the new build>/GeneralsXZH.exe --released-exe <folder of the last release>/GeneralsXZH.exe --asset-path <Zero Hour folder> --out <empty folder>
+```
+It checks No Rush, the bases at the start, that a match plays the same twice, saving and continuing a network match, and old replays. A new feature of the match belongs there.
+
 ### Smoke test
 ```bash
 ./scripts/qa/smoke/docker-smoke-test-zh.sh linux64-deploy

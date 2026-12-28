@@ -185,6 +185,9 @@ void AIPlayer::handleGarrisons()
 		Int slot;
 		if (garrisonClearer(o, &slot))
 		{
+			if (TheGameLogic->followsAIRules(AI_RULES_CAPTURERS_SKIP_GARRISONS) &&
+			    (isOilCapturer(o->getID()) || activeCaptureTarget(o) != INVALID_ID))
+				continue;
 			if (ai->getCurrentVictim() == garrison || clearing[nearest] >= 2 || (!ai->isIdle() && ai->getCurrentVictim()) ||
 			    o->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, garrison, CMD_FROM_AI) < ATTACKRESULT_POSSIBLE_AFTER_MOVING)
 				continue;

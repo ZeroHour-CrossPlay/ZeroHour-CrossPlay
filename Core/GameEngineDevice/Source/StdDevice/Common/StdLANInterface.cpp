@@ -28,6 +28,7 @@
 
 #include "StdDevice/Common/StdLANInterface.h"
 #include "Common/Debug.h"
+#include "GameClient/ClientInstance.h"
 #if defined(__EMSCRIPTEN__)
 #include "GameNetwork/udp.h"
 #endif
@@ -471,6 +472,9 @@ Int LANInterfaceDevice::getSubnetBroadcastAddresses(UnsignedInt localIP, Unsigne
 // GeneralsX @bugfix Mr. Meesseeks 29/09/2026 Bridge isLocalHostAddress to StdLANInterface on POSIX.
 Bool LANInterfaceDevice::isLocalHostAddress(UnsignedInt ip)
 {
+	// GeneralsX @bugfix TigerWare 28/12/2026 Several games on one PC each have their own address.
+	if (rts::ClientInstance::isMultiInstance())
+		return FALSE;
 	return StdLANInterface::isLocalHostAddress(ip);
 }
 
