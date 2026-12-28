@@ -10,4 +10,9 @@ FetchContent_Declare(
     GIT_TAG        063de7e9578f82b369302001269680b4b1553359 # 1.18.0
 )
 
+# The game replaces operator new, so memory must not cross into a DLL. SDL3_image turns BUILD_SHARED_LIBS on in the cache.
+set(_googletest_shared_libs ${BUILD_SHARED_LIBS})
+set(BUILD_SHARED_LIBS OFF)
 FetchContent_MakeAvailable(googletest)
+set(BUILD_SHARED_LIBS ${_googletest_shared_libs})
+unset(_googletest_shared_libs)

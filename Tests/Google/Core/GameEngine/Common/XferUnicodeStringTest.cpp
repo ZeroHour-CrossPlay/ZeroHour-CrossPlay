@@ -125,7 +125,7 @@ protected:
 
 TEST_F(XferUnicodeStringTest, WritesTwoBytesPerCharacter)
 {
-	const std::vector<UnsignedByte> bytes = writeString(UnicodeString(L"Début"));
+	const std::vector<UnsignedByte> bytes = writeString(UnicodeString(L"D\u00E9but"));
 
 	// one length byte, then one 2 byte code unit per character
 	ASSERT_EQ(bytes.size(), 1u + 2u * 5u);
@@ -137,9 +137,9 @@ TEST_F(XferUnicodeStringTest, WritesTwoBytesPerCharacter)
 
 TEST_F(XferUnicodeStringTest, ReadsBackWhatItWrote)
 {
-	writeString(UnicodeString(L"Début de mission : USA 2"));
+	writeString(UnicodeString(L"D\u00E9but de mission : USA 2"));
 
-	EXPECT_STREQ(readString().str(), L"Début de mission : USA 2");
+	EXPECT_STREQ(readString().str(), L"D\u00E9but de mission : USA 2");
 }
 
 TEST_F(XferUnicodeStringTest, LeavesTheFilePositionOnTheNextValue)
@@ -149,7 +149,7 @@ TEST_F(XferUnicodeStringTest, LeavesTheFilePositionOnTheNextValue)
 	{
 		XferSave xfer;
 		xfer.open(AsciiString(m_path.c_str()));
-		UnicodeString text(L"Début");
+		UnicodeString text(L"D\u00E9but");
 		xfer.xferUnicodeString(&text);
 		AsciiString mapLabel("MD_USA01.map");
 		xfer.xferAsciiString(&mapLabel);
@@ -164,7 +164,7 @@ TEST_F(XferUnicodeStringTest, LeavesTheFilePositionOnTheNextValue)
 	xfer.xferAsciiString(&mapLabel);
 	xfer.close();
 
-	EXPECT_STREQ(text.str(), L"Début");
+	EXPECT_STREQ(text.str(), L"D\u00E9but");
 	EXPECT_STREQ(mapLabel.str(), "MD_USA01.map");
 }
 
@@ -281,7 +281,7 @@ TEST_F(XferUnicodeStringTest, ReadsLegacyUtf32SaveAndPreservesStreamPosition)
 	xfer.xferAsciiString(&mapLabel);
 	xfer.close();
 
-	EXPECT_STREQ(text.str(), L"Début");
+	EXPECT_STREQ(text.str(), L"D\u00E9but");
 	EXPECT_STREQ(mapLabel.str(), "MD_USA05.map");
 }
 
