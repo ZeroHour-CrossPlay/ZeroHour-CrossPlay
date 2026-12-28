@@ -5,7 +5,8 @@ if(SAGE_USE_MINIAUDIO OR SAGE_USE_OPENAL)
 endif()
 
 # Every test runs in a process of its own, so that a test that hangs is named and doesn't keep the others from running.
-include(GoogleTest)
+# The full path, because Windows takes cmake/googletest.cmake of this project for the same name.
+include(${CMAKE_ROOT}/Modules/GoogleTest.cmake)
 function(rts_discover_tests target)
     gtest_discover_tests(${target}
         TEST_PREFIX "${target}."
