@@ -18,6 +18,7 @@
 #if defined(SAGE_USE_NGMP)
 #include "GameNetwork/GeneralsOnline/HostedSlots.h"
 #include "GameNetwork/GeneralsOnline/LobbyUpdates.h"
+#include "GameNetwork/GeneralsOnline/PostedSlotStates.h"
 #endif
 
 namespace
@@ -324,6 +325,28 @@ TEST(OnlineLobby, KickRemovesThePlayerBeforeTheSlotChanges)
 	ASSERT_EQ(updates.size(), 2u);
 	EXPECT_EQ(updates[0], nlohmann::json({ { "field", 11 }, { "userid", 1234567890123 } }));
 	EXPECT_EQ(updates[1], nlohmann::json({ { "field", 12 }, { "slot_index", 3 }, { "slot_state", 7 } }));
+}
+
+TEST(OnlineLobby, OldAnswersOfTheServerDontUndoASlotChange)
+{
+	using std::chrono::seconds;
+	const PostedSlotStates::Time start{ seconds(100) };
+	PostedSlotStates posted;
+	EXPECT_FALSE(posted.isOutdated(1, SLOT_EASY_AI, -1, start));
+
+	posted.post(1, SLOT_RUSH_AI, -1, start);
+	EXPECT_TRUE(posted.isOutdated(1, SLOT_EASY_AI, -1, start + seconds(1)));
+	EXPECT_FALSE(posted.isOutdated(2, SLOT_EASY_AI, -1, start + seconds(1))) << "another slot";
+	EXPECT_FALSE(posted.isOutdated(1, SLOT_RUSH_AI, -1, start + seconds(2))) << "confirmed";
+	EXPECT_TRUE(posted.isOutdated(1, SLOT_EASY_AI, -1, start + seconds(3))) << "an older answer that arrives later";
+	EXPECT_FALSE(posted.isOutdated(1, SLOT_EASY_AI, -1, start + seconds(5)));
+
+	posted.post(1, SLOT_MAVERICK_AI, -1, start);
+	EXPECT_FALSE(posted.isOutdated(1, SLOT_EASY_AI, -1, start + seconds(11))) << "the server refuses the change";
+
+	posted.post(1, SLOT_OPEN, 42, start);
+	EXPECT_TRUE(posted.isOutdated(1, SLOT_PLAYER, 42, start + seconds(1))) << "the kicked player";
+	EXPECT_FALSE(posted.isOutdated(1, SLOT_PLAYER, 43, start + seconds(1))) << "somebody joined";
 }
 
 TEST(OnlineLobby, RemembersTheLastHostedPlayers)

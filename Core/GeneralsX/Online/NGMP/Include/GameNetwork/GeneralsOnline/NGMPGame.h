@@ -4,6 +4,7 @@
 #include "Common/LobbyTransfer.h"
 #include "GameNetwork/GameInfo.h"
 #include "GameNetwork/GeneralsOnline/HostedSlots.h"
+#include "GameNetwork/GeneralsOnline/PostedSlotStates.h"
 #include "GameNetwork/GeneralsOnline/NGMP_types.h"
 
 #if defined(min)
@@ -107,6 +108,7 @@ private:
 	void restoreHostSettings();
 	AsciiString m_postedMap;
 	std::chrono::steady_clock::time_point m_postedMapExpiry;
+	PostedSlotStates m_postedSlotStates;
 	void applyLobbyMap(LobbyEntry& lobby);
 	AISettings getAISettings() const;
 	Bool applyAISettings(const uint8_t *teams, Bool &changed);
@@ -164,6 +166,7 @@ public:
 
 	void SyncWithLobby(LobbyEntry& lobby);
 	void notePostedMap(const AsciiString &map);
+	void notePostedSlotState(Int slot, Int state, int64_t kickedUserID = -1);
 	void UpdateSlotsFromCurrentLobby();
 
 	// Copies the selected map or save to the players that do not have it. The menu of the lobby calls this in every update.

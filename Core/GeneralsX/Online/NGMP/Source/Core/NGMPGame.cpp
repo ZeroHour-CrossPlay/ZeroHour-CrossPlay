@@ -116,6 +116,11 @@ void NGMPGame::notePostedMap(const AsciiString &map)
 	m_postedMapExpiry = std::chrono::steady_clock::now() + std::chrono::seconds(10);
 }
 
+void NGMPGame::notePostedSlotState(Int slot, Int state, int64_t kickedUserID)
+{
+	m_postedSlotStates.post(slot, state, kickedUserID, std::chrono::steady_clock::now());
+}
+
 void NGMPGame::applyLobbyMap(LobbyEntry& lobby)
 {
 	if (TheMapCache)
@@ -233,6 +238,8 @@ void NGMPGame::UpdateSlotsFromCurrentLobby()
 	for (Int i = 0; i < MAX_SLOTS; ++i)
 	{
 		LobbyMemberEntry pLobbyMember = pLobbyInterface->GetRoomMemberFromIndex(i);
+		if (amIHost() && m_postedSlotStates.isOutdated(i, pLobbyMember.m_SlotState, pLobbyMember.user_id, std::chrono::steady_clock::now()))
+			continue;
 
 		int playerTemplate = -1;
 		if (pLobbyMember.side == -1)
