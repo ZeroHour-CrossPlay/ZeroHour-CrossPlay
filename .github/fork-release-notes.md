@@ -5,6 +5,7 @@ Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/
 ## New in 1.6.26
 
 - No Rush also stops Hijackers, Saboteurs and car bombs. Before, a Hijacker could steal vehicles in a protected base.
+- Windows: the update inside the game no longer fails at some versions while unpacking.
 
 ## Good to know
 

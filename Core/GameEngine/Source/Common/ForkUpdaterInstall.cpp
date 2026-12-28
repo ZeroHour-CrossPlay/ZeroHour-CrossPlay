@@ -215,6 +215,9 @@ bool extractEntry(FILE *zip, uint32_t localOffset, uint16_t method, uint32_t pac
 			zs.next_out = buffer.data();
 			zs.avail_out = (uInt)buffer.size();
 			zret = inflate(&zs, Z_NO_FLUSH);
+			// The last call filled the buffer exactly and used up the input: not an error, read on.
+			if (zret == Z_BUF_ERROR && zs.avail_in == 0)
+				break;
 			if (zret != Z_OK && zret != Z_STREAM_END)
 			{
 				ok = false;
