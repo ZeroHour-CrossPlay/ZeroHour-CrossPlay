@@ -102,6 +102,14 @@ def without_cheats(data, players):
     return data[:match.start(1)] + b":".join(seats) + data[match.end(1):]
 
 
+def with_no_rush(data, minutes):
+    """Protects the bases for the first 5, 10, 15 or 20 minutes."""
+    if minutes not in (5, 10, 15, 20):
+        raise ValueError("No Rush lasts 5, 10, 15 or 20 minutes")
+    data = re.sub(rb"(?<![A-Z])NR=\d+;", b"", data, count=1)
+    return re.sub(rb"(?<![A-Z])S=", b"NR=%d;S=" % minutes, data, count=1)
+
+
 def with_rules(data, rules):
     return re.sub(rb"GX=\d+;", b"GX=%d;" % rules, data, count=1)
 

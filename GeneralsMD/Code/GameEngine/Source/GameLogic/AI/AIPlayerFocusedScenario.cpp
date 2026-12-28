@@ -75,7 +75,8 @@ Bool AIPlayer::runFocusedScenario()
 	const Bool demo = strcmp(mode, "demo") == 0 || salvage;
 	const Bool oil = strcmp(mode, "oil") == 0;
 	const Bool hijackDetector = strcmp(mode, "hijack-detector") == 0;
-	const Bool hijack = strcmp(mode, "hijack") == 0 || hijackDetector;
+	const Bool hijackInBase = strcmp(mode, "hijack-base") == 0;
+	const Bool hijack = strcmp(mode, "hijack") == 0 || hijackDetector || hijackInBase;
 	if (!buster && !bus && !demo && !oil && !hijack) return FALSE;
 	if (!m_player->getSide().startsWith(buster ? "America" : oil ? "China" : "GLA")) return TRUE;
 	Player *enemy = nullptr;
@@ -141,7 +142,9 @@ Bool AIPlayer::runFocusedScenario()
 		if (!maverickStartPositionLoc(enemy->getMpStartIndex(),&other)) return TRUE;
 		const Real length=max(1.0f,WWMath::Sqrtf(wingDist(s.home,other)));
 		const Real dx=(other.x-s.home.x)/length,dy=(other.y-s.home.y)/length;
-		const Coord3D at=ground({s.home.x+dx*850.0f,s.home.y+dy*850.0f,0});
+		// GeneralsX @feature TigerWare 28/12/2026 Next to the enemy's start position, where No Rush protects the Dozer.
+		const Real start=hijackInBase?length-150.0f:850.0f;
+		const Coord3D at=ground({s.home.x+dx*start,s.home.y+dy*start,0});
 		auto offset = [&](Real forward,Real lateral) {
 			return ground({at.x+dx*forward-dy*lateral,at.y+dy*forward+dx*lateral,0});
 		};
@@ -217,7 +220,12 @@ Bool AIPlayer::runFocusedScenario()
 		}
 		if (hijackDetector && tick==30)
 			printf("GX_QA_HIJACK_DEFENSE_POWER %u %d %d %d %d\n",now,me,trial,int(enemy->getEnergy()->getProduction()),int(enemy->getEnergy()->getConsumption()));
-		if (alive && targetAlive && !captured && tick%30==15) doOpeningHijack(thief);
+		if (alive && targetAlive && !captured && tick%30==15)
+		{
+			// The AI keeps out of a protected base by itself. Here a player gives the order.
+			if (hijackInBase) thief->getAI()->aiEnter(dozer,CMD_FROM_PLAYER);
+			else doOpeningHijack(thief);
+		}
 		if ((tick%15==10 || tick==lastTick) && targetAlive)
 		{
 			AIUpdateInterface *ai=alive?thief->getAI():nullptr;

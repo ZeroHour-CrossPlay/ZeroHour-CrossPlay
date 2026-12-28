@@ -16,6 +16,7 @@ import statistics
 import subprocess
 import time
 
+from ai_match import with_no_rush
 from run_ai_suite import synthetic, sha256
 from run_ai_1v1 import completion
 
@@ -335,7 +336,7 @@ def summary_hijack(cases):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("scenario", choices=["buster", "buster-split", "buster-confirm", "buster-adaptive", "buster-preferred-stage", "bus", "demo", "demo-salvage", "oil", "hijack", "hijack-detector"])
+    p.add_argument("scenario", choices=["buster", "buster-split", "buster-confirm", "buster-adaptive", "buster-preferred-stage", "bus", "demo", "demo-salvage", "oil", "hijack", "hijack-base", "hijack-detector"])
     p.add_argument("--exe", required=True, type=Path)
     p.add_argument("--asset-path", required=True, type=Path)
     p.add_argument("--out", required=True, type=Path)
@@ -346,7 +347,11 @@ def main():
     p.add_argument("--timeout", type=int, default=600)
     p.add_argument("--require-success", action="store_true", help="For demo fixtures, fail unless actual source-linked objectives succeed")
     p.add_argument("--min-capture-rate", type=float, help="Fail hijack matrix if actual capture fraction is below this value (0..1)")
+    p.add_argument("--max-captures", type=int, help="Fail the hijack scenarios if more vehicles are captured")
+    p.add_argument("--no-rush", type=int, choices=(5, 10, 15, 20), help="Protect the bases for the first minutes")
     args = p.parse_args()
+    if args.max_captures is not None and not args.scenario.startswith("hijack"):
+        p.error("--max-captures requires a hijack scenario")
     if args.min_capture_rate is not None and (not args.scenario.startswith("hijack") or not 0 <= args.min_capture_rate <= 1):
         p.error("--min-capture-rate requires hijack and a value from 0 to 1")
     out = args.out.resolve()
@@ -355,7 +360,8 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     frames = args.frames or (81100 if args.scenario.startswith("buster") else 5400 if args.scenario.startswith("demo") else 2000 if args.scenario == "oil" else 22050 if args.scenario == "hijack-detector" else 72090 if args.scenario.startswith("hijack") else 3600)
     replay = out / "scenario.rep"
-    replay.write_bytes(synthetic(args.fixture.read_bytes(), args.rules, frames, seed=args.seed if args.seed is not None else (31415928 if args.scenario.startswith("demo") else None)))
+    data = synthetic(args.fixture.read_bytes(), args.rules, frames, seed=args.seed if args.seed is not None else (31415928 if args.scenario.startswith("demo") else None))
+    replay.write_bytes(with_no_rush(data, args.no_rush) if args.no_rush else data)
     log, err = out/"scenario.log", out/"scenario.err"
     exe = args.exe.resolve()
     cmd = [str(exe), "-headless", "-aiTrace", "-aiTraceDamage", "-assetPath", str(args.asset_path.resolve()), "-replay", str(replay)]
@@ -407,6 +413,8 @@ def main():
     (out/"summary.md").write_text(report+"\n", encoding="utf8")
     capture_gate_failed = (args.min_capture_rate is not None and
                            (not completed or sum(c["success"] for c in completed) / len(completed) < args.min_capture_rate))
+    if args.max_captures is not None and sum(c["actual_capture"] for c in data) > args.max_captures:
+        capture_gate_failed = True
     return int(not complete or not scenario_complete or bool(manifest["errors"]) or capture_gate_failed or
                (args.require_success and (args.scenario.startswith("demo") or args.scenario == "oil") and not data["objective_success"]))
 
