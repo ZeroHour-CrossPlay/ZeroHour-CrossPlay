@@ -18,6 +18,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <cinttypes>
+#include <deque>
+#include <mutex>
 #include <thread>
 #include <curl/curl.h>
 #include "Platform/PlatformCurl.h"
@@ -1171,10 +1173,9 @@ void NGMP_OnlineServicesManager::requestLobbyDetailsForGeneration(int64_t target
     }).detach();
 }
 
-static void postLobbyUpdate(const std::string& authToken, int64_t lobbyId, const json& payload) {
-    CURL* curl = curl_easy_init();
-    if (!curl) return;
-
+// Sets every option again, so one handle can send several updates over the same connection. No curl_easy_reset: that would
+// drop the certificates of PlatformCurl.h.
+static void postLobbyUpdate(CURL* curl, const std::string& authToken, int64_t lobbyId, const json& payload) {
     std::string url = NGMP::GetAPIEndpoint(("Lobby/" + std::to_string(lobbyId)).c_str());
     std::string payloadStr = payload.dump(-1, ' ', false, json::error_handler_t::replace);
     NGMP::Internal::CurlResponse response;
@@ -1196,7 +1197,6 @@ static void postLobbyUpdate(const std::string& authToken, int64_t lobbyId, const
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &httpCode);
 
     curl_slist_free_all(headers);
-    curl_easy_cleanup(curl);
 
     if (res != CURLE_OK || (httpCode != 200 && httpCode != 204)) {
         fprintf(stderr, "[NGMP] Lobby POST update failed (field=%d, curl=%d, http=%ld, resp=%s)\n",
@@ -1205,13 +1205,38 @@ static void postLobbyUpdate(const std::string& authToken, int64_t lobbyId, const
     }
 }
 
-// The server handles them in this order.
+// GeneralsX @bugfix TigerWare 28/12/2026 One thread sends all updates in order. With a thread each, two quick changes could
+// overtake each other, and every one of them needed a new connection.
 static void sendLobbyPostUpdates(const std::string& authToken, int64_t lobbyId, const std::vector<json>& payloads) {
     if (lobbyId < 0 || authToken.empty()) return;
 
-    std::thread([authToken, lobbyId, payloads]() {
-        for (const json& payload : payloads)
-            postLobbyUpdate(authToken, lobbyId, payload);
+    struct Update { std::string authToken; int64_t lobbyId; json payload; };
+    struct Queue { std::mutex mutex; std::deque<Update> updates; bool isSending = false; };
+    static Queue& queue = *new Queue; // Never deleted, because the thread can outlive the static objects.
+
+    std::lock_guard<std::mutex> lock(queue.mutex);
+    for (const json& payload : payloads)
+        queue.updates.push_back({authToken, lobbyId, payload});
+    if (queue.isSending) return;
+    queue.isSending = true;
+    std::thread([]() {
+        CURL* curl = curl_easy_init();
+        for (;;) {
+            Update update;
+            {
+                std::lock_guard<std::mutex> lock(queue.mutex);
+                if (queue.updates.empty()) {
+                    queue.isSending = false;
+                    break;
+                }
+                update = std::move(queue.updates.front());
+                queue.updates.pop_front();
+            }
+            if (curl)
+                postLobbyUpdate(curl, update.authToken, update.lobbyId, update.payload);
+        }
+        if (curl)
+            curl_easy_cleanup(curl);
     }).detach();
 }
 
