@@ -74,6 +74,7 @@ public:
 	void clearCommandsExceptFrom( Int playerIndex );
 
 	void setQuitting();
+	void shortenQuitFlush();
 	Bool isQuitting() { return m_isQuitting; }
 
 #if defined(RTS_DEBUG)
@@ -89,6 +90,7 @@ protected:
 
 	Bool m_isQuitting;
 	UnsignedInt m_quitTime;
+	UnsignedInt m_quitFlushTime;
 
 	Transport *m_transport;
 	User *m_user;

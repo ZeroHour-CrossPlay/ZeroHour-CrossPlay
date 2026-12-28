@@ -30,6 +30,7 @@
 #include "GameLogic/GameLogic.h"
 
 enum { MaxQuitFlushTime = 30000 }; // wait this many milliseconds at most to retry things before quitting
+enum { MaxDepartedFlushTime = 5000 }; // the same for a player who left before us
 
 /**
  * The constructor.
@@ -43,6 +44,7 @@ Connection::Connection() {
 	m_frameGrouping = 1;
 	m_isQuitting = false;
 	m_quitTime = 0;
+	m_quitFlushTime = MaxQuitFlushTime;
 }
 
 /**
@@ -80,6 +82,7 @@ void Connection::init() {
 	m_frameAckMs = 0;
 	m_isQuitting = FALSE;
 	m_quitTime = 0;
+	m_quitFlushTime = MaxQuitFlushTime;
 }
 
 /**
@@ -216,6 +219,11 @@ void Connection::setQuitting()
 	DEBUG_LOG(("Connection::setQuitting() at time %d", m_quitTime));
 }
 
+void Connection::shortenQuitFlush()
+{
+	m_quitFlushTime = MaxDepartedFlushTime;
+}
+
 // GeneralsX @bugfix Codex 24/11/2026 Recover an isolated hole in the reliable frame stream before lockstep exhausts its buffer.
 Bool Connection::shouldSend(const NetCommandRef *ref, UnsignedInt now) const
 {
@@ -262,7 +270,7 @@ UnsignedInt Connection::sendDueCommands(time_t curtime) {
 	Bool couldQueue = TRUE;
 
 	// Do this check first, since it's an important fail-safe
-	if (m_isQuitting && curtime > m_quitTime + MaxQuitFlushTime)
+	if (m_isQuitting && curtime > m_quitTime + m_quitFlushTime)
 	{
 		DEBUG_LOG(("Timed out a quitting connection.  Deleting all %d messages", m_netCommandList->length()));
 		m_netCommandList->reset();

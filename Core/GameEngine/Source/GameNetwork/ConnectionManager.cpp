@@ -1162,7 +1162,11 @@ PlayerLeaveCode ConnectionManager::processPlayerLeave(NetPlayerLeaveCommandMsg *
 			if (m_connections[i])
 			{
 				m_connections[i]->clearCommandsExceptFrom(m_localSlot);
-				m_connections[i]->setQuitting();
+				// GeneralsX @bugfix Bluejanis 27/12/2026 A player who left before us may never confirm, which kept us in the match for up to 30 seconds.
+				if (m_connections[i]->isQuitting())
+					m_connections[i]->shortenQuitFlush();
+				else
+					m_connections[i]->setQuitting();
 			}
 		}
 	}

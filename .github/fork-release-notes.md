@@ -6,6 +6,7 @@ Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/
 
 - Online: the host kicks a player by changing their slot to open, closed or an AI. This no longer worked since September. The player sees that they were kicked.
 - Windows, Mac and Linux: if your version is too old to play online, the game offers the update right there, shows the progress and restarts by itself.
+- Exit works right after surrendering. Before, the defeat message closed the menu, or the game kept running for up to 30 seconds when another player had already left.
 
 ## Good to know
 
