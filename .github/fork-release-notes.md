@@ -7,6 +7,7 @@ Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/
 - No Rush also stops Hijackers, Saboteurs and car bombs. Before, a Hijacker could steal vehicles in a protected base.
 - AI soldiers on their way to an oil derrick no longer turn back again and again to attack occupied buildings.
 - Online: after changing the map, a start position selected before could leave you without a Command Center.
+- Switching to a smaller map removes the AI players that no longer fit. Human players stay.
 - Windows: the update inside the game no longer fails at some versions while unpacking.
 - The update window says when the game unpacks the update and restarts, and why an update failed.
 

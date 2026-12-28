@@ -536,8 +536,11 @@ WindowMsgHandledType WOLMapSelectMenuSystem( GameWindow *window, UnsignedInt msg
 						bOfficialMap = md->m_isOfficial;
 					}
 
+					Bool wasAI[MAX_SLOTS] = {};
 					if (TheNGMPGame)
 					{
+						for (Int i = 0; i < MAX_SLOTS; ++i)
+							wasAI[i] = TheNGMPGame->getSlot(i)->isAI();
 						TheNGMPGame->adjustSlotsForMap();
 						TheNGMPGame->resetAccepted();
 						TheNGMPGame->resetStartSpots();
@@ -558,9 +561,16 @@ WindowMsgHandledType WOLMapSelectMenuSystem( GameWindow *window, UnsignedInt msg
 					{
 						AsciiString mapPathToSend = (TheGameSpyInfo && TheGameSpyInfo->getCurrentStagingRoom()) ? TheGameSpyInfo->getCurrentStagingRoom()->getMap() : (TheNGMPGame ? TheNGMPGame->getMap() : asciiMap);
 						pLobbyInterface->UpdateCurrentLobby_Map(strMapName, mapPathToSend, bOfficialMap, newMaxPlayers);
-						// Otherwise the lobby brings back the start spots of the old map.
+						// Otherwise the lobby brings back the start spots of the old map and the AI players that don't fit.
 						if (TheNGMPGame)
+						{
+							for (Int i = 0; i < MAX_SLOTS; ++i)
+							{
+								if (wasAI[i] && !TheNGMPGame->getSlot(i)->isAI())
+									pLobbyInterface->UpdateCurrentLobby_SetSlotState(i, TheNGMPGame->getSlot(i)->getState());
+							}
 							TheNGMPGame->sendSlotChoices();
+						}
 					}
 
 					if (WOLMapSelectLayout)
