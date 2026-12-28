@@ -445,5 +445,12 @@ enum AIRules
 	// fall. Measured with six workers: about 2,700 a minute from 0 to 30, 2,491 at 50, 2,238 at 80, 1,943 at 120. A
 	// stash now goes 15 from the pile, inside the flat range; trucks and stashes of the other sides are unchanged.
 	AI_RULES_GLA_STASH_CLOSER,
-	AI_RULES_CURRENT = AI_RULES_GLA_STASH_CLOSER
+	// GeneralsX @feature ClaudeCode 27/12/2026 Janis: winners with the Air Force general spent under 2% on Stealth
+	// Fighters, ours 4-13%; King Raptors were 21% of their first six minutes in a 1v1 against USA, 14-15% against China
+	// and GLA, 7% over the game. Winners with the Infantry general spent 15% of their opening on Minigunners and 7% over
+	// the game, ours 32-49%: their Minigunners came in Troop Crawlers, their Tank Hunters in Listening Outposts. Stealth
+	// Fighters wait for minute 10 and stop at two, King Raptors stop at two in a 1v1 against China or GLA, and
+	// Minigunners at two and one for every two Tank Hunters; a Listening Outpost or a Comanche is trained instead.
+	AI_RULES_AIR_INFANTRY_MIX,
+	AI_RULES_CURRENT = AI_RULES_AIR_INFANTRY_MIX
 };

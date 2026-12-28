@@ -471,8 +471,12 @@ Bool AISkirmishPlayer::startTraining( WorkOrder *order, Bool busyOK, AsciiString
 	if (enoughWingAA(order->m_thing) || unwantedUnit(order->m_thing))
 	{
 		order->m_numRequired = order->m_numCompleted;
+		const char *instead = nullptr;
 		if (TheGameLogic->followsAIRules(AI_RULES_SENTRY_DRONE_DETECTORS) && strstr(order->m_thing->getName().str(), "SentryDrone"))
 			queueRushUnit("VehicleHumvee");
+		else if (overArmyMix(order->m_thing, &instead) && instead && !queueRushUnit(instead) &&
+		         strstr(order->m_thing->getName().str(), "MiniGunner"))
+			queueRushUnit("InfantryTankHunter");
 		return FALSE;
 	}
 	if (preferGattling(order->m_thing))

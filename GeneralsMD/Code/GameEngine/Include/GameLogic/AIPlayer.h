@@ -345,6 +345,7 @@ protected:
 	Bool sneakTo(Object *unit, const Coord3D &to);
 	void fixUnreachableGoals();
 	Bool unwantedUnit(const ThingTemplate *unit) const;
+	Bool overArmyMix(const ThingTemplate *unit, const char **instead = nullptr) const;
 	void stalkPrize(Object *kell);
 	static Bool movesUnseen(const Object *unit);
 	void doBattlePlans();

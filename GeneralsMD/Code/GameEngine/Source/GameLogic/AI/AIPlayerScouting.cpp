@@ -99,6 +99,9 @@ Bool AIPlayer::queueMaverickDefaultTeamUnit( const ThingTemplate *tmpl, Bool isS
 		return queueRushUnit("TankGattling");
 	if (hasRadarVanOrOrder(tmpl))
 		return queueRushUnit("VehicleQuadCannon");
+	const char *instead = nullptr;
+	if (overArmyMix(tmpl, &instead))
+		return instead && queueRushUnit(instead);
 	if (unwantedUnit(tmpl))
 		return FALSE;
 	Object *factory = findMaverickUnitFactory( tmpl );

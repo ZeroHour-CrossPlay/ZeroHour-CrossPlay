@@ -336,7 +336,8 @@ void AIPlayer::wingSorties()
 		if (!orphaned && fighters + stealth + queued + queuedStealth < min(fields * 4, limit) &&
 		    cash > (saving ? 2450u : 1000u))
 		{
-			const Bool wantStealth = gla && tunnelArmy && fighters >= 4 && stealth + queuedStealth < (fighters >= 11 ? 2 : 1);
+			const Bool wantStealth = gla && tunnelArmy && fighters >= 4 && stealth + queuedStealth < (fighters >= 11 ? 2 : 1) &&
+			    !overArmyMix(stealthType);
 			if (TheGlobalData->m_aiTrace && wantStealth)
 				printf("GX_STEALTH %u %d %d\n", now, m_player->getPlayerIndex(), fighters);
 			if (!wantStealth || !queueRushUnit("JetStealthFighter"))

@@ -56,6 +56,8 @@ Bool AIPlayer::unwantedUnit(const ThingTemplate *unit) const
 {
 	if (!unit || !TheGameLogic->followsAIRules(AI_RULES_FIELD_FIXES))
 		return FALSE;
+	if (overArmyMix(unit))
+		return TRUE;
 	const Bool smartRules = TheGameLogic->followsAIRules(AI_RULES_SMART_SORTIES);
 	const Bool technical = strstr(unit->getName().str(), "Technical") != nullptr;
 	const Bool terrorist = strstr(unit->getName().str(), "Terrorist") != nullptr;

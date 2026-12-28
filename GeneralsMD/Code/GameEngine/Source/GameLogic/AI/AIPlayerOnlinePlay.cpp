@@ -495,6 +495,73 @@ Bool AIPlayer::holdDefenseForFactory(const ThingTemplate *plan) const
 
 // ---- Army mix -----------------------------------------------------------------------------------
 
+// Our living units of a type, riders included, and those of it in our production queues.
+static Int ownedAndQueued(const Player *player, const ThingTemplate *unit)
+{
+	Int count = 0;
+	for (Object *o = TheGameLogic->getFirstObject(); unit && o; o = o->getNextObject())
+	{
+		if (o->getControllingPlayer() != player || o->isEffectivelyDead())
+			continue;
+		if (o->getTemplate()->isEquivalentTo(unit))
+			++count;
+		if (const ProductionUpdateInterface *production = o->getProductionUpdateInterface())
+			count += production->countUnitTypeInQueue(unit);
+	}
+	return count;
+}
+
+// From AI_RULES_AIR_INFANTRY_MIX, a unit of the Air Force or Infantry general that the winners bought much less of
+// than we would; instead, if given, receives the end of the name of the unit to train in its place.
+Bool AIPlayer::overArmyMix(const ThingTemplate *unit, const char **instead) const
+{
+	if (instead)
+		*instead = nullptr;
+	if (!unit || !TheGameLogic->followsAIRules(AI_RULES_AIR_INFANTRY_MIX) || !(isMaverickAI() || isRushAI()) ||
+	    TheGameLogic->isInSinglePlayerGame())
+		return FALSE;
+	const AsciiString &side = m_player->getSide();
+	const char *name = unit->getName().str();
+	const UnsignedInt now = TheGameLogic->getFrame();
+	if (side == "AmericaAirForceGeneral")
+	{
+		if (strstr(name, "JetStealthFighter"))
+		{
+			if (instead)
+				*instead = "VehicleComanche";
+			return now < 600u * LOGICFRAMES_PER_SECOND || ownedAndQueued(m_player, unit) >= 2;
+		}
+		if (!strstr(name, "JetRaptor"))
+			return FALSE;
+		// A 1v1 against China or GLA: anti-air guns and few aircraft to hunt.
+		Int enemies = 0;
+		for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+		{
+			Player *other = ThePlayerList->getNthPlayer(i);
+			if (other == m_player || !other->isPlayableSide() || !other->isPlayerActive() || !other->hasAnyObjects())
+				continue;
+			const Relationship r = m_player->getRelationship(other->getDefaultTeam());
+			if (r == ALLIES || (r == ENEMIES && other->getSide().startsWith("America")))
+				return FALSE;
+			enemies += r == ENEMIES;
+		}
+		if (instead)
+			*instead = "VehicleComanche";
+		return enemies == 1 && ownedAndQueued(m_player, unit) >= 2;
+	}
+	if (side == "ChinaInfantryGeneral" && strstr(name, "InfantryMiniGunner"))
+	{
+		AsciiString hunter = unit->getName();
+		hunter.truncateBy(Int(strlen("MiniGunner")));
+		hunter.concat("TankHunter");
+		const Int hunters = ownedAndQueued(m_player, TheThingFactory->findTemplate(hunter));
+		if (instead)
+			*instead = "VehicleListeningOutpost";
+		return ownedAndQueued(m_player, unit) >= 2 + hunters / 2;
+	}
+	return FALSE;
+}
+
 Bool AIPlayer::playsOnlineArmy() const
 {
 	return TheGameLogic->followsAIRules(AI_RULES_ONLINE_ARMY) && isMaverickAI() && !isRushAI() &&
