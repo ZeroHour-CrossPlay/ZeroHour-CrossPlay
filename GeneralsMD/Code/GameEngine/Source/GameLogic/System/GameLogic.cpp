@@ -4946,7 +4946,8 @@ void GameLogic::quit(Bool toDesktop)
 	{
 		if (isInInteractiveGame())
 		{
-			if (canOpenQuitMenu())
+			// GeneralsX @bugfix Bluejanis 27/12/2026 Only closing the window asks first. A confirmed Exit must always leave.
+			if (toDesktop && canOpenQuitMenu())
 			{
 				ToggleQuitMenu();
 				return;
