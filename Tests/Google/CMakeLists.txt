@@ -4,6 +4,17 @@ if(SAGE_USE_MINIAUDIO OR SAGE_USE_OPENAL)
     set(RTS_TESTS_MILES OFF)
 endif()
 
+# Every test runs in a process of its own, so that a test that hangs is named and doesn't keep the others from running.
+include(GoogleTest)
+function(rts_discover_tests target)
+    gtest_discover_tests(${target}
+        TEST_PREFIX "${target}."
+        DISCOVERY_MODE PRE_TEST
+        DISCOVERY_TIMEOUT 60
+        PROPERTIES TIMEOUT 60
+    )
+endfunction()
+
 add_subdirectory(Dependencies)
 add_subdirectory(Core)
 
@@ -17,7 +28,7 @@ if(RTS_BUILD_ZEROHOUR)
         $<$<BOOL:${RTS_TESTS_MILES}>:z_wwaudio>
         zi_always
     )
-    add_test(NAME z_googletest COMMAND z_googletest)
+    rts_discover_tests(z_googletest)
 endif()
 
 if(RTS_BUILD_GENERALS)
@@ -28,7 +39,7 @@ if(RTS_BUILD_GENERALS)
         $<$<BOOL:${RTS_TESTS_MILES}>:g_wwaudio>
         gi_always
     )
-    add_test(NAME g_googletest COMMAND g_googletest)
+    rts_discover_tests(g_googletest)
 endif()
 
 # Standalone cross-platform graphics driver factory test (free of Windows-only WWAudio)
@@ -63,4 +74,4 @@ target_link_libraries(graphics_driver_test PRIVATE
     GTest::gtest
     GTest::gtest_main
 )
-add_test(NAME graphics_driver_test COMMAND graphics_driver_test)
+rts_discover_tests(graphics_driver_test)
