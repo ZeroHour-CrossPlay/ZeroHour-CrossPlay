@@ -27,6 +27,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 #include "Win32Device/Common/Win32LANInterface.h"
+#include "GameClient/ClientInstance.h"
 
 // GeneralsX @feature Mr. Meesseeks 17/09/2026 Windows fallback implementation of LAN interface device operations.
 // Preserves existing Windows behavior (IPEnumeration relies on gethostname/gethostbyname, LANAPI falls back to m_broadcastAddr).
@@ -93,6 +94,9 @@ Int LANInterfaceDevice::getSubnetBroadcastAddresses(UnsignedInt localIP, Unsigne
 
 Bool LANInterfaceDevice::isLocalHostAddress(UnsignedInt ip)
 {
+	// GeneralsX @bugfix TigerWare 28/12/2026 Several games on one PC each have their own address.
+	if (rts::ClientInstance::isMultiInstance())
+		return FALSE;
 	return Win32LANInterface::isLocalHostAddress(ip);
 }
 

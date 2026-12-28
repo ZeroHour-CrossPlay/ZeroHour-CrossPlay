@@ -144,12 +144,13 @@ class Check:
         return first_difference(*matches)
 
     def lan_match(self, name, map_name, frames, guest_folder, *options):
-        # Own addresses let both players run on one PC.
+        # Addresses that never leave this PC.
+        addresses = ("127.0.0.1", "127.0.0.2")
         players = []
-        for player, address, folder in (("Host", "127.0.0.1", "host"), ("Guest", "127.0.0.2", guest_folder)):
+        for player, address, folder in (("Host", addresses[0], "host"), ("Guest", addresses[1], guest_folder)):
             log = (self.out / f"{name}-{player.lower()}.log").open("w+", encoding="utf8", errors="replace")
             command = [str(self.exe), "-headless", "-assetPath", str(self.assets), "-syncTestLobby", f"{player}@{address}",
-                       "127.0.0.1", map_name, str(frames), *options]
+                       addresses[0], map_name, str(frames), *options]
             players.append((subprocess.Popen(command, cwd=self.exe.parent, stdout=log, stderr=subprocess.STDOUT,
                                              creationflags=NO_WINDOW, env=self.env(folder)), log))
         codes, texts = [], []

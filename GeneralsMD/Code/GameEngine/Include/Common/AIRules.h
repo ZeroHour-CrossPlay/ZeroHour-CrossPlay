@@ -459,5 +459,9 @@ enum AIRules
 	AI_RULES_SHIELDED_RAPTORS,
 	// GeneralsX @bugfix TigerWare 28/12/2026 No Rush also stops Hijackers, Saboteurs and car bombs in a protected base.
 	AI_RULES_NO_RUSH_HIJACK,
-	AI_RULES_CURRENT = AI_RULES_NO_RUSH_HIJACK
+	// GeneralsX @bugfix TigerWare 28/12/2026 Silent River, Toxin against Infantry: every second a Rebel on its way to an
+	// oil derrick was sent against an occupied bunker, and then back to the derrick. 93 captures were broken off, none
+	// of a derrick succeeded. Units on their way to capture something no longer clear garrisons.
+	AI_RULES_CAPTURERS_SKIP_GARRISONS,
+	AI_RULES_CURRENT = AI_RULES_CAPTURERS_SKIP_GARRISONS
 };
