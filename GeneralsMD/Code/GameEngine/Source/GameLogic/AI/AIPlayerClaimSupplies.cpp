@@ -43,6 +43,7 @@ namespace
 const Real SUPPLY_GAP_CHINA = 0.0f;
 const Real SUPPLY_GAP_GLA = 30.0f;
 const Real SUPPLY_GAP_USA = 30.0f;
+const Real SUPPLY_GAP_GLA_CLOSER = 15.0f;	// AI_RULES_GLA_STASH_CLOSER
 }
 
 // GeneralsX @feature ClaudeCode 26/12/2026 Janis: see AI_RULES_CLAIM_SUPPLIES. People who beat EA's Hard AI put
@@ -237,7 +238,8 @@ Bool AIPlayer::holdExtraFactory(const ThingTemplate *plan)
 Bool AIPlayer::supplyCenterSpot(const Object *pile, const ThingTemplate *center, Real towardBase, Bool ownBaseOnly, Coord3D *spot)
 {
 	const AsciiString &side = m_player->getSide();
-	const Real gap = side.startsWith("GLA") ? SUPPLY_GAP_GLA : (side.startsWith("China") ? SUPPLY_GAP_CHINA : SUPPLY_GAP_USA);
+	const Real glaGap = TheGameLogic->followsAIRules(AI_RULES_GLA_STASH_CLOSER) ? SUPPLY_GAP_GLA_CLOSER : SUPPLY_GAP_GLA;
+	const Real gap = side.startsWith("GLA") ? glaGap : (side.startsWith("China") ? SUPPLY_GAP_CHINA : SUPPLY_GAP_USA);
 	const Real want = pile->getGeometryInfo().getBoundingCircleRadius() + center->getTemplateGeometryInfo().getBoundingCircleRadius() + gap;
 	const Real angle = center->getPlacementViewAngle();
 	const Coord3D &at = *pile->getPosition();

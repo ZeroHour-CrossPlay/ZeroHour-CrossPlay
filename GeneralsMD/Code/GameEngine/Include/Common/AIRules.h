@@ -441,5 +441,9 @@ enum AIRules
 	// units' money). Both only in team games and against computers with bonus money: in a fair 1v1 they lost
 	// head-to-head 17:22.
 	AI_RULES_FORWARD_DEFENSES,
-	AI_RULES_CURRENT = AI_RULES_FORWARD_DEFENSES
+	// GeneralsX @feature ClaudeCode 27/12/2026 Janis: a GLA Supply Stash 30 from its pile stood where income starts to
+	// fall. Measured with six workers: about 2,700 a minute from 0 to 30, 2,491 at 50, 2,238 at 80, 1,943 at 120. A
+	// stash now goes 15 from the pile, inside the flat range; trucks and stashes of the other sides are unchanged.
+	AI_RULES_GLA_STASH_CLOSER,
+	AI_RULES_CURRENT = AI_RULES_GLA_STASH_CLOSER
 };
