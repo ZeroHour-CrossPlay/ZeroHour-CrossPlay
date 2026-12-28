@@ -185,6 +185,12 @@ Bool CrateCollide::isValidToExecute( const Object *other ) const
 	if( other->isKindOf( KINDOF_PARACHUTE ) )
 		return FALSE;
 
+	// GeneralsX @bugfix TigerWare 28/12/2026 These do no damage, so the damage check for No Rush misses them.
+	if( (isHijackedVehicleCrateCollide() || isSabotageBuildingCrateCollide() || isCarBombCrateCollide()) &&
+			TheGameLogic->followsAIRules( AI_RULES_NO_RUSH_HIJACK ) &&
+			TheGameLogic->isNoRushProtected( other, getObject()->getControllingPlayer() ) )
+		return FALSE;
+
 	return TRUE;
 }
 

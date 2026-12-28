@@ -457,5 +457,7 @@ enum AIRules
 	// exposed ones 9% (Hostile Dawn: 21% against 4%). The Raptor wing now flies from such a shielded start from minute 5,
 	// in 2v2 too; an exposed Air Force general keeps a normal army to defend itself, in 3v3 as well.
 	AI_RULES_SHIELDED_RAPTORS,
-	AI_RULES_CURRENT = AI_RULES_SHIELDED_RAPTORS
+	// GeneralsX @bugfix TigerWare 28/12/2026 No Rush also stops Hijackers, Saboteurs and car bombs in a protected base.
+	AI_RULES_NO_RUSH_HIJACK,
+	AI_RULES_CURRENT = AI_RULES_NO_RUSH_HIJACK
 };

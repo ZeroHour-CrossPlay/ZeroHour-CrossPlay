@@ -2,6 +2,10 @@ ZeroHour CrossPlay, an independent fork based on GeneralsX 1.5.1.
 
 Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/blob/main/CHANGELOG.md)
 
+## New in 1.6.26
+
+- No Rush also stops Hijackers, Saboteurs and car bombs. Before, a Hijacker could steal vehicles in a protected base.
+
 ## New in 1.6.25
 
 - Online: the host kicks a player by changing their slot to open, closed or an AI. This no longer worked since September. The player sees that they were kicked.
