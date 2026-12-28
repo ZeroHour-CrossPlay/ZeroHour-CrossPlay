@@ -828,6 +828,27 @@ void GameInfo::resetImpossibleStartSpots(Int numPlayers)
 	}
 }
 
+// GeneralsX @feature TigerWare 28/12/2026 The host had to remove them by hand after selecting a smaller map.
+void GameInfo::removeSurplusAIs(Int numPlayers)
+{
+	Int surplus = -numPlayers;
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		const GameSlot *slot = getConstSlot(i);
+		if (slot != nullptr && slot->isOccupied() && slot->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER)
+			++surplus;
+	}
+
+	for (Int i = MAX_SLOTS - 1; i >= 0 && surplus > 0; --i)
+	{
+		GameSlot *slot = getSlot(i);
+		if (slot == nullptr || !slot->isAI())
+			continue;
+		slot->setState(SLOT_OPEN);
+		--surplus;
+	}
+}
+
 // adjust the slots in the game to open or closed
 // depending on the players in there now and the number of
 // players the map can hold.
@@ -839,6 +860,9 @@ void GameInfo::adjustSlotsForMap()
 		// get the number of players allowed from the map.
 		Int numPlayers = md->m_numPlayers;
 		Int numPlayerSlots = 0;
+
+		if (!md->m_savedMatch)
+			removeSurplusAIs(numPlayers);
 
 		// first get the number of occupied slots.
 		Int i = 0;

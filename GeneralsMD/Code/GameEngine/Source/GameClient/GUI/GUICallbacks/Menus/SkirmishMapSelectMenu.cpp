@@ -580,6 +580,7 @@ WindowMsgHandledType SkirmishMapSelectMenuSystem( GameWindow *window, UnsignedIn
 					{
 						TheSkirmishGameInfo->setMapCRC(md->m_CRC);
 						TheSkirmishGameInfo->setMapSize(md->m_filesize);
+						TheSkirmishGameInfo->removeSurplusAIs(md->m_numPlayers);
 					}
 
 					// reset the start positions

@@ -2,6 +2,7 @@
 // What the lobby sends to other players and remembers for the next game.
 #include <gtest/gtest.h>
 #include <memory>
+#include <string>
 
 #include "../Common/FileSystemTestFixture.h"
 #include "Common/AIRules.h"
@@ -136,6 +137,30 @@ TEST_F(LobbyTest, AStartSpotThatTheMapLacksBecomesRandom)
 	EXPECT_EQ(lobby.slots[1].getStartPos(), 1);
 	EXPECT_EQ(lobby.slots[2].getStartPos(), -1) << "taken";
 	EXPECT_EQ(lobby.slots[3].getStartPos(), -1);
+}
+
+TEST_F(LobbyTest, ASmallerMapRemovesTheLastAIsButNoHumans)
+{
+	const SlotState players[] = { SLOT_PLAYER, SLOT_RUSH_AI, SLOT_PLAYER, SLOT_MAVERICK_AI, SLOT_PLAYER, SLOT_BRUTAL_AI };
+	const auto remaining = [&players](Int numPlayers) {
+		Lobby lobby;
+		for (Int i = 0; i < 6; ++i)
+			lobby.slots[i].setState(players[i]);
+		lobby.slots[4].setPlayerTemplate(PLAYERTEMPLATE_OBSERVER);	// Needs no room on the map.
+		lobby.game.removeSurplusAIs(numPlayers);
+
+		std::string slots;
+		for (Int i = 0; i < 6; ++i)
+			slots += lobby.slots[i].isHuman() ? 'H' : lobby.slots[i].isAI() ? 'A' : '-';
+		return slots;
+	};
+
+	EXPECT_EQ(remaining(8), "HAHAHA");
+	EXPECT_EQ(remaining(5), "HAHAHA");
+	EXPECT_EQ(remaining(4), "HAHAH-");
+	EXPECT_EQ(remaining(3), "HAH-H-");
+	EXPECT_EQ(remaining(2), "H-H-H-");
+	EXPECT_EQ(remaining(1), "H-H-H-");
 }
 
 TEST_F(LobbyTest, OtherPlayersGetNoRushAndTheAIPlayers)

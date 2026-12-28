@@ -254,6 +254,7 @@ public:
 	virtual void resetAccepted();															///< Reset the accepted flag on all players
 	virtual void resetStartSpots();						///< reset the start spots for the new map.
 	void resetImpossibleStartSpots(Int numPlayers);	///< Players whose spot is taken or missing on a map for this many players get a random one.
+	void removeSurplusAIs(Int numPlayers);				///< Removes the last AI players until the others fit on a map for this many players. Humans stay.
 	virtual void adjustSlotsForMap();					///< adjusts the slots to open and closed depending on the players in the game and the number of players the map can hold.
 
 	virtual void closeOpenSlots();						///< close all slots that are currently unoccupied.
