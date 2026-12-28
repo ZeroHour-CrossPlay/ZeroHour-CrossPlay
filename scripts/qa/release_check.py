@@ -208,6 +208,10 @@ def main():
     args = parser.parse_args()
     if args.out.exists() and any(args.out.iterdir()):
         parser.error("Use an empty output directory")
+    for exe in filter(None, (args.exe, args.released_exe)):
+        # Without them the computers play differently, and no recording matches.
+        if not (exe.parent / "Data/Scripts/SkirmishScripts.scb").exists():
+            parser.error(f"Copy the Data/Scripts folder of Zero Hour next to {exe}")
     args.out.mkdir(parents=True, exist_ok=True)
     check = Check(args)
     failed = False
