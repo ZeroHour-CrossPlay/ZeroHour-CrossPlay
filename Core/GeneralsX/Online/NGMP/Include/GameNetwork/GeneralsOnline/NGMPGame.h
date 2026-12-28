@@ -172,6 +172,7 @@ public:
 	Int getLobbyNoRushMinutes() const;
 	void prepareHostSettings() { m_startHostedRestore = TRUE; }		///< For a lobby the local player has just created
 	void rememberHostSettings() const;
+	void sendSlotChoices() const;		///< Tells the lobby server the army, color, team and start spot of each slot.
 	Bool hasLobbyRulesAgreement() const;
 	UnicodeString getPlayersWithoutRulesAgreement() const;		///< For the host, comma-separated names
 	// For the online test driver's log.

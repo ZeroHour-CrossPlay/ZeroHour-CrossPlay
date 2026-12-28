@@ -120,6 +120,24 @@ TEST_F(LobbyTest, NoRushOnlyAcceptsTheOfferedMinutes)
 	}
 }
 
+TEST_F(LobbyTest, AStartSpotThatTheMapLacksBecomesRandom)
+{
+	Lobby lobby;
+	const Int spots[] = { 2, 1, 1, -1 };
+	for (Int i = 0; i < 4; ++i)
+	{
+		lobby.slots[i].setState(SLOT_MAVERICK_AI);
+		lobby.slots[i].setStartPos(spots[i]);
+	}
+
+	lobby.game.resetImpossibleStartSpots(2);
+
+	EXPECT_EQ(lobby.slots[0].getStartPos(), -1) << "missing on a map for two";
+	EXPECT_EQ(lobby.slots[1].getStartPos(), 1);
+	EXPECT_EQ(lobby.slots[2].getStartPos(), -1) << "taken";
+	EXPECT_EQ(lobby.slots[3].getStartPos(), -1);
+}
+
 TEST_F(LobbyTest, OtherPlayersGetNoRushAndTheAIPlayers)
 {
 	Lobby host;

@@ -42,6 +42,7 @@ namespace ForkUpdater
 		STATE_CHECKING,
 		STATE_UP_TO_DATE,
 		STATE_DOWNLOADING,
+		STATE_UNPACKING,
 		STATE_READY,        ///< staged; installs on quit
 		STATE_MANUAL,       ///< newer release exists but cannot be installed here
 		STATE_FAILED
@@ -61,6 +62,7 @@ namespace ForkUpdater
 	State state();
 	const char *latestTag();
 	int progressPercent();
+	const char *failureReason();	///< Why the state is STATE_FAILED
 
 	// The player asked to restart into the staged update.
 	void requestRestart();
