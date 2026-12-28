@@ -25,6 +25,7 @@ target_sources(corei_gx_online_private INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Include/GameNetwork/GeneralsOnline/NGMPGame.h
     ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Include/GameNetwork/GeneralsOnline/HostedSlots.h
     ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Include/GameNetwork/GeneralsOnline/LobbyUpdates.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Include/GameNetwork/GeneralsOnline/PostedSlotStates.h
     ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Include/GameNetwork/GeneralsOnline/NGMP_Helpers.h
     ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Include/GameNetwork/GeneralsOnline/NGMPWebSocket.h
     ${CMAKE_CURRENT_SOURCE_DIR}/NGMP/Include/GameNetwork/GeneralsOnline/ngmp_curl_utils.h
