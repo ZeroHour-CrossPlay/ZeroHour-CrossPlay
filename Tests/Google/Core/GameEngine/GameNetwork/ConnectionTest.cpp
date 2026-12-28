@@ -1,9 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "PreRTS.h"
-
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <vector>
+
+#ifdef _WIN32
+#include <windows.h>
+#include <mmsystem.h>
+#endif
 
 #include "GameNetwork/Connection.h"
 
