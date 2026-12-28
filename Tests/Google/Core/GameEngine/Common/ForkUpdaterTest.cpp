@@ -262,6 +262,10 @@ class ForkUpdaterInstallTest : public ::testing::Test
 protected:
 	void SetUp() override
 	{
+		// These tests share the folder, and CTest runs several at the same time.
+		m_turn = CreateMutexW(nullptr, FALSE, L"ForkUpdaterInstallTest");
+		WaitForSingleObject(m_turn, INFINITE);
+
 		wchar_t path[MAX_PATH];
 		ASSERT_LT(GetModuleFileNameW(nullptr, path, MAX_PATH), static_cast<DWORD>(MAX_PATH));
 		m_root = fs::path(path).parent_path();
@@ -282,11 +286,14 @@ protected:
 		fs::remove(m_root / LAST);
 		fs::remove_all(m_root / "updater-test");
 		fs::remove_all(m_staging);
+		ReleaseMutex(m_turn);
+		CloseHandle(m_turn);
 	}
 
 	// The updater handles them in this order.
 	static constexpr const char *FIRST = "updater-test-1.dll";
 	static constexpr const char *LAST = "updater-test-2.dll";
+	HANDLE m_turn = nullptr;
 	fs::path m_root;
 	std::string m_staging;
 };
