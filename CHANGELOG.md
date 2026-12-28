@@ -2,6 +2,17 @@
 
 Changes in released versions, newest first. The notes of the next release are in [.github/fork-release-notes.md](.github/fork-release-notes.md).
 
+## 1.6.25
+
+- Online: the host kicks a player by changing their slot to open, closed or an AI. This no longer worked since September. The player sees that they were kicked.
+- If your version is too old to play online, the game offers the update right there. Windows, Mac and Linux install it and restart, Android installs it in the start screen of the app, and iPhone and iPad open the download page.
+- Exit works right after surrendering. Before, the defeat message closed the menu, or the game kept running for up to 30 seconds when another player had already left.
+- The Maverick and Rush AI learned more from the winners of online games:
+  - They defend the narrow ways into their base early, in team games and against computers with bonus money.
+  - With the Air Force general, they fly more King Raptors when their allies stand between them and the enemy, and build only a few Stealth Fighters.
+  - With the Infantry general, they train fewer Minigunners and more Tank Hunters.
+  - With GLA, they put the Supply Stash closer to the supplies, which brings more income.
+
 ## 1.6.24
 
 - A saved match is copied to the other players in every online lobby, with or without a password. Before, this did not work even with a password.
