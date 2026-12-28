@@ -174,7 +174,7 @@ jobs:
         shell: pwsh
         timeout-minutes: 10
         run: |
-          $dlls = Get-ChildItem build/win64 -Recurse -Include SDL3.dll, SDL3_image.dll, gtest.dll, gtest_main.dll | ForEach-Object DirectoryName | Sort-Object -Unique
+          $dlls = Get-ChildItem build/win64 -Recurse -Include SDL3.dll, SDL3_image.dll | ForEach-Object DirectoryName | Sort-Object -Unique
           $vcpkg = Resolve-Path vcpkg_installed/x64-windows/bin, build/win64/vcpkg_installed/x64-windows/bin -ErrorAction SilentlyContinue
           $env:PATH = (@($dlls) + @($vcpkg.Path) + $env:PATH) -join ';'
           "TEST_PATH=$env:PATH" >> $env:GITHUB_ENV

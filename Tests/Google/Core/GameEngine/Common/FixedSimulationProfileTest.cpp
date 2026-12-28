@@ -190,7 +190,14 @@ TEST(FixedSimulationProfile, LANJoinUsesMatchingOpcodeAndPacketLayout)
 		packet.simulationProfile = olderProfile;
 		EXPECT_FALSE(packet.matchesSimulationProfile(sizeof(packet)));
 	}
-	packet.simulationProfile = LANMessage::native60Profile;
+	packet.simulationProfile = LANMessage::localSimulationProfile;
+#elif RTS_ZEROHOUR
+	EXPECT_EQ(475u, sizeof(packet));
+	EXPECT_EQ(LANMessage::MSG_REQUEST_JOIN_ZERO_HOUR_30HZ, LANMessage::localJoinRequest);
+	EXPECT_FALSE(packet.matchesSimulationProfile(sizeof(packet)));
+	packet.simulationProfile = LANMessage::localSimulationProfile - 1; // The AI rules of an older version.
+	EXPECT_FALSE(packet.matchesSimulationProfile(sizeof(packet)));
+	packet.simulationProfile = LANMessage::localSimulationProfile;
 #else
 	EXPECT_EQ(471u, sizeof(packet));
 	EXPECT_EQ(LANMessage::MSG_REQUEST_JOIN, LANMessage::localJoinRequest);

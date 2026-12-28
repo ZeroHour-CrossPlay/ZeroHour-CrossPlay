@@ -206,7 +206,14 @@ protected:
 		m_save = TheGameState->getFilePathInSaveDirectory("match.sav");
 		m_save.toLower();
 		(*TheMapCache)[m_save].m_savedMatch = info;
-		m_lobby.game.setMap(m_save);
+		m_lobby = std::make_unique<Lobby>();
+		m_lobby->game.setMap(m_save);
+	}
+
+	void TearDown() override
+	{
+		m_lobby.reset();
+		LobbyTest::TearDown();
 	}
 
 	static void setSavedSlot(MultiplayerSaveInfo::Slot &slot, SlotState state, const WideChar *name, Int army, Int team)
@@ -228,17 +235,17 @@ protected:
 	}
 
 	AsciiString m_save;
-	Lobby m_lobby;
+	std::unique_ptr<Lobby> m_lobby;		// Needs what SetUp creates.
 	GameSlot m_shown[MAX_SLOTS];
 };
 } // namespace
 
 TEST_F(SavedMatchTest, LobbyShowsTheSavedPlayersAndAIs)
 {
-	m_lobby.slots[0].setState(SLOT_PLAYER, UnicodeString(L"Ben"));
-	m_lobby.slots[1].setState(SLOT_PLAYER, UnicodeString(L"Anna"));
+	m_lobby->slots[0].setState(SLOT_PLAYER, UnicodeString(L"Ben"));
+	m_lobby->slots[1].setState(SLOT_PLAYER, UnicodeString(L"Anna"));
 
-	ASSERT_TRUE(MultiplayerSave::getDisplayedSlots(m_lobby.game, m_shown));
+	ASSERT_TRUE(MultiplayerSave::getDisplayedSlots(m_lobby->game, m_shown));
 	expectSlot(m_shown[0], SLOT_PLAYER, 5, 0);
 	expectSlot(m_shown[1], SLOT_PLAYER, 3, 0);
 	expectSlot(m_shown[2], SLOT_RUSH_AI, 4, 1);
@@ -250,9 +257,9 @@ TEST_F(SavedMatchTest, LobbyShowsTheSavedPlayersAndAIs)
 
 TEST_F(SavedMatchTest, LobbyKeepsAPlaceForAMissingPlayer)
 {
-	m_lobby.slots[0].setState(SLOT_PLAYER, UnicodeString(L"Anna"));
+	m_lobby->slots[0].setState(SLOT_PLAYER, UnicodeString(L"Anna"));
 
-	ASSERT_TRUE(MultiplayerSave::getDisplayedSlots(m_lobby.game, m_shown));
+	ASSERT_TRUE(MultiplayerSave::getDisplayedSlots(m_lobby->game, m_shown));
 	expectSlot(m_shown[0], SLOT_PLAYER, 3, 0);
 	EXPECT_EQ(m_shown[1].getState(), SLOT_OPEN);
 	expectSlot(m_shown[2], SLOT_RUSH_AI, 4, 1);
@@ -261,18 +268,18 @@ TEST_F(SavedMatchTest, LobbyKeepsAPlaceForAMissingPlayer)
 
 TEST_F(SavedMatchTest, APlayerWithANewNameGetsTheFreePlace)
 {
-	m_lobby.slots[0].setState(SLOT_PLAYER, UnicodeString(L"Anna"));
-	m_lobby.slots[1].setState(SLOT_PLAYER, UnicodeString(L"Ben2"));
+	m_lobby->slots[0].setState(SLOT_PLAYER, UnicodeString(L"Anna"));
+	m_lobby->slots[1].setState(SLOT_PLAYER, UnicodeString(L"Ben2"));
 
-	ASSERT_TRUE(MultiplayerSave::getDisplayedSlots(m_lobby.game, m_shown));
+	ASSERT_TRUE(MultiplayerSave::getDisplayedSlots(m_lobby->game, m_shown));
 	expectSlot(m_shown[1], SLOT_PLAYER, 5, 0);
 }
 
 TEST_F(SavedMatchTest, ANormalMapShowsNothingFromASave)
 {
-	m_lobby.game.setMap(mapPath());
-	EXPECT_FALSE(MultiplayerSave::hasSelectedSave(m_lobby.game));
-	EXPECT_FALSE(MultiplayerSave::getDisplayedSlots(m_lobby.game, m_shown));
+	m_lobby->game.setMap(mapPath());
+	EXPECT_FALSE(MultiplayerSave::hasSelectedSave(m_lobby->game));
+	EXPECT_FALSE(MultiplayerSave::getDisplayedSlots(m_lobby->game, m_shown));
 }
 
 TEST(AIRules, ReleasedNumbersStayTheSame)
