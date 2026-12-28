@@ -112,7 +112,7 @@ static void findSupplyCenterTemplate(Object *obj, void *userData)
 	}
 }
 
-// GeneralsX @feature Bluejanis 16/12/2026 Supply center as early as possible, then barracks, then a second one for more supplies in the base.
+// GeneralsX @feature TigerWare 16/12/2026 Supply center as early as possible, then barracks, then a second one for more supplies in the base.
 void AISkirmishPlayer::queueOpeningSupplyCenter()
 {
 	if (hasPlannedSupplyCenter())
@@ -191,7 +191,7 @@ void AISkirmishPlayer::processBaseBuilding()
 				queueRushStructure(KINDOF_FS_POWER, powerCount + 1);
 			isUnderPowered = isUnderPowered || (powerCount && projected < reserve);
 		}
-		// GeneralsX @tweak Bluejanis 16/12/2026 The scripts want barracks first, but the supply center has to wait for the first power plant.
+		// GeneralsX @tweak TigerWare 16/12/2026 The scripts want barracks first, but the supply center has to wait for the first power plant.
 		const Bool needsFirstPowerPlant = !TheGameLogic->isInSinglePlayerGame() &&
 			m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_POWER), KINDOFMASK_NONE) == 0;
 		// The buildings the online players had by now go before the rest of the list, the earliest first.
@@ -741,7 +741,7 @@ void AISkirmishPlayer::buildAIBaseDefense(Bool flank)
 	}
 }
 
-// GeneralsX @feature Bluejanis 16/12/2026 Many maps have no path waypoints for the AI, and those never point to the closest enemy.
+// GeneralsX @feature TigerWare 16/12/2026 Many maps have no path waypoints for the AI, and those never point to the closest enemy.
 Bool AISkirmishPlayer::findBaseEntrance(Player *enemy, Coord3D *entrance, Coord3D *outside) const
 {
 	AsciiString name;
@@ -1238,7 +1238,7 @@ void AISkirmishPlayer::buildAIBaseDefenseStructure(const AsciiString &thingName,
 				BuildAssistant::TERRAIN_RESTRICTIONS|BuildAssistant::NO_OBJECT_OVERLAP, nullptr, m_player);
 		};
 		canBuild = isLegal(buildPos);
-		// GeneralsX @bugfix Bluejanis 16/12/2026 Around a small base, this circle is down in the open.
+		// GeneralsX @bugfix TigerWare 16/12/2026 Around a small base, this circle is down in the open.
 		if (!TheGameLogic->isInSinglePlayerGame() && !isOnBaseLevel(&buildPos)) {
 			for (Real scale = 0.9f; scale > 0.35f; scale -= 0.1f) {
 				Coord3D closerPos = m_baseCenter;

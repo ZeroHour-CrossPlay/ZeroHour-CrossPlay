@@ -52,4 +52,4 @@ string(REGEX MATCH "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]" GENERALS_GIT_OVE
 if(GENERALS_GIT_OVERRIDE_RELEASE_NAME MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
     set(GENERALS_GIT_OVERRIDE_RELEASE_DATE "${_fork_commit_date}")
 endif()
-set(GENERALS_GIT_OVERRIDE_AUTHOR "Bluejanis")
+set(GENERALS_GIT_OVERRIDE_AUTHOR "TigerWare")

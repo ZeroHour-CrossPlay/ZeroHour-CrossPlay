@@ -54,7 +54,7 @@ Bool MaverickAI::wingAA(const Object *unit)
 	const auto name = unit->getTemplate()->getName();
 	return strstr(name.str(), "QuadCannon") || strstr(name.str(), "TankGattling") || strstr(name.str(), "GattlingTank");
 }
-// GeneralsX @bugfix Bluejanis 18/12/2026 A Stinger Site's soldiers belong to their site and walk back to it:
+// GeneralsX @bugfix TigerWare 18/12/2026 A Stinger Site's soldiers belong to their site and walk back to it:
 // orders for raids or tunnels only send them out and back again.
 Bool MaverickAI::maverickIsBound(Object *unit)
 {
@@ -517,7 +517,7 @@ Real MaverickAI::maverickScoreTarget( const Object *attacker, const Object *enem
 	return score;
 }
 
-// GeneralsX @feature Bluejanis 18/12/2026 What an enemy structure is worth to a siege: income first, then
+// GeneralsX @feature TigerWare 18/12/2026 What an enemy structure is worth to a siege: income first, then
 // the tech that powers up the army (Propaganda Center, Strategy Center), then production. Power plants
 // before barracks, and before everything but income while they keep base defenses running.
 Int MaverickAI::maverickSiegeValue( const Object *structure, Bool poweredDefenses )

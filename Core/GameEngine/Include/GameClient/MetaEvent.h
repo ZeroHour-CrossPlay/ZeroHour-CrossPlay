@@ -409,7 +409,7 @@ public:
 	// for actions that were not found in a CommandMap.ini
 	void generateMetaMap();
 
-	// GeneralsX @feature Bluejanis 16/11/2026
+	// GeneralsX @feature TigerWare 16/11/2026
 	void applyKeyBindings();
 
 	void verifyMetaMap();

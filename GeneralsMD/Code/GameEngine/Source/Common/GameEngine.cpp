@@ -1057,7 +1057,7 @@ void GameEngine::update()
 			TheGameClient->UPDATE();
 			TheMessageStream->propagateMessages();
 
-			// GeneralsX @feature Bluejanis 15/12/2026 Load or save a multiplayer match between two frames.
+			// GeneralsX @feature TigerWare 15/12/2026 Load or save a multiplayer match between two frames.
 			MultiplayerSave::continueQueuedMatch();
 			InterruptedMatch::update();
 

@@ -704,7 +704,7 @@ void createGame()
 		gameName = tagged;
 	}
 
-	// GeneralsX @bugfix Bluejanis 16/11/2026 Drop the name left over from the last joined lobby
+	// GeneralsX @bugfix TigerWare 16/11/2026 Drop the name left over from the last joined lobby
 	if (TheGameSpyGame)
 		TheGameSpyGame->setGameName(gameName);
 	if (TheNGMPGame)

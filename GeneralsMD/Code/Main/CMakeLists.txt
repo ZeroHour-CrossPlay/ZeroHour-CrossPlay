@@ -170,7 +170,7 @@ if(MSVC)
         "$<$<CONFIG:RelWithDebInfo>:/OPT:REF>"
         "$<$<CONFIG:RelWithDebInfo>:/OPT:NOICF>"
     )
-    # GeneralsX @bugfix Bluejanis 16/11/2026 4 GB address space; 2 GB runs out loading maps at 4K
+    # GeneralsX @bugfix TigerWare 16/11/2026 4 GB address space; 2 GB runs out loading maps at 4K
     target_link_options(z_generals PRIVATE "/LARGEADDRESSAWARE")
 endif()
 
@@ -202,7 +202,7 @@ if(MSVC)
     )
     set_source_files_properties(RTS.RC PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/app.manifest;${CMAKE_CURRENT_SOURCE_DIR}/Generals.ico")
 
-    # GeneralsX @build Bluejanis 16/12/2026 Version and publisher in the file properties
+    # GeneralsX @build TigerWare 16/12/2026 Version and publisher in the file properties
     include("${CMAKE_SOURCE_DIR}/.git-override.cmake")
     string(REPLACE "." "," EXE_VERSION_NUMBERS "${GENERALS_GIT_OVERRIDE_RELEASE_VERSION}.0")
     configure_file(Version.rc.in Version.rc @ONLY)

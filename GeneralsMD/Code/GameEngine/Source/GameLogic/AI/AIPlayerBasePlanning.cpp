@@ -309,7 +309,7 @@ static Bool canRebuildBase( const Player *player )
 	return isFound;
 }
 
-// GeneralsX @bugfix Bluejanis 15/12/2026 The AI took the supplies of its own team.
+// GeneralsX @bugfix TigerWare 15/12/2026 The AI took the supplies of its own team.
 Bool AIPlayer::isSupplySourceOfAlly( const Object *supplySource ) const
 {
 	if( TheGameLogic->isInSinglePlayerGame() || !m_baseCenterSet )
@@ -362,7 +362,7 @@ Bool AIPlayer::isSupplySourceOfAlly( const Object *supplySource ) const
 }
 
 
-// GeneralsX @bugfix Bluejanis 16/12/2026 The AI wasted money on supply centers next to enemy bases, when no known weapon reached them.
+// GeneralsX @bugfix TigerWare 16/12/2026 The AI wasted money on supply centers next to enemy bases, when no known weapon reached them.
 Bool AIPlayer::isCloserToEnemy( const Coord3D *pos ) const
 {
 	if( TheGameLogic->isInSinglePlayerGame() || !m_baseCenterSet )
@@ -423,7 +423,7 @@ static void findCenterWithSupplies( Object *obj, void *userData )
 		*isFound = hasSuppliesNearby( obj );
 }
 
-// GeneralsX @bugfix Bluejanis 16/12/2026 A poor AI spent everything on units and never had enough for the next supply center.
+// GeneralsX @bugfix TigerWare 16/12/2026 A poor AI spent everything on units and never had enough for the next supply center.
 Bool AIPlayer::isOutOfSupplies() const
 {
 	Bool isFound = FALSE;

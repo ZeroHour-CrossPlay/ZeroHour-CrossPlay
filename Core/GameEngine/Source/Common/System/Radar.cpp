@@ -78,7 +78,7 @@ void Radar::deleteList( RadarObject **list )
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature Bluejanis 15/12/2026 A save contains the lists of the player who created it, but another player of
+// GeneralsX @feature TigerWare 15/12/2026 A save contains the lists of the player who created it, but another player of
 // the same match can load it.
 //-------------------------------------------------------------------------------------------------
 void Radar::reassignObjectsToLists()
@@ -1411,7 +1411,7 @@ void Radar::xfer( Xfer *xfer )
 		value = m_radarForceOn[localPlayerIndex];
 		xfer->xferBool( &value );
 #if RTS_ZEROHOUR
-		// GeneralsX @feature Bluejanis 15/12/2026 Only the player who saved the match could have been defeated.
+		// GeneralsX @feature TigerWare 15/12/2026 Only the player who saved the match could have been defeated.
 		if( !MultiplayerSave::isLoadingSavedMatch() )
 #endif
 			m_radarForceOn[localPlayerIndex] = value;

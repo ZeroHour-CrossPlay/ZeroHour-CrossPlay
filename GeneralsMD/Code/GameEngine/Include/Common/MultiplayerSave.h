@@ -30,7 +30,7 @@ class GameWindow;
 class LANGameInfo;
 class NGMPGame;
 
-// GeneralsX @feature Bluejanis 15/12/2026
+// GeneralsX @feature TigerWare 15/12/2026
 // Continues a saved multiplayer match with the players of a network lobby.
 //
 // The save file is the "map" of the lobby. Because of that the existing map checks of the lobby make sure that all players

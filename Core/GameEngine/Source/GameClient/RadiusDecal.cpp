@@ -67,7 +67,7 @@ void RadiusDecalTemplate::createRadiusDecal(const Coord3D& pos, Real radius, con
 	// it is now considered nonEmpty, regardless of the state of m_decal, etc
 	result.m_empty = false;
 
-	// GeneralsX @bugfix Bluejanis 14/12/2026 There is no shadow manager to draw the decal with in headless mode.
+	// GeneralsX @bugfix TigerWare 14/12/2026 There is no shadow manager to draw the decal with in headless mode.
 	if (TheProjectedShadowManager != nullptr && (!m_onlyVisibleToOwningPlayer ||
 			owningPlayer->getPlayerIndex() == ThePlayerList->getLocalPlayer()->getPlayerIndex()))
 	{

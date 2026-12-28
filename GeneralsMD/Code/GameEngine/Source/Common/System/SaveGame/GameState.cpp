@@ -306,7 +306,7 @@ UnicodeString getUnicodeTimeBuffer(SYSTEMTIME timeVal)
 }
 
 // ------------------------------------------------------------------------------------------------
-// GeneralsX @feature Bluejanis 14/12/2026 Saves what all machines that load the same multiplayer save need besides the
+// GeneralsX @feature TigerWare 14/12/2026 Saves what all machines that load the same multiplayer save need besides the
 // normal save data: the logic random state, and for the lobby the players of the match.
 // ------------------------------------------------------------------------------------------------
 #define MULTIPLAYER_MATCH_BLOCK_STRING "CHUNK_MultiplayerMatch"
@@ -743,7 +743,7 @@ SaveResult GameState::saveGame( AsciiString filename, UnicodeString desc,
 		filename = leaf;
 	}
 
-	// GeneralsX @feature Bluejanis 15/12/2026 Players copy multiplayer saves to each other, so the number of a normal
+	// GeneralsX @feature TigerWare 15/12/2026 Players copy multiplayer saves to each other, so the number of a normal
 	// save could already be taken on the other machine.
 	if( filename.isEmpty() && needsMultiplayerSave() )
 	{

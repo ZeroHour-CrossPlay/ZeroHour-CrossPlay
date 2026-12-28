@@ -1,4 +1,4 @@
-// GeneralsX @feature Bluejanis 18/12/2026 Replays name the AI rules they were recorded with.
+// GeneralsX @feature TigerWare 18/12/2026 Replays name the AI rules they were recorded with.
 #pragma once
 
 // The replay header starts with "GX=<rules>;". Replays without it follow the retail rules.

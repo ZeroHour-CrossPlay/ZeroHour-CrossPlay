@@ -16,7 +16,7 @@
 
 **ZeroHour CrossPlay** runs Zero Hour natively on modern computers. It is made for playing with friends, with or against the AI: matches can be saved and continued another day, a lost connection doesn't end the evening, and the AI puts up a better fight.
 
-It is a free, open-source and independent fork of [GeneralsX](https://github.com/fbraz3/GeneralsX), maintained by [Bluejanis](https://github.com/Bluejanis). You need your own copy of the original game.
+It is a free, open-source and independent fork of [GeneralsX](https://github.com/fbraz3/GeneralsX), maintained by [TigerWare](https://github.com/Bluejanis). You need your own copy of the original game.
 
 ## ⭐ What's Different
 

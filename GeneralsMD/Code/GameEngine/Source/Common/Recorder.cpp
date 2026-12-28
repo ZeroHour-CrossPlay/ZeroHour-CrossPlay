@@ -640,7 +640,7 @@ void RecorderClass::startRecording(GameDifficulty diff, GameMode originalGameMod
 			}
 		}
 #if defined(SAGE_USE_NGMP)
-		// GeneralsX @bugfix Bluejanis 16/12/2026 Replays of online matches did not contain the other players.
+		// GeneralsX @bugfix TigerWare 16/12/2026 Replays of online matches did not contain the other players.
 		else if (TheNGMPGame)
 		{
 			theSlotList = GameInfoToAsciiString(TheNGMPGame);

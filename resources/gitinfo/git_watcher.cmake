@@ -155,7 +155,7 @@ function(GetGitState _working_dir)
         if(DEFINED GENERALS_GIT_OVERRIDE_TAG)
             set(ENV{GIT_TAG} "${GENERALS_GIT_OVERRIDE_TAG}")
         endif()
-        # GeneralsX @feature Bluejanis 16/11/2026 Fork release name
+        # GeneralsX @feature TigerWare 16/11/2026 Fork release name
         set(ENV{GIT_RELEASE_NAME} "$ENV{GIT_TAG}")
         if(DEFINED GENERALS_GIT_OVERRIDE_RELEASE_NAME)
             set(ENV{GIT_RELEASE_NAME} "${GENERALS_GIT_OVERRIDE_RELEASE_NAME}")

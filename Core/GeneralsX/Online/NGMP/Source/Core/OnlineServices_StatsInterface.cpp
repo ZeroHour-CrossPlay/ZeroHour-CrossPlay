@@ -22,7 +22,7 @@
 
 using json = nlohmann::json;
 
-// GeneralsX @bugfix Bluejanis 15/12/2026 The server rates matches with AI players on their own, but it only knows the
+// GeneralsX @bugfix TigerWare 15/12/2026 The server rates matches with AI players on their own, but it only knows the
 // players in the lobby. It does not know the AI players of a continued match.
 static uint64_t GetRecordedMatchID(NGMP_OnlineServices_LobbyInterface* pLobbyInterface)
 {

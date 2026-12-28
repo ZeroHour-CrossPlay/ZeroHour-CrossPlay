@@ -49,7 +49,7 @@ namespace GeneralsX
 namespace Diagnostics
 {
 
-// GeneralsX @tweak Bluejanis 18/12/2026 Each dump holds the whole CRC history, about 66 MB.
+// GeneralsX @tweak TigerWare 18/12/2026 Each dump holds the whole CRC history, about 66 MB.
 // Keep the newest few; the names sort by time.
 static void pruneDeepCRCDumps(const AsciiString &logDir, size_t keep)
 {

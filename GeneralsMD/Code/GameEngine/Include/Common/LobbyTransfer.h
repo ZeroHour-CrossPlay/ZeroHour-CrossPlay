@@ -27,7 +27,7 @@
 
 class GameInfo;
 
-// GeneralsX @feature Bluejanis 15/12/2026
+// GeneralsX @feature TigerWare 15/12/2026
 // Copies the custom map or saved match that a lobby selected from the host to the players that do not have it yet.
 //
 // The receiver asks for the pieces of the file that it is missing, and asks again for pieces that do not arrive in time.

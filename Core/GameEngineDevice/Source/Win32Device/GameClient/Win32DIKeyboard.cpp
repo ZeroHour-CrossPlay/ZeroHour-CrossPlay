@@ -428,7 +428,7 @@ Bool DirectInputKeyboard::getCapsState()
 
 }
 
-// GeneralsX @feature Bluejanis 16/11/2026 Ask Windows which character the active layout puts on this scan code
+// GeneralsX @feature TigerWare 16/11/2026 Ask Windows which character the active layout puts on this scan code
 WideChar DirectInputKeyboard::getLayoutKeyLabel( KeyDefType key )
 {
 	HKL layout = GetKeyboardLayout( 0 );

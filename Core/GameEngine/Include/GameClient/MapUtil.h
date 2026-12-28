@@ -93,7 +93,7 @@ public:
 	Coord3DList m_techPositions;
 	AsciiString m_fileName;
 
-	// GeneralsX @feature Bluejanis 15/12/2026 A network lobby can select a multiplayer save in place of a map.
+	// GeneralsX @feature TigerWare 15/12/2026 A network lobby can select a multiplayer save in place of a map.
 	std::shared_ptr<const MultiplayerSaveInfo> m_savedMatch;	///< Null for real maps
 	AsciiString m_originalMapName;	///< The map of the saved match, if this is one
 };

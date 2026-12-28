@@ -1018,7 +1018,7 @@ static void StartPressed()
 			return;
 		}
 
-		// GeneralsX @feature Bluejanis 15/12/2026 The teams of a saved match come from the save.
+		// GeneralsX @feature TigerWare 15/12/2026 The teams of a saved match come from the save.
 		const Bool isSavedMatch = MultiplayerSave::hasSelectedSave(*TheNGMPGame);
 		const UnicodeString startProblem = isSavedMatch
 			? MultiplayerSave::getStartProblem(*TheNGMPGame) : LobbyTransfer::getStartProblem(*TheNGMPGame);
@@ -1480,7 +1480,7 @@ void InitWOLGameGadgets()
   if (checkBoxLimitArmies)
 	checkBoxLimitArmies->winEnable(FALSE);
 
-	// GeneralsX @feature Bluejanis 15/12/2026 Select a saved match in place of a map.
+	// GeneralsX @feature TigerWare 15/12/2026 Select a saved match in place of a map.
 	buttonLoadGameID = TheNameKeyGenerator->nameToKey( "GameSpyGameOptionsMenu.wnd:ButtonLoadGame" );
 	buttonLoadGame = CreateLoadGameButton( buttonSelectMap, windowMap, textEntryMapDisplay, "GameSpyGameOptionsMenu.wnd:ButtonLoadGame" );
 
@@ -2066,7 +2066,7 @@ static void fillPlayerInfo(const PeerResponse *resp, PlayerInfo *info)
 }
 
 #if defined(SAGE_USE_NGMP)
-// GeneralsX @bugfix Bluejanis 16/11/2026 Title from the server's lobby name; TheGameSpyGame keeps the last joined one
+// GeneralsX @bugfix TigerWare 16/11/2026 Title from the server's lobby name; TheGameSpyGame keeps the last joined one
 static void showLobbyName()
 {
 	if (TheNGMPGame == nullptr || TheNGMPGame->getGameName().isEmpty() || parentWOLGameSetup == nullptr)
@@ -3489,7 +3489,7 @@ WindowMsgHandledType WOLGameSetupMenuSystem( GameWindow *window, UnsignedInt msg
 							GadgetListBoxAddEntryText(listboxGameSetupChat, message, GameSpyColor[GSCOLOR_DEFAULT], -1, -1);
 							break;
 						}
-						// GeneralsX @feature Bluejanis 15/12/2026 The map or save must be here before the player can accept.
+						// GeneralsX @feature TigerWare 15/12/2026 The map or save must be here before the player can accept.
 						if (TheNGMPGame && LobbyTransfer::isTransferable(TheNGMPGame->getMap()) && TheNGMPGame->getLocalSlotNum() >= 0 &&
 							!TheNGMPGame->getSlot(TheNGMPGame->getLocalSlotNum())->hasMap())
 							break;

@@ -813,7 +813,7 @@ MetaMapRec *MetaMap::getMetaMapRec(GameMessage::Type t)
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature Bluejanis 16/11/2026 Defaults off the grid rows; keys are US-named positions (KEY_Z = German Y)
+// GeneralsX @feature TigerWare 16/11/2026 Defaults off the grid rows; keys are US-named positions (KEY_Z = German Y)
 struct DefaultKeyBinding
 {
 	GameMessage::Type action;

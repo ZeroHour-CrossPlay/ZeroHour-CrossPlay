@@ -264,7 +264,7 @@ void LANAPI::OnGameStart()
 #if RTS_ZEROHOUR
 		InterruptedMatch::onLANMatchStart(*m_currentGame);
 
-		// GeneralsX @feature Bluejanis 15/12/2026 The connections are made for the slots of the saved match, so this comes first.
+		// GeneralsX @feature TigerWare 15/12/2026 The connections are made for the slots of the saved match, so this comes first.
 		if (hasSelectedSave(*m_currentGame))
 			areSlotsAssigned = MultiplayerSave::assignSlots(*m_currentGame);
 #endif

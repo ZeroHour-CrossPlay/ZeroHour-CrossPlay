@@ -1232,7 +1232,7 @@ void GameLogic::updateLoadProgress( Int progress )
 	}
 	else if (TheNetwork)
 	{
-		// GeneralsX @bugfix Bluejanis 15/12/2026 Headless players have no load screen that does this.
+		// GeneralsX @bugfix TigerWare 15/12/2026 Headless players have no load screen that does this.
 		if (progress <= 100)
 			TheNetwork->updateLoadProgress(progress);
 		TheNetwork->liteupdate();
@@ -1459,7 +1459,7 @@ void GameLogic::finishOnlineLoading()
 }
 
 // ------------------------------------------------------------------------------------------------
-// GeneralsX @feature Bluejanis 15/12/2026 Starts a network game after its save was loaded completely.
+// GeneralsX @feature TigerWare 15/12/2026 Starts a network game after its save was loaded completely.
 // ------------------------------------------------------------------------------------------------
 void GameLogic::startContinuedMatch()
 {
@@ -1499,7 +1499,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	GetPrecisionTimer(&startTime64);
 	#endif
 
-	// GeneralsX @feature Bluejanis 15/12/2026 The objects of a save are loaded after this function, so a network game
+	// GeneralsX @feature TigerWare 15/12/2026 The objects of a save are loaded after this function, so a network game
 	// waits for the other players later, in startContinuedMatch().
 	const Bool isLoadingSavedMatch = loadingSaveGame && MultiplayerSave::isLoadingSavedMatch();
 
@@ -1783,7 +1783,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 			// Add a Side to TheSidesList
 			GameSlot *slot = TheGameInfo->getSlot(i);
 
-			// GeneralsX @feature Bluejanis 15/12/2026 Nobody loads for human players that left before the match was saved.
+			// GeneralsX @feature TigerWare 15/12/2026 Nobody loads for human players that left before the match was saved.
 			const Bool hasLeftSavedMatch = isLoadingSavedMatch && slot && slot->lastFrameInGame() != 0;
 			if (!slot || !slot->isHuman() || hasLeftSavedMatch)
 			{
@@ -4535,7 +4535,7 @@ void GameLogic::update()
 }
 
 // ------------------------------------------------------------------------------------------------
-// GeneralsX @bugfix Bluejanis 16/12/2026 Whether a building was ever seen is only recorded when its shroud status is queried.
+// GeneralsX @bugfix TigerWare 16/12/2026 Whether a building was ever seen is only recorded when its shroud status is queried.
 // The client queries it too, depending on frame rate and options, so the Maverick AI could know different buildings on each PC.
 // ------------------------------------------------------------------------------------------------
 void GameLogic::updateBuildingsSeenByMaverickAI()
@@ -4946,7 +4946,7 @@ void GameLogic::quit(Bool toDesktop)
 	{
 		if (isInInteractiveGame())
 		{
-			// GeneralsX @bugfix Bluejanis 27/12/2026 Only closing the window asks first. A confirmed Exit must always leave.
+			// GeneralsX @bugfix TigerWare 27/12/2026 Only closing the window asks first. A confirmed Exit must always leave.
 			if (toDesktop && canOpenQuitMenu())
 			{
 				ToggleQuitMenu();

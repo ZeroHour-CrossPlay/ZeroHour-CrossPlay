@@ -4202,7 +4202,7 @@ void Object::xfer( Xfer *xfer )
 	{
 		Matrix3D mtx = *getTransformMatrix();
 		xfer->xferMatrix3D(&mtx);
-		// GeneralsX @bugfix Bluejanis 14/12/2026 Saving must not touch the object. Setting the same matrix again rounds the
+		// GeneralsX @bugfix TigerWare 14/12/2026 Saving must not touch the object. Setting the same matrix again rounds the
 		// cached angle differently, so the match went out of sync with the other players after a save.
 		if (xfer->getXferMode() == XFER_LOAD)
 			setTransformMatrix(&mtx);

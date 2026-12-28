@@ -109,7 +109,7 @@ void W3DGadgetPushButtonFreeHotKeyStrings( void )
 	}
 }
 
-// GeneralsX @feature Bluejanis 16/11/2026
+// GeneralsX @feature TigerWare 16/11/2026
 static WideChar hotKeyLabel( UnsignedByte hotKey )
 {
 	if( TheKeyboard != nullptr )

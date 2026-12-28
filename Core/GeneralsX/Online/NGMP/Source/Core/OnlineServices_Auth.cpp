@@ -573,7 +573,7 @@ void NGMP_OnlineServicesManager::loginWithRefreshToken(const std::string& refres
     });
 }
 
-// GeneralsX @bugfix Bluejanis 16/11/2026 Logging out forgets the saved login; ending a session keeps it
+// GeneralsX @bugfix TigerWare 16/11/2026 Logging out forgets the saved login; ending a session keeps it
 void NGMP_OnlineServicesManager::logout() {
     endSession();
     NGMP::SaveAuthToken("");

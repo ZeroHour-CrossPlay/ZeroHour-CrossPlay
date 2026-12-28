@@ -201,7 +201,7 @@ public:
 
 	void friend_xferSaveDataForCRC( Xfer *xfer, SnapshotType which );		///< This should only be called to DeepCRC sanity checking
 
-	// GeneralsX @feature Bluejanis 14/12/2026 The save of a LAN or online match must load identically on every player's
+	// GeneralsX @feature TigerWare 14/12/2026 The save of a LAN or online match must load identically on every player's
 	// machine. Also TRUE if such a save was loaded as a skirmish.
 	Bool needsMultiplayerSave() const;
 

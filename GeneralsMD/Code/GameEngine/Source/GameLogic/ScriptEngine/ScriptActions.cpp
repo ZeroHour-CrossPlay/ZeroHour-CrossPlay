@@ -258,7 +258,7 @@ void ScriptActions::doLocalDefeat()
 {
 	TheScriptEngine->markMPLocalDefeatWindowShown();
 	closeWindows(FALSE);
-	// GeneralsX @bugfix Bluejanis 27/12/2026 Keep the quit menu open for a player who leaves right after surrendering.
+	// GeneralsX @bugfix TigerWare 27/12/2026 Keep the quit menu open for a player who leaves right after surrendering.
 	if (!TheInGameUI->isQuitMenuVisible())
 	{
 		TheGameLogic->closeWindows();

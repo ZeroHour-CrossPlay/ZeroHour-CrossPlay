@@ -258,7 +258,7 @@ Bool AIPlayer::shieldedStart() const
 	return shielded;
 }
 
-// GeneralsX @feature Bluejanis 18/12/2026 On other big team maps the Air Force flies the same Raptor wing
+// GeneralsX @feature TigerWare 18/12/2026 On other big team maps the Air Force flies the same Raptor wing
 // from its own base, beside its usual ground army.
 void AIPlayer::assignRaptorWing()
 {
@@ -306,7 +306,7 @@ Real AIPlayer::wingNearestEnemy() const
 	return best;
 }
 
-// GeneralsX @feature Bluejanis 18/12/2026 The side of the base that faces the enemy bases, where their
+// GeneralsX @feature TigerWare 18/12/2026 The side of the base that faces the enemy bases, where their
 // attacks come in. Without a pocket between two allies the Raptor wing has to cover it itself.
 Coord3D AIPlayer::wingEntrance() const
 {
@@ -330,7 +330,7 @@ Coord3D AIPlayer::wingEntrance() const
 	return maverickComputeOffsetToward(m_wingPocket, sum, 650.0f);
 }
 
-// GeneralsX @feature Bluejanis 18/12/2026 Raids on airfields turned back at the same hidden guns again
+// GeneralsX @feature TigerWare 18/12/2026 Raids on airfields turned back at the same hidden guns again
 // and again: the fog hid them by the next launch. Remember them for a while.
 void AIPlayer::rememberGun(const Object *gun, UnsignedInt now)
 {
@@ -635,7 +635,7 @@ Bool MaverickAI::wingRouteUnsafe(const Coord3D &from, const Coord3D &to, const C
 	return wingDist(nearest, gun) < sqr(routes ? 245.0f : 365.0f);
 }
 
-// GeneralsX @feature Bluejanis 18/12/2026 The player (or an ally) sees the whole leg right now, so no
+// GeneralsX @feature TigerWare 18/12/2026 The player (or an ally) sees the whole leg right now, so no
 // gun can hide in the fog along it.
 Bool MaverickAI::wingLegSeen(Int playerIndex, const Coord3D &from, const Coord3D &to)
 {

@@ -121,7 +121,7 @@ Bool SDL3Keyboard::getCapsState(void)
 	return 0;
 }
 
-// GeneralsX @feature Bluejanis 16/11/2026 Ask SDL which key the active layout puts on this position
+// GeneralsX @feature TigerWare 16/11/2026 Ask SDL which key the active layout puts on this position
 WideChar SDL3Keyboard::getLayoutKeyLabel(KeyDefType key)
 {
 	for (Int scan = 0; scan < 256; ++scan)

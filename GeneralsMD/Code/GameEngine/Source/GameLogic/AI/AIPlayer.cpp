@@ -648,7 +648,7 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 		return nullptr;
 	}
 
-	// GeneralsX @bugfix Bluejanis 16/12/2026 The layout of the AI is larger than some bases, then it built down in the open.
+	// GeneralsX @bugfix TigerWare 16/12/2026 The layout of the AI is larger than some bases, then it built down in the open.
 	Bool stayOnBaseLevel = isSkirmishAI() && m_baseCenterSet && !TheGameLogic->isInSinglePlayerGame() &&
 		!bldgPlan->isKindOf( KINDOF_FS_BASE_DEFENSE ) && !bldgPlan->isKindOf( KINDOF_FS_SUPPLY_CENTER ) &&
 		sqr( pos.x - m_baseCenter.x ) + sqr( pos.y - m_baseCenter.y ) <= sqr( m_baseRadius );
@@ -2174,7 +2174,7 @@ Bool AIPlayer::selectTeamToBuild()
 			enemyArmor = needs.armor >= 1500.0f ? max(enemyArmor, needs.vehicles) : 0;
 			enemyInfantry = needs.infantry >= 1500.0f ? max(enemyInfantry, needs.foot) : 0;
 		}
-		// GeneralsX @feature Bluejanis 18/12/2026 Stealth GLA masses Quad Cannons: they hold air and infantry alike.
+		// GeneralsX @feature TigerWare 18/12/2026 Stealth GLA masses Quad Cannons: they hold air and infantry alike.
 		const Bool massQuads = TheGameLogic->followsAIRules(AI_RULES_MASS_STRIKES) && m_player->getSide() == "GLAStealthGeneral";
 		const Bool fieldFixes = TheGameLogic->followsAIRules(AI_RULES_FIELD_FIXES);
 		const Bool onlineArmy = playsOnlineArmy();
@@ -2567,7 +2567,7 @@ void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName, Bo
 				}
 				if (valid) break;
 			}
-			// GeneralsX @bugfix Bluejanis 16/12/2026 In a full base, the AI planned the supply center on top of the
+			// GeneralsX @bugfix TigerWare 16/12/2026 In a full base, the AI planned the supply center on top of the
 			// supplies. It could never be built there, and the AI did not build anything else while it waited.
 			if (!valid && isSupplyCenter) {
 				TheTerrainVisual->removeAllBibs();
@@ -2717,7 +2717,7 @@ Object *AIPlayer::findSupplyCenter(Int minimumCash, Bool ownBaseOnly)
 		enemyCenter.set( (bounds.lo.x+bounds.hi.x)*0.5f, (bounds.lo.y+bounds.hi.y)*0.5f, 0);
 	}
 
-	// GeneralsX @bugfix Bluejanis 18/12/2026 From 177 a supply center placed off to the side, where the
+	// GeneralsX @bugfix TigerWare 18/12/2026 From 177 a supply center placed off to the side, where the
 	// supplies left room, still serves them: the AI built three next to each other. And the supplies
 	// near the own base count before anybody has driven there: the AI never took its second dock.
 	const Bool sites = TheGameLogic->followsAIRules(AI_RULES_SUPPLY_SITES);

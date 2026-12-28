@@ -51,7 +51,7 @@ GameStateMap *TheGameStateMap = nullptr;
 // METHODS ////////////////////////////////////////////////////////////////////////////////////////
 
 // ------------------------------------------------------------------------------------------------
-// GeneralsX @feature Bluejanis 14/12/2026 Multiplayer saves are written as a skirmish with several human slots.
+// GeneralsX @feature TigerWare 14/12/2026 Multiplayer saves are written as a skirmish with several human slots.
 // A skirmish has no addresses that tell the human slots apart, so each slot gets its number (1-based) as address.
 // ------------------------------------------------------------------------------------------------
 static UnsignedInt getAddressForSavedSlot( Int slotNum )
@@ -367,7 +367,7 @@ void GameStateMap::xfer( Xfer *xfer )
 
 		saveGameInfo->saveGameMapName = TheGameState->portableMapPathToRealMapPath(tmp);
 
-		// GeneralsX @bugfix Bluejanis 15/12/2026 The save of another player must not be able to overwrite other files than maps.
+		// GeneralsX @bugfix TigerWare 15/12/2026 The save of another player must not be able to overwrite other files than maps.
 		if (!TheGameState->isInSaveDirectory(saveGameInfo->saveGameMapName) ||
 			!saveGameInfo->saveGameMapName.endsWithNoCase(".map"))
 		{

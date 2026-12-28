@@ -255,7 +255,7 @@ File*		FileSystem::openFile( const Char *filename, Int access, size_t bufferSize
 				if (it != m_fileExist.end())
 				{
 					++it->second.instanceExists;
-					// GeneralsX @bugfix Bluejanis 15/12/2026 Without the cast this compares with an Int, which is never equal. Then the
+					// GeneralsX @bugfix TigerWare 15/12/2026 Without the cast this compares with an Int, which is never equal. Then the
 					// counter overflows, and a file that was overwritten counts as missing.
 					if (it->second.instanceDoesNotExist != static_cast<FileInstance>(~FileInstance(0)))
 						++it->second.instanceDoesNotExist;

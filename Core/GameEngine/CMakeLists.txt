@@ -1233,7 +1233,7 @@ target_link_libraries(corei_gameengine_public INTERFACE
     stlport
 )
 # GeneralsX @refactor Mr. Meeseeks 21/12/2026 UpdateChecker moved to Core/GeneralsX/Services/UpdateChecker/
-# GeneralsX @feature Bluejanis fork updater (downloads and installs a newer fork release; SAGE_UPDATE_CHECK builds only)
+# GeneralsX @feature TigerWare fork updater (downloads and installs a newer fork release; SAGE_UPDATE_CHECK builds only)
 # SDL3::SDL3 is public so MainMenu.cpp (SDL_OpenURL) finds SDL3/SDL.h.
 if(SAGE_UPDATE_CHECK)
     target_sources(corei_gameengine_private INTERFACE

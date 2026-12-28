@@ -40,7 +40,7 @@ Int MaverickAI::alliedArmyNear(const Player *player, const Coord3D &pos, Real ra
 	return value;
 }
 
-// GeneralsX @feature Bluejanis 18/12/2026 Like a GLA player: idle units at home ride the network
+// GeneralsX @feature TigerWare 18/12/2026 Like a GLA player: idle units at home ride the network
 // to an outlying tunnel under attack instead of walking, and only healthy fighters leave there.
 void AIPlayer::reinforceThroughTunnels()
 {

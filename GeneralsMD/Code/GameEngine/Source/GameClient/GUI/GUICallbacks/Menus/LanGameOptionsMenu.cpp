@@ -282,7 +282,7 @@ void StartPressed()
 		return;
 	}
 
-	// GeneralsX @feature Bluejanis 15/12/2026 The teams of a saved match come from the save.
+	// GeneralsX @feature TigerWare 15/12/2026 The teams of a saved match come from the save.
 	const Bool isSavedMatch = MultiplayerSave::hasSelectedSave(*myGame);
 	const UnicodeString startProblem = MultiplayerSave::getStartProblem(*myGame);
 	if (!startProblem.isEmpty())

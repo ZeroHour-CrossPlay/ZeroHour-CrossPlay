@@ -332,7 +332,7 @@ UnicodeString Version::getUnicodeProductTitle() const
 
 UnicodeString Version::getUnicodeProductVersion() const
 {
-	// GeneralsX @tweak Bluejanis 15/12/2026 Release version instead of the commit count
+	// GeneralsX @tweak TigerWare 15/12/2026 Release version instead of the commit count
 	if (GitReleaseVersion[0] != '\0')
 	{
 		UnicodeString version;
@@ -377,7 +377,7 @@ UnicodeString Version::getUnicodeProductString() const
 
 UnicodeString Version::getUnicodeProductVersionHashString() const
 {
-	// GeneralsX @tweak Bluejanis 15/12/2026 Label the version and show the release date
+	// GeneralsX @tweak TigerWare 15/12/2026 Label the version and show the release date
 	UnicodeString str;
 	str.format(L"%ls %ls | exe:%08X | ini:%08X | Version: %ls",
 		getUnicodeProductTitle().str(),

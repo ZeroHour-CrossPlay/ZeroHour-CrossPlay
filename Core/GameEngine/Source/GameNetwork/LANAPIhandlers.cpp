@@ -876,7 +876,7 @@ void LANAPI::handleInActive(LANMessage *msg, UnsignedInt senderIP) {
 }
 
 #if RTS_ZEROHOUR
-// GeneralsX @feature Bluejanis 15/12/2026 Copy the selected map or save to the players that do not have it.
+// GeneralsX @feature TigerWare 15/12/2026 Copy the selected map or save to the players that do not have it.
 void LANAPI::handleLobbyTransfer( LANMessage *msg, UnsignedInt senderIP )
 {
 	if (m_inLobby || !m_currentGame || m_currentGame->isGameInProgress() ||

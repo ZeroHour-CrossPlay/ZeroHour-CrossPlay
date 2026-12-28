@@ -509,7 +509,7 @@ static void processLoadButtonPress(GameWindow *window)
 	if( selectedGameInfo )
 	{
 
-		// GeneralsX @feature Bluejanis 15/12/2026 Explain how to load a save that belongs to several players.
+		// GeneralsX @feature TigerWare 15/12/2026 Explain how to load a save that belongs to several players.
 		if( needsMultiplayerLobby( selectedGameInfo->filename ) )
 		{
 			MessageBoxOk(

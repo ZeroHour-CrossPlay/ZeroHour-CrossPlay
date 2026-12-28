@@ -618,7 +618,7 @@ void AIPlayer::commandTeams(const TacticsScan &scan)
 					}
 				}
 
-				// GeneralsX @feature Bluejanis 18/12/2026 From 179 artillery that outranges a base defense shells it,
+				// GeneralsX @feature TigerWare 18/12/2026 From 179 artillery that outranges a base defense shells it,
 				// and the short-range units wait outside its reach meanwhile instead of driving into it.
 				if( artillerySiege && defenseCount && !defendingHome && unit->isKindOf( KINDOF_CAN_ATTACK ) &&
 					unit->isAbleToAttack() && !isPureAASupport )
@@ -694,7 +694,7 @@ void AIPlayer::commandTeams(const TacticsScan &scan)
 					}
 				}
 
-				// GeneralsX @feature Bluejanis 18/12/2026 From 178 a unit shooting at a Command Center or barracks switches
+				// GeneralsX @feature TigerWare 18/12/2026 From 178 a unit shooting at a Command Center or barracks switches
 				// to the supply center, power plant, Propaganda or Strategy Center or factory next to it.
 				if( TheGameLogic->followsAIRules( AI_RULES_SIEGE_FOCUS ) && unit->isKindOf( KINDOF_CAN_ATTACK ) &&
 					unit->isAbleToAttack() && !isPureAASupport )

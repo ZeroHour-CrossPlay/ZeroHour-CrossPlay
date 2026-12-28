@@ -79,7 +79,7 @@ if(MSVC)
         "$<$<CONFIG:RelWithDebInfo>:/OPT:REF>"
         "$<$<CONFIG:RelWithDebInfo>:/OPT:NOICF>"
     )
-    # GeneralsX @bugfix Bluejanis 16/11/2026 4 GB address space; 2 GB runs out loading maps at 4K
+    # GeneralsX @bugfix TigerWare 16/11/2026 4 GB address space; 2 GB runs out loading maps at 4K
     target_link_options(g_generals PRIVATE "/LARGEADDRESSAWARE")
 endif()
 

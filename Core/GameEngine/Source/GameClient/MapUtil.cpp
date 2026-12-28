@@ -540,7 +540,7 @@ void MapCache::updateCache()
 	if (m_doLoadStandardMapCacheINI)
 	{
 		loadMapsFromMapCacheINI(mapDir);
-		// GeneralsX @feature Bluejanis 27/12/2026 The community maps in generalsx.big have their own cache.
+		// GeneralsX @feature TigerWare 27/12/2026 The community maps in generalsx.big have their own cache.
 		loadMapsFromMapCacheINI(mapDir, m_communityMapCacheName);
 		m_doLoadStandardMapCacheINI = FALSE;
 	}
@@ -548,7 +548,7 @@ void MapCache::updateCache()
 	updateSavedMatches();
 }
 
-// GeneralsX @feature Bluejanis 15/12/2026 Keeps the multiplayer saves in the map cache up to date.
+// GeneralsX @feature TigerWare 15/12/2026 Keeps the multiplayer saves in the map cache up to date.
 void MapCache::updateSavedMatches()
 {
 #if RTS_ZEROHOUR

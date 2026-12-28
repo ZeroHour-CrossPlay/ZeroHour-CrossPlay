@@ -121,7 +121,7 @@ void NGMPGame::applyLobbyMap(LobbyEntry& lobby)
 	if (TheMapCache)
 	{
 		TheMapCache->updateCache();
-		// GeneralsX @feature Bluejanis 15/12/2026 Saves are found by their checksum.
+		// GeneralsX @feature TigerWare 15/12/2026 Saves are found by their checksum.
 		const UnsignedInt saveCRC = MultiplayerSave::getCRCFromDisplayName(lobby.map_name.c_str());
 		const AsciiString savePath = saveCRC ? MultiplayerSave::findFile(lobby.map_path.c_str(), saveCRC) : AsciiString::TheEmptyString;
 		const MapMetaData *pMap = TheMapCache->findMap(saveCRC ? savePath : AsciiString(lobby.map_path.c_str()));
@@ -130,7 +130,7 @@ void NGMPGame::applyLobbyMap(LobbyEntry& lobby)
 			pMap = TheMapCache->findMap(lobby.map_name.c_str());
 		}
 
-		// GeneralsX @feature Bluejanis 15/12/2026 A missing custom map gets the path that it is copied to.
+		// GeneralsX @feature TigerWare 15/12/2026 A missing custom map gets the path that it is copied to.
 		const Bool isOtherMap = pMap && !lobby.map_official && !saveCRC && (pMap->m_isOfficial ||
 			getMapBaseName(pMap->m_fileName).compareNoCase(getMapBaseName(lobby.map_path.c_str())) != 0);
 		const AsciiString customMapPath = lobby.map_official ? AsciiString::TheEmptyString : getCustomMapPath(lobby.map_path.c_str());
@@ -312,7 +312,7 @@ void NGMPGame::UpdateSlotsFromCurrentLobby()
 	updateMapAvailability();
 }
 
-// GeneralsX @feature Bluejanis 15/12/2026 The lobby server does not know who has a custom map or a save.
+// GeneralsX @feature TigerWare 15/12/2026 The lobby server does not know who has a custom map or a save.
 void NGMPGame::updateMapAvailability()
 {
 	if (!LobbyTransfer::isTransferable(getMap()))
@@ -979,7 +979,7 @@ void NGMPGame::launchGame(void)
 	pTransport->init(getLocalIP(), 8888);
 	TheNetwork->attachTransport(pTransport);
 
-	// GeneralsX @feature Bluejanis 15/12/2026 The connections are made for the slots of the saved match.
+	// GeneralsX @feature TigerWare 15/12/2026 The connections are made for the slots of the saved match.
 	const Bool isSavedMatch = MultiplayerSave::hasSelectedSave(*this);
 	InterruptedMatch::onOnlineMatchStart();
 	const Bool areSlotsAssigned = !isSavedMatch || MultiplayerSave::assignSlots(*this);

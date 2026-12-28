@@ -202,7 +202,7 @@ void GhostObjectManager::xfer( Xfer *xfer )
 	Int localPlayer = m_localPlayer;
 	xfer->xferInt( &localPlayer );
 
-	// GeneralsX @feature Bluejanis 15/12/2026 A saved match is continued by all of its players, not only by the one who saved it.
+	// GeneralsX @feature TigerWare 15/12/2026 A saved match is continued by all of its players, not only by the one who saved it.
 	if( !MultiplayerSave::isLoadingSavedMatch() )
 		m_localPlayer = localPlayer;
 }

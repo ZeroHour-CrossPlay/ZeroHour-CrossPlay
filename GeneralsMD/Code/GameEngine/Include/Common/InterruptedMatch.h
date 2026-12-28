@@ -21,7 +21,7 @@
 
 class LANGameInfo;
 
-// GeneralsX @feature Bluejanis 15/12/2026
+// GeneralsX @feature TigerWare 15/12/2026
 // Saves a multiplayer match when the connection to a player is lost, and brings the players of a LAN match back together:
 // after the score screen, the host gets a lobby with this save and the other players join it.
 class InterruptedMatch

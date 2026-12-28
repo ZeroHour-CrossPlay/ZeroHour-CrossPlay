@@ -71,7 +71,7 @@ void updateOnlineServices(bool headless)
 	if (!headless)
 	{
 		NGMP_OnlineServicesManager::getInstance().update();
-		// GeneralsX @feature Bluejanis QA driver for scripted online lobby tests (inactive unless its env vars are set).
+		// GeneralsX @feature TigerWare QA driver for scripted online lobby tests (inactive unless its env vars are set).
 		::GXQAOnlineUpdate();
 	}
 #else

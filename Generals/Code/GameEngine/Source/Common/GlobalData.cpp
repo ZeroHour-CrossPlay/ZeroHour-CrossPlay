@@ -1118,12 +1118,12 @@ GlobalData::GlobalData()
 	// GeneralsX @feature ClaudeCode 22/11/2026 Centred 16:9 UI layout on wider displays, opt-in (GeneralsX menu or Options.ini)
 	m_ultrawideUI = FALSE;
 	m_clientRetaliationModeEnabled = TRUE; //On by default.
-	m_keyboardOverlayEnabled = TRUE; // GeneralsX @tweak Bluejanis 16/11/2026
+	m_keyboardOverlayEnabled = TRUE; // GeneralsX @tweak TigerWare 16/11/2026
 	m_keyboardOverlayColor = GameMakeColor( 255, 255, 255, 255 );
 	m_keyboardOverlayBackdrop = TRUE;
 	m_keyboardOverlayBackdropColor = GameMakeColor( 0, 0, 0, 128 );
 	m_doubleClickAttackMove = FALSE;
-	m_gridHotkeysEnabled = TRUE; // GeneralsX @tweak Bluejanis 16/11/2026
+	m_gridHotkeysEnabled = TRUE; // GeneralsX @tweak TigerWare 16/11/2026
 	m_gridHotkeyLayout.clear();
 	m_gridHotkeyColumns = 0;
 	m_nonGridHotkeys.clear();

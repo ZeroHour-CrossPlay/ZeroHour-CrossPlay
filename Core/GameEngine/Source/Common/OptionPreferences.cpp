@@ -327,7 +327,7 @@ void OptionPreferences::setUltrawideUIEnabled(Bool val)
 // TheSuperHackers @feature Grid hotkeys assign a command bar key by slot position rather than
 // by whatever letter the string file marked with an ampersand.
 // Options.ini: GridHotkeys = Yes
-// GeneralsX @tweak Bluejanis 16/11/2026
+// GeneralsX @tweak TigerWare 16/11/2026
 Bool OptionPreferences::getGridHotkeysEnabled() const
 {
 	OptionPreferences::const_iterator it = find("GridHotkeys");
@@ -342,7 +342,7 @@ Bool OptionPreferences::getGridHotkeysEnabled() const
 
 // TheSuperHackers @feature Draw each command bar cameo's keyboard hotkey over the cameo.
 // Options.ini: KeyboardOverlay = Yes
-// GeneralsX @tweak Bluejanis 16/11/2026
+// GeneralsX @tweak TigerWare 16/11/2026
 Bool OptionPreferences::getKeyboardOverlayEnabled() const
 {
 	OptionPreferences::const_iterator it = find("KeyboardOverlay");
@@ -364,7 +364,7 @@ Bool OptionPreferences::getKeyboardOverlayEnabled() const
 AsciiString OptionPreferences::getGridHotkeyLayout() const
 {
 	OptionPreferences::const_iterator it = find("GridHotkeyLayout");
-	// GeneralsX @tweak Bluejanis 16/11/2026 Retail 7x2 command bar
+	// GeneralsX @tweak TigerWare 16/11/2026 Retail 7x2 command bar
 	if (it == end() || it->second.isEmpty())
 		return AsciiString("QWERTYUASDFGHJ");
 
@@ -380,7 +380,7 @@ Int OptionPreferences::getGridHotkeyColumns() const
 {
 	OptionPreferences::const_iterator it = find("GridHotkeyColumns");
 	if (it == end())
-		return 7;	// GeneralsX @tweak Bluejanis 16/11/2026
+		return 7;	// GeneralsX @tweak TigerWare 16/11/2026
 
 	Int columns = atoi(it->second.str());
 	if (columns < 0)
