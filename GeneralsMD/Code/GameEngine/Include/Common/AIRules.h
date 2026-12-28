@@ -432,5 +432,14 @@ enum AIRules
 	// winning players' kills were 19% buildings and 11% workers. Workers, trucks and dozers count three times their
 	// price in the target choice, and a unit nothing armed can reach shoots at Supply Centers and oil derricks in reach.
 	AI_RULES_ECONOMY_TARGETS,
-	AI_RULES_CURRENT = AI_RULES_ECONOMY_TARGETS
+	// GeneralsX @feature ClaudeCode 26/12/2026 Janis: people who beat EA's AI placed their first defense at minute 1.7,
+	// 820-930 from their base where the ground narrows; ours came at 2.9, at the base edge. Against computers the
+	// first now goes up from 1.6 min. After the first, defenses close the narrowest place on the way in that cannot be
+	// walked around, as many as its width needs, no farther than 950 from the base. A site there that is not started
+	// within 45 s is given up; one that enemies stand at is given up and built nearer home at once, on the same way in (27/12/2026:
+	// half of them were never built, the enemy walks through there, and each one held back the next defense and the
+	// units' money). Both only in team games and against computers with bonus money: in a fair 1v1 they lost
+	// head-to-head 17:22.
+	AI_RULES_FORWARD_DEFENSES,
+	AI_RULES_CURRENT = AI_RULES_FORWARD_DEFENSES
 };

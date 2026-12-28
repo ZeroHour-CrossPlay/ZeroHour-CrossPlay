@@ -657,6 +657,7 @@ protected:
 	Bool armyCoversKnownEnemies();
 	std::vector<ObjectID> m_seenEnemyUnits;	///< enemy armed units seen so far, sorted (not saved)
 	Bool facesOnlyComputers() const;	///< every enemy still playing is a computer
+	Bool forwardDefensesPay() const;	///< a team game, or an enemy computer with bonus money
 	Bool defendsAgainstComputers() const;	///< every enemy is a computer and the rule for that applies
 	Int defenseWorth(Int *planned = nullptr) const;	///< price of our base defenses standing
 	Bool defenseBelowShare() const;	///< our defenses are worth less than the share of our spending wanted against AIs

@@ -364,6 +364,29 @@ Bool AIPlayer::facesOnlyComputers() const
 	return any;
 }
 
+// GeneralsX @feature ClaudeCode 27/12/2026 Janis: forward defenses and an earlier first defense held Hard off, in team
+// games most; in a fair 1v1 they lost head-to-head 17:22, the money missing in the army.
+Bool AIPlayer::forwardDefensesPay() const
+{
+	Int enemies = 0;
+	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+	{
+		Player *other = ThePlayerList->getNthPlayer(i);
+		// An empty slot of the map counts as active and as an enemy, but plays no game.
+		if (other == m_player || !other->isPlayableSide() || !other->isPlayerActive() || !other->hasAnyObjects())
+			continue;
+		const Relationship r = m_player->getRelationship(other->getDefaultTeam());
+		if (r == ALLIES)
+			return TRUE;
+		if (r != ENEMIES)
+			continue;
+		if (other->getPlayerType() == PLAYER_COMPUTER && other->allowsAICheats())
+			return TRUE;
+		++enemies;
+	}
+	return enemies > 1;
+}
+
 // The price of our base defenses standing or being built; planned, if given, receives the price of one planned and not
 // yet started (the skirmish plan lists several ahead, which do not defend yet). A Tunnel Network is a transport first
 // and does not count.
@@ -389,7 +412,9 @@ Int AIPlayer::defenseWorth(Int *planned) const
 // Defense share of all spending by minute 8-15 for the winners against Hard AI: USA 9-13%, China 8-9%, GLA 5-6%.
 Bool AIPlayer::defenseBelowShare() const
 {
-	if (!defendsAgainstComputers() || TheGameLogic->getFrame() < 120u * LOGICFRAMES_PER_SECOND)
+	// From AI_RULES_FORWARD_DEFENSES the first goes up at 1.6 min: people who beat EA's AI placed theirs at 1.7.
+	const UnsignedInt from = TheGameLogic->followsAIRules(AI_RULES_FORWARD_DEFENSES) && forwardDefensesPay() ? 95u : 120u;
+	if (!defendsAgainstComputers() || TheGameLogic->getFrame() < from * LOGICFRAMES_PER_SECOND)
 		return FALSE;
 	const AsciiString &side = m_player->getSide();
 	const Int percent = side.startsWith("America") ? 11 : side.startsWith("China") ? 9 : 6;

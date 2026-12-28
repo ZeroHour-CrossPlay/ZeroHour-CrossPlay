@@ -3,6 +3,8 @@
 // launch their attack teams, never guard the base and build no flank defences.
 #pragma once
 
+#include <vector>
+
 class PolygonTrigger;
 
 namespace AISkirmishMapData
@@ -22,4 +24,19 @@ Int getComputedAreaCount();
 
 /// QA (GX_QA_STRIP_MAP_AI): play a map as if it had only start positions. Called before complete().
 void stripForQA();
+
+/// A gap in the ground that, with the others found with it, closes every way in.
+struct Chokepoint
+{
+	Coord3D at;       ///< its middle
+	Coord3D end1, end2; ///< its two ends
+	float width;      ///< how far across
+	Coord3D outward;  ///< from home toward it
+	bool main;        ///< the shortest way from the enemy passes it
+};
+
+/// The gaps between nearest and farthest from home that, closed together, part home from the enemy, the fewest ground
+/// to close (the nearer of two alike), the shortest way's first and then the wider. FALSE on
+/// open ground (more than 1600 across in all).
+bool findChokepoints(const Coord3D &home, const Coord3D &enemy, float nearest, float farthest, std::vector<Chokepoint> &gaps);
 }

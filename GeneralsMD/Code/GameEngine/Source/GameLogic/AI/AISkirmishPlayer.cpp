@@ -61,6 +61,7 @@
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameClient/TerrainVisual.h"
+#include "GameLogic/AISkirmishMapData.h"
 
 
 #define USE_DOZER 1
@@ -862,6 +863,180 @@ Int AISkirmishPlayer::countBaseDefensesNear(const Coord3D *pos, Real radius) con
 	return count;
 }
 
+// GeneralsX @feature ClaudeCode 26/12/2026 Janis (AI_RULES_FORWARD_DEFENSES): people who beat EA's AI put their
+// defenses where the ground narrows on the way in, so that a few close it and none can be walked around (820-930 from
+// their base, against our 520 at the base edge). The gaps that together close every way in from the nearest enemy, from
+// just past the base to 45% of the way (the fewest ground to close, the nearer of alike), take the first defenses:
+// each spread across its gap, one for every 220 of width, at most three; then the entrance as before.
+Bool AISkirmishPlayer::buildBaseDefenseForward(const ThingTemplate *defense)
+{
+	if (!TheGameLogic->followsAIRules(AI_RULES_FORWARD_DEFENSES) || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame() ||
+	    !m_baseCenterSet || TheGameLogic->usesWingCoordination() || strstr(defense->getName().str(), "Tunnel") ||
+	    !forwardDefensesPay())
+		return FALSE;
+	// The first defense stands at the base edge: the opening asks for it before there is money for a far one.
+	if (defenseWorth() <= 0)
+		return FALSE;
+	if (m_chokeState == 0) {
+		m_chokeState = 2;
+		const Waypoint *enemyStart = nullptr;
+		Real best = 0.0f;
+		for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i) {
+			Player *player = ThePlayerList->getNthPlayer(i);
+			AsciiString name;
+			name.format("Player_%d_Start", player->getMpStartIndex()+1);
+			const Waypoint *start = TheTerrainLogic->getWaypointByName(name);
+			if (!start || !player->isPlayerActive() || m_player->getRelationship(player->getDefaultTeam()) != ENEMIES)
+				continue;
+			const Real d = sqr(start->getLocation()->x-m_baseCenter.x) + sqr(start->getLocation()->y-m_baseCenter.y);
+			if (!enemyStart || d < best) {
+				enemyStart = start;
+				best = d;
+			}
+		}
+		// No farther than people build theirs (820-930): beyond, the gap is the enemy's way and the army is not there.
+		if (enemyStart && AISkirmishMapData::findChokepoints(m_baseCenter, *enemyStart->getLocation(), m_baseRadius + 60.0f,
+		    min(950.0f, 0.45f*WWMath::Sqrt(best)), m_chokes))
+			m_chokeState = 1;
+		m_chokeGivenUp.assign(m_chokes.size(), 0u);
+		if (TheGlobalData->m_aiTrace) {
+			printf("GX_CHOKE %u %d %d", TheGameLogic->getFrame(), m_player->getPlayerIndex(), (Int)m_chokes.size());
+			for (size_t i = 0; i < m_chokes.size(); ++i)
+				printf(" %.0f,%.0f,%.0f,%.0f", m_chokes[i].at.x, m_chokes[i].at.y, m_chokes[i].width,
+				       WWMath::Sqrt(sqr(m_chokes[i].at.x-m_baseCenter.x) + sqr(m_chokes[i].at.y-m_baseCenter.y)));
+			printf("\n");
+		}
+	}
+	if (m_chokeState != 1)
+		return FALSE;
+
+	const Real angle = defense->getPlacementViewAngle();
+	const Real radius = defense->getTemplateGeometryInfo().getBoundingCircleRadius();
+	for (size_t g = 0; g < m_chokes.size(); ++g) {
+		const AISkirmishMapData::Chokepoint &gap = m_chokes[g];
+		if (m_chokeGivenUp[g] && TheGameLogic->getFrame() < m_chokeGivenUp[g] + 180u*LOGICFRAMES_PER_SECOND)
+			continue;
+		const Int wanted = min<Int>(3, max<Int>(1, (Int)REAL_TO_INT_CEIL(gap.width/220.0f)));
+		if (countBaseDefensesNear(&gap.at, 0.5f*gap.width + 150.0f) >= wanted)
+			continue;
+		Coord2D inward;
+		inward.x = -gap.outward.x;
+		inward.y = -gap.outward.y;
+		inward.normalize();
+		// The slots along the gap, middle first; each takes one defense, a little behind the gap.
+		for (Int n = 0; n < wanted; ++n) {
+			const Int slot = (wanted - 1)/2 + ((n & 1) ? -(n + 1)/2 : (n + 1)/2);
+			if (slot < 0 || slot >= wanted)
+				continue;
+			const Real t = (slot + 0.5f)/wanted;
+			Coord3D target;
+			target.x = gap.end1.x + (gap.end2.x - gap.end1.x)*t + inward.x*(radius + 20.0f);
+			target.y = gap.end1.y + (gap.end2.y - gap.end1.y)*t + inward.y*(radius + 20.0f);
+			if (countBaseDefensesNear(&target, max(2.0f*radius, 0.4f*gap.width/wanted)) > 0)
+				continue;
+			for (Int k = 0; k < 9; ++k) {
+				Coord3D pos = target;
+				const Real wiggle = 2*PATHFIND_CELL_SIZE_F*((k + 1)/2)*((k & 1) ? -1.0f : 1.0f);
+				pos.x += -inward.y*wiggle + inward.x*(k >= 5 ? 2*PATHFIND_CELL_SIZE_F : 0.0f);
+				pos.y += inward.x*wiggle + inward.y*(k >= 5 ? 2*PATHFIND_CELL_SIZE_F : 0.0f);
+				pos.z = TheTerrainLogic->getGroundHeight(pos.x, pos.y);
+				if (TheBuildAssistant->isLocationLegalToBuild(&pos, defense, angle,
+						BuildAssistant::TERRAIN_RESTRICTIONS|BuildAssistant::NO_OBJECT_OVERLAP, nullptr, m_player) != LBC_OK)
+					continue;
+				TheTerrainVisual->removeAllBibs();
+				if (TheGlobalData->m_aiTrace)
+					printf("GX_FORWARD_DEFENSE %u %d %s %.0f %.0f %d %d %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(),
+					       defense->getName().str(), pos.x, pos.y, (Int)g, slot, wanted);
+				pos.z = 0;
+				m_player->addToPriorityBuildList(defense->getName(), &pos, angle);
+				ForwardSite site = { pos, TheGameLogic->getFrame(), (Int)g };
+				m_forwardSites.push_back(site);
+				return TRUE;
+			}
+		}
+	}
+	TheTerrainVisual->removeAllBibs();
+	return FALSE;
+}
+
+// GeneralsX @feature ClaudeCode 27/12/2026 Janis (AI_RULES_FORWARD_DEFENSES): a defense planned at a gap where
+// enemies stand, or not started 45 s after it was planned, is given up and its gap left alone for three minutes; one
+// given up for enemies goes to the base entrance at once. Half
+// of them were never built (the enemy's army walks through the gap), and while one waited the next defense waited a
+// minute and its price was kept from the units.
+void AISkirmishPlayer::giveUpContestedForwardSites()
+{
+	const UnsignedInt now = TheGameLogic->getFrame();
+	for (size_t i = 0; i < m_forwardSites.size(); ) {
+		const ForwardSite site = m_forwardSites[i];
+		BuildListInfo *found = nullptr;
+		for (BuildListInfo *info = m_player->getBuildList(); info && !found; info = info->getNext())
+			if (info->isPriorityBuild() && sqr(info->getLocation()->x - site.at.x) + sqr(info->getLocation()->y - site.at.y) < 1.0f)
+				found = info;
+		const ThingTemplate *plan = found ? TheThingFactory->findTemplate(found->getTemplateName()) : nullptr;
+		if (!plan || found->getObjectID() != INVALID_ID || found->getObjectTimestamp() != 0 || !found->isBuildable()) {
+			m_forwardSites.erase(m_forwardSites.begin() + i);	// started, or gone
+			continue;
+		}
+		const Bool contested = !isLocationSafe(found->getLocation(), plan);
+		if (!contested && now < site.planned + 45u*LOGICFRAMES_PER_SECOND) {
+			++i;
+			continue;
+		}
+		found->setNumRebuilds(0);
+		if (site.gap >= 0 && site.gap < (Int)m_chokeGivenUp.size())
+			m_chokeGivenUp[site.gap] = now;
+		if (TheGlobalData->m_aiTrace)
+			printf("GX_FORWARD_GIVEN_UP %u %d %s %.0f %.0f %d %s\n", now, m_player->getPlayerIndex(), plan->getName().str(), site.at.x, site.at.y,
+			       site.gap, contested ? "enemies" : "waited");
+		m_forwardSites.erase(m_forwardSites.begin() + i);
+		// Enemies at the gap: the same defense nearer home instead, now, where the army fights beside it (Janis): on
+		// that gap's way in from the base edge out, else at the base entrance. It takes the given-up one's turn, so the
+		// next one waits as usual.
+		if (contested) {
+			const Bool behind = buildBaseDefenseBehind(plan, site.at);
+			const Bool entrance = !behind && buildBaseDefenseAtEntrance(plan);
+			if (behind || entrance)
+				m_defenseToppedUpAt = now;
+			if (TheGlobalData->m_aiTrace)
+				printf("GX_FORWARD_FALLBACK %u %d %s %s\n", now, m_player->getPlayerIndex(), plan->getName().str(),
+				       behind ? "behind" : entrance ? "entrance" : "none");
+		}
+	}
+}
+
+// On the way in through a gap, nearer home: from just inside the base edge out toward the gap, the first spot on the
+// base's level where the defense fits, no enemy stands and fewer than two defenses stand already.
+Bool AISkirmishPlayer::buildBaseDefenseBehind(const ThingTemplate *defense, const Coord3D &gapAt)
+{
+	const Real dx = gapAt.x - m_baseCenter.x, dy = gapAt.y - m_baseCenter.y;
+	const Real dist = WWMath::Sqrt(sqr(dx) + sqr(dy));
+	if (dist < 1.0f)
+		return FALSE;
+	const Real ux = dx/dist, uy = dy/dist;
+	const Real angle = defense->getPlacementViewAngle();
+	const Real radius = defense->getTemplateGeometryInfo().getBoundingCircleRadius();
+	for (Real d = 0.8f*m_baseRadius; d <= dist - 150.0f; d += 2*PATHFIND_CELL_SIZE_F) {
+		for (Int k = 0; k < 5; ++k) {
+			const Real across = ((k + 1)/2)*(radius + 2*PATHFIND_CELL_SIZE_F)*((k & 1) ? -1.0f : 1.0f);
+			Coord3D pos;
+			pos.x = m_baseCenter.x + ux*d - uy*across;
+			pos.y = m_baseCenter.y + uy*d + ux*across;
+			pos.z = TheTerrainLogic->getGroundHeight(pos.x, pos.y);
+			if (!isOnBaseLevel(&pos) || countBaseDefensesNear(&pos, 2.5f*radius) >= 2 || !isLocationSafe(&pos, defense) ||
+			    TheBuildAssistant->isLocationLegalToBuild(&pos, defense, angle,
+			        BuildAssistant::TERRAIN_RESTRICTIONS|BuildAssistant::NO_OBJECT_OVERLAP, nullptr, m_player) != LBC_OK)
+				continue;
+			TheTerrainVisual->removeAllBibs();
+			pos.z = 0;
+			m_player->addToPriorityBuildList(defense->getName(), &pos, angle);
+			return TRUE;
+		}
+	}
+	TheTerrainVisual->removeAllBibs();
+	return FALSE;
+}
+
 Bool AISkirmishPlayer::buildBaseDefenseAtEntrance(const ThingTemplate *defense)
 {
 	if (TheGameLogic->isInSinglePlayerGame() || !m_baseCenterSet)
@@ -954,7 +1129,7 @@ void AISkirmishPlayer::buildAIBaseDefenseStructure(const AsciiString &thingName,
 			return;
 		}
 	}
-	if (buildBaseDefenseAtEntrance(tTemplate) || (TheGameLogic->usesWingCoordination() &&
+	if ((!flank && buildBaseDefenseForward(tTemplate)) || buildBaseDefenseAtEntrance(tTemplate) || (TheGameLogic->usesWingCoordination() &&
 	    (m_wingRole == WingFlank || isWingPocket()) && !m_player->getSide().startsWith("GLA"))) {
 		return;
 	}
@@ -1264,6 +1439,8 @@ void AISkirmishPlayer::doBaseBuilding()
 		if (m_buildDelay<1) {
 			// GeneralsX @feature ClaudeCode 25/12/2026 Against computers one more defense at the entrance while ours are
 			// worth less than the winners' share of our spending, one at a time: a planned one waits a minute at most.
+			if (!m_forwardSites.empty())
+				giveUpContestedForwardSites();
 			if (defenseBelowShare()) {
 				Int planned = 0;
 				const Int worth = defenseWorth(&planned);

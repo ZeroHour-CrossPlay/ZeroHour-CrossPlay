@@ -28,6 +28,8 @@
 
 #pragma once
 
+#include "GameLogic/AISkirmishMapData.h"
+
 #include "Common/GameMemory.h"
 #include "GameLogic/AIPlayer.h"
 
@@ -102,6 +104,14 @@ protected:
 	Int countBaseDefensesNear(const Coord3D *pos, Real radius) const;
 	Bool nearestEnemyEntrance(Coord3D *entrance) const;	///< Where the closest enemy's ground units enter the base.
 	Bool buildBaseDefenseAtEntrance(const ThingTemplate *defense);
+	Bool buildBaseDefenseForward(const ThingTemplate *defense);
+	Int m_chokeState = 0;	///< not saved: 0 not looked for yet, 1 found, 2 none
+	std::vector<AISkirmishMapData::Chokepoint> m_chokes;	///< not saved: the gaps that close the way in
+	std::vector<UnsignedInt> m_chokeGivenUp;	///< not saved: per gap, when a defense planned there was given up
+	struct ForwardSite { Coord3D at; UnsignedInt planned; Int gap; };
+	std::vector<ForwardSite> m_forwardSites;	///< not saved: defenses planned at a gap and not started yet
+	void giveUpContestedForwardSites();
+	Bool buildBaseDefenseBehind(const ThingTemplate *defense, const Coord3D &gapAt);
 	Int getMyEnemyPlayerIndex();
 	void acquireEnemy();
 	void doSurrender();

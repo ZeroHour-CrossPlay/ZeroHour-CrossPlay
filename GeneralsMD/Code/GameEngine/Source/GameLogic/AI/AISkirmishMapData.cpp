@@ -839,3 +839,178 @@ void AISkirmishMapData::complete()
 	layApproachPaths(starts);
 }
 
+
+namespace
+{
+// Max flow over the coarse map (Dinic): each open cell is a node pair joined by its capacity, neighbours joined freely.
+struct FlowEdge { Int to; Int cap; };
+struct Flow
+{
+	std::vector<FlowEdge> edges;
+	std::vector<std::vector<Int> > out;
+	std::vector<Int> level, next;
+	explicit Flow(Int nodes) : out(nodes), level(nodes), next(nodes) {}
+	void add(Int a, Int b, Int cap)
+	{
+		out[a].push_back((Int)edges.size());
+		edges.push_back(FlowEdge{ b, cap });
+		out[b].push_back((Int)edges.size());
+		edges.push_back(FlowEdge{ a, 0 });
+	}
+	Bool levels(Int s, Int t)
+	{
+		std::fill(level.begin(), level.end(), -1);
+		std::vector<Int> queue(1, s);
+		level[s] = 0;
+		for (size_t q = 0; q < queue.size(); ++q)
+			for (size_t k = 0; k < out[queue[q]].size(); ++k) {
+				const FlowEdge &e = edges[out[queue[q]][k]];
+				if (e.cap > 0 && level[e.to] < 0) {
+					level[e.to] = level[queue[q]] + 1;
+					queue.push_back(e.to);
+				}
+			}
+		return level[t] >= 0;
+	}
+	Int push(Int v, Int t, Int f)
+	{
+		if (v == t)
+			return f;
+		for (; next[v] < (Int)out[v].size(); ++next[v]) {
+			const Int id = out[v][next[v]];
+			FlowEdge &e = edges[id];
+			if (e.cap <= 0 || level[e.to] != level[v] + 1)
+				continue;
+			const Int got = push(e.to, t, min(f, e.cap));
+			if (got > 0) {
+				e.cap -= got;
+				edges[id ^ 1].cap += got;
+				return got;
+			}
+		}
+		return 0;
+	}
+	Int run(Int s, Int t, Int limit)
+	{
+		Int total = 0;
+		while (total < limit && levels(s, t)) {
+			std::fill(next.begin(), next.end(), 0);
+			while (total < limit) {
+				const Int f = push(s, t, limit);
+				if (f == 0)
+					break;
+				total += f;
+			}
+		}
+		return total;
+	}
+};
+}
+
+// GeneralsX @feature ClaudeCode 26/12/2026 Janis: players put their defenses where the ground narrows, so a few close
+// the way in and none can be walked around; a share of the way to the enemy means something else on every map. The
+// fewest coarse cells between nearest and farthest from home that, closed together, part home from the enemy: a minimum
+// cut, each cell costing a little more the farther out it lies, so the nearer of two alike gaps wins. Each connected
+// piece of the cut is one gap.
+Bool AISkirmishMapData::findChokepoints(const Coord3D &home, const Coord3D &enemy, Real nearest, Real farthest,
+	std::vector<Chokepoint> &gaps)
+{
+	gaps.clear();
+	buildCoarseMap();
+	const Int from = nearestOpenCell(home), to = nearestOpenCell(enemy);
+	if (from < 0 || to < 0 || from == to)
+		return FALSE;
+	static const Int DX[8] = { 1, -1, 0, 0, 1, 1, -1, -1 };
+	static const Int DY[8] = { 0, 0, 1, -1, 1, -1, 1, -1 };
+	const Int INF = 1 << 28;
+	const Int cells = s_map.width * s_map.height;
+	const Int source = 2 * cells, sink = 2 * cells + 1;
+	Flow flow(2 * cells + 2);
+	for (Int c = 0; c < cells; ++c) {
+		if (!s_map.open[c])
+			continue;
+		const Real d = distance(s_map.spot[c], home);
+		const Bool cuttable = d >= nearest && d <= farthest && c != from && c != to;
+		flow.add(2 * c, 2 * c + 1, cuttable ? 20 + (Int)((d - nearest) / 100.0f) : INF);
+		const Int x = c % s_map.width, y = c / s_map.width;
+		for (Int k = 0; k < 8; ++k) {
+			const Int nx = x + DX[k], ny = y + DY[k];
+			if (nx < 0 || ny < 0 || nx >= s_map.width || ny >= s_map.height)
+				continue;
+			const Int n = ny * s_map.width + nx;
+			if (!s_map.open[n] || (k >= 4 && (!s_map.open[y * s_map.width + nx] || !s_map.open[ny * s_map.width + x])))
+				continue;
+			flow.add(2 * c + 1, 2 * n, INF);
+		}
+	}
+	flow.add(source, 2 * from, INF);
+	flow.add(2 * to + 1, sink, INF);
+	// More than 40 cells (1600 across) is open country, no gap to close.
+	const Int cut = flow.run(source, sink, 40 * 30);
+	if (cut <= 0 || cut >= 40 * 30)
+		return FALSE;
+	// The cut: cells whose entry the source still reaches and whose exit it does not.
+	flow.levels(source, sink);
+	std::vector<Int> inCut;
+	for (Int c = 0; c < cells; ++c)
+		if (s_map.open[c] && flow.level[2 * c] >= 0 && flow.level[2 * c + 1] < 0)
+			inCut.push_back(c);
+	// Pieces of the cut closer than 120 are one way in (a gap broken by a rock).
+	std::vector<Int> onWay;
+	coarseSearch(from, to, nullptr, onWay);
+	std::vector<unsigned char> taken(cells, 0);
+	for (size_t i = 0; i < inCut.size(); ++i) {
+		if (taken[inCut[i]])
+			continue;
+		std::vector<Int> piece(1, inCut[i]);
+		taken[inCut[i]] = 1;
+		for (size_t q = 0; q < piece.size(); ++q) {
+			for (size_t j = 0; j < inCut.size(); ++j) {
+				const Int o = inCut[j];
+				if (!taken[o] && distance(s_map.spot[o], s_map.spot[piece[q]]) < 120.0f) {
+					taken[o] = 1;
+					piece.push_back(o);
+				}
+			}
+		}
+		Bool main = FALSE;
+		for (size_t q = 0; q < piece.size() && !main; ++q)
+			main = std::find(onWay.begin(), onWay.end(), piece[q]) != onWay.end();
+		Chokepoint gap;
+		gap.at.x = gap.at.y = gap.at.z = 0.0f;
+		for (size_t q = 0; q < piece.size(); ++q) {
+			gap.at.x += s_map.spot[piece[q]].x / piece.size();
+			gap.at.y += s_map.spot[piece[q]].y / piece.size();
+		}
+		gap.at.z = TheTerrainLogic->getGroundHeight(gap.at.x, gap.at.y);
+		gap.width = piece.size() * COARSE_SIZE;
+		gap.main = main;
+		gap.outward.x = gap.at.x - home.x;
+		gap.outward.y = gap.at.y - home.y;
+		gap.outward.z = 0.0f;
+		// The ends of the gap, for spreading the defenses across it.
+		Real far1 = -1.0f;
+		gap.end1 = gap.end2 = s_map.spot[piece[0]];
+		for (size_t q = 0; q < piece.size(); ++q)
+			for (size_t r = q + 1; r < piece.size(); ++r) {
+				const Real d = distance(s_map.spot[piece[q]], s_map.spot[piece[r]]);
+				if (d > far1) {
+					far1 = d;
+					gap.end1 = s_map.spot[piece[q]];
+					gap.end2 = s_map.spot[piece[r]];
+				}
+			}
+		gaps.push_back(gap);
+	}
+	// Gaps more than 1600 across in all are open ground a few defenses cannot close.
+	Real total = 0.0f;
+	for (size_t i = 0; i < gaps.size(); ++i)
+		total += gaps[i].width;
+	if (total > 1600.0f)
+		gaps.clear();
+	// The way the enemy comes first, then the wider ways.
+	std::stable_sort(gaps.begin(), gaps.end(), [](const Chokepoint &a, const Chokepoint &b) {
+		return a.main != b.main ? a.main : a.width > b.width;
+	});
+	return !gaps.empty();
+}
