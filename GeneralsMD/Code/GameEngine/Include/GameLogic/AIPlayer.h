@@ -395,6 +395,7 @@ protected:
 	Bool m_sneakWorkerDug = FALSE;
 	void assignWing();
 	void assignRaptorWing();
+	Bool shieldedStart() const;
 	void wingSorties();
 	Bool wingEmergency();
 	void wingChinookScreen();

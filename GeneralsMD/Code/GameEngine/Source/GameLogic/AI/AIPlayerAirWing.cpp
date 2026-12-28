@@ -207,6 +207,57 @@ void AIPlayer::assignWing()
 	}
 }
 
+// From AI_RULES_SHIELDED_RAPTORS: our nearest enemy start is 1.3x and more farther away than our allies' nearest, on
+// average: they stand between us and the enemy.
+Bool AIPlayer::shieldedStart() const
+{
+	Coord3D starts[MAX_PLAYER_COUNT];
+	Bool ally[MAX_PLAYER_COUNT];
+	Int count = 0, me = -1;
+	for (Int i = 0; i < ThePlayerList->getPlayerCount() && count < MAX_PLAYER_COUNT; ++i)
+	{
+		Player *p = ThePlayerList->getNthPlayer(i);
+		// An empty slot of the map counts as active, but has no base.
+		if (!p->isPlayableSide() || !p->isPlayerActive() || !p->hasAnyObjects() ||
+		    !maverickStartPositionLoc(p->getMpStartIndex(), &starts[count]))
+			continue;
+		const Relationship r = m_player->getRelationship(p->getDefaultTeam());
+		if (p != m_player && r != ALLIES && r != ENEMIES)
+			continue;
+		ally[count] = p == m_player || r == ALLIES;
+		if (p == m_player)
+			me = count;
+		++count;
+	}
+	if (me < 0)
+		return FALSE;
+	Real mine = 0.0f, theirs = 0.0f;
+	Int allies = 0;
+	for (Int a = 0; a < count; ++a)
+	{
+		if (!ally[a])
+			continue;
+		Real nearest = FLT_MAX;
+		for (Int e = 0; e < count; ++e)
+			if (!ally[e])
+				nearest = min(nearest, wingDist(starts[a], starts[e]));
+		if (nearest == FLT_MAX)
+			return FALSE;
+		if (a == me)
+			mine = WWMath::Sqrtf(nearest);
+		else
+		{
+			theirs += WWMath::Sqrtf(nearest);
+			++allies;
+		}
+	}
+	const Bool shielded = allies > 0 && mine >= 1.3f * theirs / allies;
+	if (TheGlobalData->m_aiTrace)
+		printf("GX_SHIELDED %u %d %.0f %.0f %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), mine,
+		       allies ? theirs / allies : 0.0f, int(shielded));
+	return shielded;
+}
+
 // GeneralsX @feature Bluejanis 18/12/2026 On other big team maps the Air Force flies the same Raptor wing
 // from its own base, beside its usual ground army.
 void AIPlayer::assignRaptorWing()
@@ -225,7 +276,8 @@ void AIPlayer::assignRaptorWing()
 		else
 			++enemies;
 	}
-	if (allies < 3 || enemies < 3)
+	if (TheGameLogic->followsAIRules(AI_RULES_SHIELDED_RAPTORS) ? (allies < 2 || enemies < 2 || !shieldedStart()) :
+	    (allies < 3 || enemies < 3))
 		return;
 	m_wingRole = WingRaptors;
 	m_wingPocket = m_baseCenter;
@@ -1238,8 +1290,9 @@ void AIPlayer::updateWing()
 	{
 		if (hostileDawn)
 			assignWing();
-		// Away from Hostile Dawn no flanks cover the base: it comes first.
-		else if (now >= 600 * LOGICFRAMES_PER_SECOND)
+		// Away from Hostile Dawn no flanks cover the base: it comes first. From AI_RULES_SHIELDED_RAPTORS allies do
+		// cover a shielded start, so its wing starts at minute 5.
+		else if (now >= (TheGameLogic->followsAIRules(AI_RULES_SHIELDED_RAPTORS) ? 300 : 600) * LOGICFRAMES_PER_SECOND)
 			assignRaptorWing();
 	}
 	if (m_wingRole == WingPocket || m_wingRole == WingRaptors)

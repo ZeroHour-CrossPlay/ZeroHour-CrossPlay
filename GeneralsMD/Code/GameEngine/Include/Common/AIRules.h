@@ -452,5 +452,10 @@ enum AIRules
 	// Fighters wait for minute 10 and stop at two, King Raptors stop at two in a 1v1 against China or GLA, and
 	// Minigunners at two and one for every two Tank Hunters; a Listening Outpost or a Comanche is trained instead.
 	AI_RULES_AIR_INFANTRY_MIX,
-	AI_RULES_CURRENT = AI_RULES_AIR_INFANTRY_MIX
+	// GeneralsX @feature ClaudeCode 28/12/2026 Janis: in team games, Air Force players whose nearest enemy was 1.3x and
+	// more farther away than their allies' spent 15% of their army on King Raptors (19% in the first ten minutes),
+	// exposed ones 9% (Hostile Dawn: 21% against 4%). The Raptor wing now flies from such a shielded start from minute 5,
+	// in 2v2 too; an exposed Air Force general keeps a normal army to defend itself, in 3v3 as well.
+	AI_RULES_SHIELDED_RAPTORS,
+	AI_RULES_CURRENT = AI_RULES_SHIELDED_RAPTORS
 };
