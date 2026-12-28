@@ -808,32 +808,10 @@ AsciiString NGMPGame::generateLadderGameResultsPacket(void)
 }
 
 // GeneralsX @feature ClaudeCode 26/12/2026 Janis: a new lobby starts with the settings of the last one the player hosted.
-// One text for all slots: state, side, color, team, start position, cheats and user ID, slots separated by a slash.
-NGMPGame::HostedSlots NGMPGame::readHostedSlots(const AsciiString &text)
+static HostedSlots readHostedSlotsFrom(const CustomMatchPreferences &pref)
 {
-	HostedSlots slots{};
-	const char *position = text.str();
-	for (HostedSlot &slot : slots)
-	{
-		HostedSlot read;
-		Int state = 0, cheats = 0, length = 0;
-		if (sscanf(position, "%d,%d,%d,%d,%d,%d,%lld%n", &state, &read.side, &read.color, &read.team, &read.startPos,
-			&cheats, &read.userID, &length) != 7)
-			break;
-		position += length;
-		if (*position == '/')
-			++position;
-
-		// The file can come from a game with other armies or have been edited.
-		if (state < SLOT_OPEN || state > SLOT_RUSH_AI || read.side < PLAYERTEMPLATE_MIN || read.side >= ThePlayerTemplateStore->getPlayerTemplateCount() ||
-			read.color < -1 || read.color >= TheMultiplayerSettings->getNumColors() || read.team < -1 || read.team >= MAX_SLOTS / 2 ||
-			read.startPos < -1 || read.startPos >= MAX_SLOTS)
-			continue;
-		read.state = static_cast<SlotState>(state);
-		read.aiCheats = cheats != 0;
-		slot = read;
-	}
-	return slots;
+	return readHostedSlots(pref.getAsciiString("HostedSlots", AsciiString::TheEmptyString),
+		ThePlayerTemplateStore->getPlayerTemplateCount(), TheMultiplayerSettings->getNumColors());
 }
 
 Bool NGMPGame::isHostedMap(const AsciiString &rememberedMap) const
@@ -848,12 +826,12 @@ void NGMPGame::rememberHostSettings() const
 		return;
 
 	CustomMatchPreferences pref;
-	const HostedSlots previous = readHostedSlots(pref.getAsciiString("HostedSlots", AsciiString::TheEmptyString));
-	AsciiString text;
+	const HostedSlots previous = readHostedSlotsFrom(pref);
+	HostedSlots slots;
 	for (Int i = 0; i < MAX_SLOTS; ++i)
 	{
 		const NGMPGameSlot &slot = m_Slots[i];
-		HostedSlot current;
+		HostedSlot &current = slots[i];
 		current.state = slot.getState();
 		if (slot.isOccupied())
 		{
@@ -872,12 +850,8 @@ void NGMPGame::rememberHostSettings() const
 				return other.isHuman() && other.m_userID == missingID; }))
 				current = previous[i];
 		}
-		AsciiString slotText;
-		slotText.format("%s%d,%d,%d,%d,%d,%d,%lld", i ? "/" : "", current.state, current.side, current.color, current.team,
-			current.startPos, current.aiCheats ? 1 : 0, current.userID);
-		text.concat(slotText);
 	}
-	pref.setAsciiString("HostedSlots", text);
+	pref.setAsciiString("HostedSlots", writeHostedSlots(slots));
 	pref.setPreferredMap(getMap());
 	pref.setStartingCash(getStartingCash());
 	pref.setSuperweaponRestricted(getSuperweaponRestriction() != 0);
@@ -901,7 +875,7 @@ void NGMPGame::restoreHostSettings()
 		m_hostedMap = QuotedPrintableToAsciiString(pref.getAsciiString("Map", AsciiString::TheEmptyString));
 		m_hostedSlots = {};
 		if (isHostedMap(m_hostedMap))
-			m_hostedSlots = readHostedSlots(pref.getAsciiString("HostedSlots", AsciiString::TheEmptyString));
+			m_hostedSlots = readHostedSlotsFrom(pref);
 		m_hostedAIDeadline = now + std::chrono::seconds(10);
 		for (Int i = 0; i < MAX_SLOTS; ++i)
 		{

@@ -30,7 +30,8 @@ jobs:
         game:
           - id: generalsxzh
             name: Zero Hour
-            target: z_generals
+            target: z_generals z_googletest graphics_driver_test
+            tests: "ON"
             folder: GeneralsMD
             exe: GeneralsXZH.exe
             pdb: GeneralsXZH.pdb
@@ -42,6 +43,7 @@ jobs:
             id: generalsx
             name: Generals Base
             target: g_generals
+            tests: "OFF"
             folder: Generals
             exe: GeneralsX.exe
             pdb: GeneralsX.pdb
@@ -140,6 +142,8 @@ jobs:
             -DRTS_BUILD_ZEROHOUR_TOOLS=OFF `
             -DRTS_BUILD_GENERALS_TOOLS=OFF `
             -DRTS_BUILD_OPTION_SAGE_PATCH=OFF `
+            -DRTS_BUILD_OPTION_TESTS=${{ matrix.game.tests }} `
+            -DRTS_TESTS_COMPARE_ICU=OFF `
             -DSAGE_USE_DX8=ON
 
       - name: Save vcpkg binary cache
@@ -164,6 +168,18 @@ jobs:
         with:
           path: ${{ github.workspace }}/sccache-cache
           key: ${{ steps.sccache_cache.outputs.cache-primary-key || format('sccache-win64-{0}-{1}-{2}', matrix.game.id, steps.toolchain_id.outputs.msvc_abi, github.sha) }}
+
+      - name: Test
+        if: ${{ matrix.game.tests == 'ON' }}
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $sdl = Get-ChildItem build/win64 -Recurse -Include SDL3.dll, SDL3_image.dll | ForEach-Object DirectoryName | Sort-Object -Unique
+          $vcpkg = Resolve-Path vcpkg_installed/x64-windows/bin, build/win64/vcpkg_installed/x64-windows/bin -ErrorAction SilentlyContinue
+          $env:PATH = (@($sdl) + @($vcpkg.Path) + $env:PATH) -join ';'
+          "TEST_PATH=$env:PATH" >> $env:GITHUB_ENV
+          ctest --test-dir build/win64 -C RelWithDebInfo --output-on-failure --no-tests=error -R "z_googletest|graphics_driver_test"
+          if ($LASTEXITCODE -ne 0) { throw "Tests failed" }
 
       - name: Collect runtime
         shell: pwsh
@@ -227,6 +243,19 @@ jobs:
           "@ | Set-Content artifacts/INSTALL.txt
           Compress-Archive -Path artifacts/* -DestinationPath "${{ matrix.game.artifact_name }}"
           Compress-Archive -Path ci-artifacts/* -DestinationPath "${{ matrix.game.ci_artifact_name }}"
+
+      - name: Test the download with the updater of the game
+        if: ${{ matrix.game.tests == 'ON' }}
+        shell: pwsh
+        run: |
+          # Installed versions up to 1.6.25 cannot unpack every zip.
+          python scripts/tooling/updatable_zip.py "${{ matrix.game.artifact_name }}"
+          if ($LASTEXITCODE -ne 0) { throw "Installed versions cannot unpack the download" }
+          $env:PATH = $env:TEST_PATH
+          $env:GENERALSX_TEST_RELEASE_ZIP = Resolve-Path "${{ matrix.game.artifact_name }}"
+          $test = Get-ChildItem build/win64 -Recurse -Filter z_googletest.exe | Select-Object -First 1
+          & $test.FullName --gtest_filter=ForkUpdaterUnpackTest.UnpacksTheFinishedDownload --gtest_fail_if_no_test_selected
+          if ($LASTEXITCODE -ne 0) { throw "The updater cannot unpack the download" }
 
       - name: Upload runtime
         uses: actions/upload-artifact@v7

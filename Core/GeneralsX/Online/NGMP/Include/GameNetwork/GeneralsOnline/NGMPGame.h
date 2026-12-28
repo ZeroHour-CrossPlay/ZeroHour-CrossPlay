@@ -3,6 +3,7 @@
 
 #include "Common/LobbyTransfer.h"
 #include "GameNetwork/GameInfo.h"
+#include "GameNetwork/GeneralsOnline/HostedSlots.h"
 #include "GameNetwork/GeneralsOnline/NGMP_types.h"
 
 #if defined(min)
@@ -98,19 +99,6 @@ private:
 	AISettings m_lastAISettings{};
 
 	// The host's last lobby, from the preferences.
-	struct HostedSlot
-	{
-		SlotState state = SLOT_OPEN;
-		Int side = PLAYERTEMPLATE_RANDOM;
-		Int color = -1;
-		Int team = -1;
-		Int startPos = -1;
-		Bool aiCheats = FALSE;
-		long long userID = -1;
-		Bool isPending = FALSE;		///< Not applied to the new lobby yet
-	};
-	using HostedSlots = std::array<HostedSlot, MAX_SLOTS>;
-	static HostedSlots readHostedSlots(const AsciiString &text);
 	Bool isHostedMap(const AsciiString &rememberedMap) const;
 	HostedSlots m_hostedSlots{};
 	AsciiString m_hostedMap;

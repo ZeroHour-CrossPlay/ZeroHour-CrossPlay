@@ -1,0 +1,45 @@
+name: Tests
+
+permissions:
+  contents: read
+  pull-requests: read
+
+on:
+  push:
+    branches:
+      # Releases reuse the caches of main.
+      - main
+    paths-ignore:
+      - '**/*.md'
+  pull_request:
+    paths-ignore:
+      - '**/*.md'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scripts:
+    name: Scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Test
+        run: |
+          python3 -m unittest discover -s scripts/qa -p "test_*.py"
+          bash scripts/qa/test_setup_assets.sh
+          bash scripts/qa/test_calculate_next_version.sh
+
+  # Builds the game, runs the tests of its code and tries the finished download. A release needs the same job.
+  windows:
+    name: Windows
+    uses: ./.github/workflows/build-windows.yml
+    with:
+      zero_hour_only: true
