@@ -623,9 +623,12 @@ Bool AIPlayer::investInSecondaryIncome(Int *hold)
 		(armyCoversKnownEnemies() || (defendsAgainstComputers() && TheGameLogic->getFrame() >= 120u * LOGICFRAMES_PER_SECOND &&
 		                              !defenseBelowShare()));
 	m_winnersIncomeHold = 0;
+	// From AI_RULES_RUSH_TECH_BUILDING the Rush AI saves for its tech building whatever the armies: against Hard its
+	// army was behind in most games, and it never saved.
+	const Bool rushTech = TheGameLogic->followsAIRules(AI_RULES_RUSH_TECH_BUILDING) && isRushAI();
 	m_winnersHeldBuilding = TheGameLogic->followsAIRules(AI_RULES_INCOME_LIKE_WINNERS) && m_baseCenterSet &&
 		!TheGameLogic->isInSinglePlayerGame() &&
-		safe && armedValueNear(m_baseCenter, max(300.0f, 1.5f * m_baseRadius), FALSE) <= 0 ? winnersBuildingDue() : nullptr;
+		(safe || rushTech) && armedValueNear(m_baseCenter, max(300.0f, 1.5f * m_baseRadius), FALSE) <= 0 ? winnersBuildingDue() : nullptr;
 	// Two minutes of saving count only while saving goes on: behind again, the count starts over.
 	if (!m_winnersHeldBuilding)
 		m_winnersHeldLast = nullptr;
@@ -682,8 +685,11 @@ Bool AIPlayer::investInSecondaryIncome(Int *hold)
 		m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_SUPPLY_DROPZONE), KINDOFMASK_NONE);
 	const UnsignedInt cash = m_player->getMoney()->countMoney();
 	const Int elapsed = static_cast<Int>(minute - firstIncomeMinute);
-	const Int surplus = cash >= 12000 ? 3 : (cash >= 6500 ? 1 : 0);
-	Int target = adaptive ? min(14, 1 + elapsed / 2 + surplus + (TheGameLogic->isNoRushActive() ? elapsed / 3 : 0))
+	// From AI_RULES_IDLE_FACTORY_UNITS a bank of $12k or more sets no limit (Janis: more money is more units): one more
+	// income building, and two more hackers, per $4k.
+	const Bool uncapped = TheGameLogic->followsAIRules(AI_RULES_IDLE_FACTORY_UNITS) && isMaverickAI() && cash >= 12000;
+	const Int surplus = uncapped ? Int(cash / 4000) : (cash >= 12000 ? 3 : (cash >= 6500 ? 1 : 0));
+	Int target = adaptive ? min(uncapped ? 1000 : 14, 1 + elapsed / 2 + surplus + (TheGameLogic->isNoRushActive() ? elapsed / 3 : 0))
 		: min(5, 1 + elapsed / 2);
 	// Once existing sources run dry, spend available funds on renewable income.
 	UnsignedInt reserve = isOutOfSupplies() ? 0 : 500;

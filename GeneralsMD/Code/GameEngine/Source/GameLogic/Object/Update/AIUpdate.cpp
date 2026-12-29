@@ -79,11 +79,17 @@
 // GX_DEATH_STATE so a trace shows the job (raid, oil guard, repair trip ...) that left a unit alone. Trace runs only.
 #include <array>
 #include <unordered_map>
+#include <unordered_set>
 namespace
 {
 struct GXOrder { UnsignedInt frame; Int cmd; unsigned short depth; std::array<void *, 10> stack; };
 std::unordered_map<ObjectID, std::array<GXOrder, 3>> s_gxOrders;
+// From AI_RULES_PLAIN_RETREATS: units a computer player pulled back with a plain move, until their next command.
+// The goal is kept so that the same move given again (a pending command carried out later) keeps the mark.
+std::unordered_map<ObjectID, Coord3D> s_plainMoves;
 }
+void gxSetPlainMove(ObjectID id, const Coord3D &to) { s_plainMoves[id] = to; }
+Bool gxIsPlainMove(ObjectID id) { return !s_plainMoves.empty() && s_plainMoves.count(id) != 0; }
 void gxDescribeLastOrders(ObjectID id, char *out, size_t size)
 {
 	snprintf(out, size, "orders=-");
@@ -2715,6 +2721,13 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 
 	if (!isAllowedToRespondToAiCommands(parms))
 		return;
+	if (!s_plainMoves.empty())
+	{
+		auto plain = s_plainMoves.find(getObject()->getID());
+		if (plain != s_plainMoves.end() && (parms->m_cmd != AICMD_MOVE_TO_POSITION ||
+		    fabs(parms->m_pos.x - plain->second.x) > 1.0f || fabs(parms->m_pos.y - plain->second.y) > 1.0f))
+			s_plainMoves.erase(plain);
+	}
 #ifdef _WIN32
 	if (TheGlobalData->m_aiTrace && parms->m_cmdSource != CMD_FROM_PLAYER && getObject()->getControllingPlayer() &&
 	    getObject()->getControllingPlayer()->getPlayerType() == PLAYER_COMPUTER)

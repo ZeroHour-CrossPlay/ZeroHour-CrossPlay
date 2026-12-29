@@ -3514,6 +3514,10 @@ void ScriptActions::doTeamGarrisonNearestBuilding(const AsciiString& teamName)
 		if (!cmi) {
 			continue;
 		}
+		const AIPlayer *controller = theTeam->getControllingPlayer() ? theTeam->getControllingPlayer()->getComputerController() : nullptr;
+		if (controller && !controller->scriptGarrisonAllowed(leader, theBuilding)) {
+			continue;
+		}
 
 		Int slotsAvailable = cmi->getContainMax() - cmi->getContainCount();
 		if (steadyBoarding) {
@@ -3534,6 +3538,14 @@ void ScriptActions::doTeamGarrisonNearestBuilding(const AsciiString& teamName)
 			const Bool settled = steadyBoarding && ((ai && ai->getAIStateType() == AI_ENTER) || (inside && inside->isKindOf(KINDOF_STRUCTURE)));
 			if (!settled && ai && obj->isKindOf(KINDOF_INFANTRY) && !obj->isKindOf(KINDOF_NO_GARRISON)) {
 				ai->aiEnter(theBuilding, CMD_FROM_SCRIPT);
+				if (TheGlobalData->m_aiTrace)
+					printf("GX_SCRIPT_GARRISON %u %d %d %s %d %s %d %d %d %d %d %s\n", TheGameLogic->getFrame(),
+					       theTeam->getControllingPlayer() ? theTeam->getControllingPlayer()->getPlayerIndex() : -1,
+					       int(obj->getID()), obj->getTemplate()->getName().str(), int(theBuilding->getID()),
+					       theBuilding->getTemplate()->getName().str(),
+					       theBuilding->getControllingPlayer() ? theBuilding->getControllingPlayer()->getPlayerIndex() : -1,
+					       int(obj->getPosition()->x), int(obj->getPosition()->y), int(theBuilding->getPosition()->x),
+					       int(theBuilding->getPosition()->y), teamName.str());
 				++i;
 			}
 			diter.advance();

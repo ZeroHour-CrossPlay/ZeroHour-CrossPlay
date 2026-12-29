@@ -119,7 +119,10 @@ void AISkirmishPlayer::queueOpeningSupplyCenter()
 		return;
 
 	const Int supplyCenters = m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_SUPPLY_CENTER), KINDOFMASK_NONE);
-	if (supplyCenters > 1 || (supplyCenters == 1 && !(TheGameLogic->usesWingRoutes() && isWingPocket()) && m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_BARRACKS), KINDOFMASK_NONE) == 0))
+	// From AI_RULES_SECOND_SUPPLY_FIRST a Maverick AI's second does not wait for the Barracks.
+	const Bool secondFirst = isMaverickAI() && TheGameLogic->followsAIRules(AI_RULES_SECOND_SUPPLY_FIRST);
+	if (supplyCenters > 1 || (supplyCenters == 1 && !(TheGameLogic->usesWingRoutes() && isWingPocket()) && !secondFirst &&
+	    m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_BARRACKS), KINDOFMASK_NONE) == 0))
 		return;
 
 	const ThingTemplate *supplyCenter = nullptr;
@@ -145,6 +148,7 @@ void AISkirmishPlayer::processBaseBuilding()
 		const Bool isOpening = !TheGameLogic->isInSinglePlayerGame() && TheGameLogic->getFrame() < 60u*LOGICFRAMES_PER_SECOND;
 		if (isOpening) {
 			queueOpeningSupplyCenter();
+			preWalkSecondSupply();
 		}
 		const Bool limitRushFactories = isRushAI() && TheGameLogic->getFrame() < 150u*LOGICFRAMES_PER_SECOND &&
 			m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_WARFACTORY), KINDOFMASK_NONE) >= rushWarFactoryLimit();
@@ -197,6 +201,12 @@ void AISkirmishPlayer::processBaseBuilding()
 		// The buildings the online players had by now go before the rest of the list, the earliest first.
 		const UnsignedInt onlineDue = onlineBuildingsDue();
 		Int bldgRank = -1;
+		// From AI_RULES_SUPPLY_WALK_FIRST the supply building a builder walks to keeps the turn.
+		const Object *walker = m_expansionWalker != INVALID_ID ? TheGameLogic->findObjectByID(m_expansionWalker) : nullptr;
+		const Bool walkFirst = TheGameLogic->followsAIRules(AI_RULES_SUPPLY_WALK_FIRST) && isMaverickAI() &&
+		    !TheGameLogic->isInSinglePlayerGame() && walker && !walker->isEffectivelyDead() &&
+		    TheGameLogic->getFrame() < m_expansionWalkSince + 90u * LOGICFRAMES_PER_SECOND;
+		Bool pickedWalkTarget = false;
 		for( BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext() )
 		{
 			AsciiString name = info->getTemplateName();
@@ -284,7 +294,13 @@ void AISkirmishPlayer::processBaseBuilding()
 				continue; // already built.
 			}
 			if ((isWingPocket() && ((curPlan->isKindOf(KINDOF_FS_WARFACTORY) && !pocketHasSurplus()) || (TheGameLogic->usesWingRoutes() && curPlan->isKindOf(KINDOF_FS_BARRACKS)))) || deferBaseDefense(curPlan) || (limitRushFactories && curPlan->isKindOf(KINDOF_FS_WARFACTORY)) || (curPlan->isKindOf(KINDOF_FS_BARRACKS) && nuclearTankRush()) ||
-			    airRaidHoldsBuilding(curPlan) || holdDefenseForFactory(curPlan) || holdExtraFactory(curPlan))
+			    airRaidHoldsBuilding(curPlan) || holdDefenseForFactory(curPlan) || holdExtraFactory(curPlan) || holdForFirstFactory(curPlan) ||
+			    openingHolds(curPlan))
+				continue;
+			// From AI_RULES_HELD_MONEY_BUILDS a building the held money does not leave room for gives the turn to the
+			// building the money is held for.
+			if (TheGameLogic->followsAIRules(AI_RULES_HELD_MONEY_BUILDS) && isMaverickAI() && !TheGameLogic->isInSinglePlayerGame() &&
+			    keepsIncomeHold(curPlan) && spendableCash() < UnsignedInt(curPlan->calcCostToBuild(m_player)))
 				continue;
 			if (curPlan->isKindOf(KINDOF_FS_BASE_DEFENSE) && !m_player->getSide().startsWith("GLA") &&
 			    !wingDefenseSite(*info->getLocation()))
@@ -309,10 +325,14 @@ void AISkirmishPlayer::processBaseBuilding()
 			if (info->isPriorityBuild()) {
 				// Always take priority build, unless we already have priority build.
 				const Bool isUrgentSupplyCenter = isOpening && curPlan->isKindOf(KINDOF_FS_SUPPLY_CENTER) && !(isPriority && bldgPlan->isKindOf(KINDOF_FS_SUPPLY_CENTER));
-				if (!isPriority || isUrgentSupplyCenter) {
+				const Bool walkTarget = walkFirst && curPlan->isKindOf(KINDOF_CASH_GENERATOR) &&
+				    (!isPriority || bldgPlan->isKindOf(KINDOF_CASH_GENERATOR)) &&
+				    sqr(info->getLocation()->x - m_expansionWalkTo.x) + sqr(info->getLocation()->y - m_expansionWalkTo.y) <= sqr(150.0f);
+				if (!pickedWalkTarget && (!isPriority || isUrgentSupplyCenter || walkTarget)) {
 					bldgPlan = curPlan;
 					bldgInfo = info;
 					isPriority = true;
+					pickedWalkTarget = walkTarget;
 				}
 			}
 			if (curPlan->isKindOf(KINDOF_FS_POWER)) {
@@ -379,6 +399,14 @@ void AISkirmishPlayer::processBaseBuilding()
 		if (TheGlobalData->m_aiTrace && hasPlannedSupplyCenter() && TheGameLogic->getFrame() % (15 * LOGICFRAMES_PER_SECOND) == 0)
 			printf("GX_BUILD_PICK %u %d %s %d %s\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), bldgPlan ? bldgPlan->getName().str() : "-",
 			       int(isPriority), powerPlan ? powerPlan->getName().str() : "-");
+		// What the builders' turn is spent on while money is there: the pick, whether a builder is free for it, and why not.
+		if (TheGlobalData->m_aiTrace && TheGameLogic->getFrame() < 180u * LOGICFRAMES_PER_SECOND && m_player->getMoney()->countMoney() >= 2000)
+		{
+			Object *free = findDozer(bldgInfo ? bldgInfo->getLocation() : &m_baseCenter);
+			printf("GX_TURN %u %d %s %d %u %d %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(),
+			       bldgPlan ? bldgPlan->getName().str() : "-", int(isPriority), m_player->getMoney()->countMoney(), int(free != nullptr),
+			       free && bldgPlan ? int(TheBuildAssistant->canMakeUnit(free, bldgPlan)) : -1);
+		}
 		if (bldgPlan && bldgInfo) {
 #ifdef USE_DOZER
 			// dozer-construct the building
@@ -510,7 +538,7 @@ Bool AISkirmishPlayer::startTraining( WorkOrder *order, Bool busyOK, AsciiString
 	// GeneralsX @feature ClaudeCode 24/12/2026 A team waits while its unit would spend the money kept for income.
 	if (!trainsBesideIncomeHold(order->m_thing))
 		return FALSE;
-	Object *factory = findFactory(order->m_thing, busyOK);
+	Object *factory = trainingFactory(order->m_thing, busyOK);
 	if( factory )
 	{
 		ProductionUpdateInterface *pu = factory->getProductionUpdateInterface();
@@ -1830,6 +1858,9 @@ Object * AISkirmishPlayer::findDozer( const Coord3D *pos )
  */
 Bool AISkirmishPlayer::computeSuperweaponTarget(const SpecialPowerTemplate *power, Coord3D *retPos, Int playerNdx, Real weaponRadius)
 {
+	// AI_RULES_DOZER_AMBUSH: the scripts do not fire the Rebel Ambush while Jarmen Kell is out for a vehicle.
+	if (power->getSpecialPowerType() == SPECIAL_AMBUSH && keepsAmbushForKell())
+		return FALSE;
 
 	Region2D bounds;
 	getPlayerStructureBounds(&bounds, playerNdx);

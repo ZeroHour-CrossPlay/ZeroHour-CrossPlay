@@ -2085,6 +2085,7 @@ void AIMoveToState::onExit( StateExitType status )
 }
 
 //----------------------------------------------------------------------------------------------------------
+Bool gxIsPlainMove(ObjectID id);	// AIUpdate.cpp, AI_RULES_PLAIN_RETREATS
 StateReturnType AIMoveToState::update()
 {
 	AIUpdateInterface *ai = getMachineOwner()->getAI();
@@ -2097,7 +2098,7 @@ StateReturnType AIMoveToState::update()
 	}
 
 	UnsignedInt adjustment = ai->getMoodMatrixActionAdjustment(MM_Action_Move);
-	if (m_isMoveTo && (adjustment & MAA_Action_To_AttackMove))
+	if (m_isMoveTo && (adjustment & MAA_Action_To_AttackMove) && !gxIsPlainMove(getMachineOwner()->getID()))
 		ai->aiAttackMoveToPosition(&m_goalPosition, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
 
 	// if we have a goal object, move to it, as it may have moved

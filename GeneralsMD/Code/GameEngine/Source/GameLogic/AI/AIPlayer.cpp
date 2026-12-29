@@ -159,6 +159,7 @@ AIPlayer::~AIPlayer()
 // ------------------------------------------------------------------------------------------------
 void AIPlayer::onStructureProduced( Object *factory, Object *bldg )
 {
+	noteFactoryFree(bldg);	// AI_RULES_IDLE_FACTORY_UNITS: a new factory trains at once
 	m_teamDelay = 0; // Cause the update queues & selection to happen immediately.
 	m_buildDelay = 0; // Cause
 	/* Find the info building this. */
@@ -456,7 +457,7 @@ void AIPlayer::queueSupplyTruck()
 			m_player->setCanBuildUnits(true);
 			const ThingTemplate *tTemplate = TheThingFactory->firstTemplate();
 			while (tTemplate) {
-				Bool isSupplyTruck = tTemplate->isKindOf(KINDOF_HARVESTER);
+				Bool isSupplyTruck = tTemplate->isKindOf(KINDOF_HARVESTER) && !workerCapReached(tTemplate);
 				if (isSupplyTruck) {
 					Object *factory = findFactory(tTemplate, false);
 					if (factory) {
@@ -635,8 +636,7 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 		// minutes. A player drives the builder over; once the money is in hand the builder walks there and sees it.
 		if (TheGlobalData->m_aiTrace && bldgPlan->isKindOf(KINDOF_CASH_GENERATOR) && TheGameLogic->getFrame() % (10u * LOGICFRAMES_PER_SECOND) < 60u)
 			printf("GX_SUPPLY_BLOCKED %u %d %.0f %.0f %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), pos.x, pos.y, int(enemyCheck));
-		if (enemyCheck == LBC_SHROUD && bldgPlan->isKindOf(KINDOF_CASH_GENERATOR) && TheGameLogic->followsAIRules(AI_RULES_OPENING_SUPPLIES) &&
-		    isMaverickAI() && !isRushAI() && !TheGameLogic->isInSinglePlayerGame() &&
+		if (enemyCheck == LBC_SHROUD && bldgPlan->isKindOf(KINDOF_CASH_GENERATOR) && opensWithNearPile() && !TheGameLogic->isInSinglePlayerGame() &&
 		    m_player->getMoney()->countMoney() >= UnsignedInt(bldgPlan->calcCostToBuild(m_player)) && isLocationSafe(&pos, bldgPlan))
 		{
 			AIUpdateInterface *ai = dozer->getAI();
@@ -783,7 +783,7 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 		// GeneralsX @feature ClaudeCode 26/12/2026 Janis (AI_RULES_OPENING_SUPPLIES): a builder stood a minute at a pile
 		// in the middle, waiting for the money, and died there. It stays at home until it can pay and the spot is safe,
 		// and one already out there comes back.
-		if (TheGameLogic->followsAIRules(AI_RULES_OPENING_SUPPLIES) && isMaverickAI() && !isRushAI() &&
+		if (opensWithNearPile() &&
 		    !TheGameLogic->isInSinglePlayerGame() && m_baseCenterSet &&
 		    (m_player->getMoney()->countMoney() < UnsignedInt(bldgPlan->calcCostToBuild(m_player)) || !isLocationSafe(&pos, bldgPlan)))
 		{
@@ -1301,6 +1301,7 @@ void AIPlayer::onUnitProduced( Object *factory, Object *unit )
 		return;
 	}
 	noteArmySpending(unit);
+	noteFactoryFree(factory);	// AI_RULES_IDLE_FACTORY_UNITS: its next unit, on the next frame
 	if (TheGlobalData->m_aiTrace && unit->isKindOf(KINDOF_DOZER) && TheGameLogic->followsAIRules(AI_RULES_STEADY_ECONOMY))
 		printf("GX_DOZER_READY %u %d %d %s\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), int(unit->getID()),
 		       factory->getTemplate()->getName().str());
@@ -1786,7 +1787,7 @@ Bool AIPlayer::startTraining( WorkOrder *order, Bool busyOK, AsciiString teamNam
 	// GeneralsX @feature ClaudeCode 24/12/2026 A team waits while its unit would spend the money kept for income.
 	if (!trainsBesideIncomeHold(order->m_thing))
 		return false;
-	Object *factory = findFactory(order->m_thing, busyOK);
+	Object *factory = trainingFactory(order->m_thing, busyOK);
 	if( factory )
 	{
 		ProductionUpdateInterface *pu = factory->getProductionUpdateInterface();
@@ -1805,6 +1806,18 @@ Bool AIPlayer::startTraining( WorkOrder *order, Bool busyOK, AsciiString teamNam
 
 	return FALSE;
 
+}
+
+Bool AIPlayer::queuesOneUnit() const
+{
+	return TheGameLogic->followsAIRules(AI_RULES_ONE_UNIT_QUEUED) && isMaverickAI() && !TheGameLogic->isInSinglePlayerGame();
+}
+
+Object *AIPlayer::trainingFactory(const ThingTemplate *thing, Bool busyOK)
+{
+	if (!queuesOneUnit())
+		return findFactory(thing, busyOK);
+	return findFactory(thing, FALSE);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1875,8 +1888,11 @@ Bool AIPlayer::isPossibleToBuildTeam( TeamPrototype *proto, Bool requireIdleFact
 		}
 	}
 	cost *= TheAI->getAiData()->m_teamResourcesToBuild;
-	if (m_player->getMoney()->countMoney() < cost || ((m_winnersIncomeHold > 0 || m_claimHold > 0) && spendableCash() < cost))	{
+	if (m_player->getMoney()->countMoney() < cost || ((m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stealHold > 0) && spendableCash() < cost))	{
 		notEnoughMoney = true;
+		++m_traceTeamPoor;
+		if (m_traceTeamPoorCost == 0 || Int(cost) < m_traceTeamPoorCost)
+			m_traceTeamPoorCost = Int(cost);
 		return false; // too expensive
 	}
 	if (anyIdle)
@@ -1917,6 +1933,8 @@ Bool AIPlayer::isAGoodIdeaToBuildTeam( TeamPrototype *proto )
 			break;
 		}
 	}
+	if (teamBreaksWorkerCap(proto))
+		return false;
 	// Check condition.
 	if (!proto->evaluateProductionCondition()) {
 		return false;
@@ -2440,13 +2458,18 @@ void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName, Bo
 	const Bool isOpening = isSkirmishAI() && !TheGameLogic->isInSinglePlayerGame() && TheGameLogic->getFrame() < 60u*LOGICFRAMES_PER_SECOND;
 	if (isOpening && tTemplate->isKindOf(KINDOF_FS_SUPPLY_CENTER)) {
 		const Int supplyCenters = m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_SUPPLY_CENTER), KINDOFMASK_NONE);
+		// From AI_RULES_RUSH_SECOND_SUPPLY the Rush AI's second does not wait for a Barracks: with USA and China that comes
+		// after the War Factory, and the second waited until second 60.
+		// From AI_RULES_SECOND_SUPPLY_FIRST no Maverick AI's second waits for one.
+		const Bool rushSecond = (isRushAI() && TheGameLogic->followsAIRules(AI_RULES_RUSH_SECOND_SUPPLY)) ||
+		    (isMaverickAI() && TheGameLogic->followsAIRules(AI_RULES_SECOND_SUPPLY_FIRST));
 		if (hasPlannedSupplyCenter() || supplyCenters > 1 ||
-			(supplyCenters == 1 && !(TheGameLogic->usesWingRoutes() && isWingPocket()) && m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_BARRACKS), KINDOFMASK_NONE) == 0)) {
+			(supplyCenters == 1 && !(TheGameLogic->usesWingRoutes() && isWingPocket()) && !rushSecond && m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_BARRACKS), KINDOFMASK_NONE) == 0)) {
 			return;
 		}
 		// GeneralsX @feature ClaudeCode 26/12/2026 From AI_RULES_OPENING_SUPPLIES the second may go to a near pile on our
 		// own half, as people on Tournament Desert put it at their side pile at minute 1.1.
-		const Bool nearOwnPile = TheGameLogic->followsAIRules(AI_RULES_OPENING_SUPPLIES) && isMaverickAI() && !isRushAI();
+		const Bool nearOwnPile = opensWithNearPile();
 		ownBaseOnly = ownBaseOnly || (supplyCenters == 1 && !nearOwnPile);
 	}
 	Object *bestSupplyWarehouse = findSupplyCenter(minimumCash, ownBaseOnly);
@@ -2703,7 +2726,7 @@ void AIPlayer::buildSpecificBuildingNearestTeam( const AsciiString &thingName, c
 // ------------------------------------------------------------------------------------------------
 /** Find a supply center we haven't built a supply depot near yet. */
 // ------------------------------------------------------------------------------------------------
-Object *AIPlayer::findSupplyCenter(Int minimumCash, Bool ownBaseOnly)
+Object *AIPlayer::findSupplyCenter(Int minimumCash, Bool ownBaseOnly, const Object *skip)
 {
 	Object *bestSupplyWarehouse = nullptr;
 	Real bestDistSqr = 0;
@@ -2739,7 +2762,7 @@ Object *AIPlayer::findSupplyCenter(Int minimumCash, Bool ownBaseOnly)
 		for( obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject() )
 		{
 			if (!obj->isKindOf(KINDOF_STRUCTURE)) continue;
-			if (!obj->isKindOf(KINDOF_SUPPLY_SOURCE)) continue;
+			if (!obj->isKindOf(KINDOF_SUPPLY_SOURCE) || obj == skip) continue;
 			static const NameKeyType key_warehouseUpdate = NAMEKEY("SupplyWarehouseDockUpdate");
 			SupplyWarehouseDockUpdate *warehouseModule = (SupplyWarehouseDockUpdate*)obj->findUpdateModule( key_warehouseUpdate );
 			if( warehouseModule )	{
@@ -2995,6 +3018,8 @@ void AIPlayer::buildSpecificAITeam( TeamPrototype *teamProto, Bool priorityBuild
 	//
 	if (teamProto)
 	{
+		if (teamBreaksWorkerCap(teamProto))
+			return;
 		if (!m_player->getCanBuildUnits()) {
 			AsciiString teamStr = "Can't build team '";
 			teamStr.concat(teamProto->getName());
@@ -3701,6 +3726,74 @@ void AIPlayer::update()
 			       o->getTeam() ? o->getTeam()->getName().str() : "-", m_strategy ? m_strategy : "-");
 		}
 	}
+	// Every 5 seconds: units waiting in a factory's queue behind the one in training, paid for already (Janis: money
+	// locked in queues is money not spent where it is needed).
+	if (TheGlobalData->m_aiTrace && TheGameLogic->getFrame() % (5 * LOGICFRAMES_PER_SECOND) == 0)
+	{
+		Int idleFactories = 0;
+		for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+		{
+			if (o->getControllingPlayer() != m_player || !o->isKindOf(KINDOF_STRUCTURE) || o->isEffectivelyDead())
+				continue;
+			const ProductionUpdateInterface *pu = o->getProductionUpdateInterface();
+			if (!pu || o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+				continue;
+			// Factories training nothing while the money is there: the cost of queueing less.
+			if (pu->getProductionCount() == 0 && (o->isKindOf(KINDOF_FS_BARRACKS) || o->isKindOf(KINDOF_FS_WARFACTORY) ||
+			    o->isKindOf(KINDOF_FS_AIRFIELD) || o->isKindOf(KINDOF_COMMANDCENTER)))
+			{
+				printf("GX_IDLE %u %d %s %u\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), o->getTemplate()->getName().str(),
+				       m_player->getMoney()->countMoney());
+				idleFactories += !o->isKindOf(KINDOF_COMMANDCENTER);
+			}
+			if (pu->getProductionCount() < 2)
+				continue;
+			Int waiting = 0, waitingCost = 0;
+			for (const ProductionEntry *e = pu->firstProduction(); e; e = pu->nextProduction(e))
+				if (e != pu->firstProduction() && e->getProductionType() == PRODUCTION_UNIT && e->getProductionObject())
+				{
+					++waiting;
+					waitingCost += e->getProductionObject()->calcCostToBuild(m_player);
+				}
+			if (waiting)
+				printf("GX_QUEUE %u %d %s %d %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), o->getTemplate()->getName().str(),
+				       waiting, waitingCost);
+		}
+		// Why factories stand idle with money in the bank: what is held back, the team timer, the orders waiting and the
+		// teams refused for money (their cheapest price) in the last 5 seconds.
+		if (idleFactories && m_player->getMoney()->countMoney() >= 1000)
+		{
+			Int teams = 0, waitingOrders = 0;
+			for (DLINK_ITERATOR<TeamInQueue> it = iterate_TeamBuildQueue(); !it.done(); it.advance())
+			{
+				++teams;
+				for (WorkOrder *w = it.cur()->m_workOrders; w; w = w->m_next)
+					if (w->isWaitingToBuild())
+					{
+						++waitingOrders;
+						// What a waiting order lacks: a factory free for it, any factory for it, or the money.
+						if (w->m_thing && TheGameLogic->getFrame() % (15 * LOGICFRAMES_PER_SECOND) == 0)
+							printf("GX_WAIT_ORDER %u %d %s %d %d %d %d %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(),
+							       w->m_thing->getName().str(), w->m_thing->calcCostToBuild(m_player), int(findFactory(w->m_thing, FALSE) != nullptr),
+							       int(findFactory(w->m_thing, TRUE) != nullptr), int(it.cur()->m_priorityBuild), int(trainsBesideIncomeHold(w->m_thing)));
+					}
+			}
+			printf("GX_IDLE_WHY %u %d %d %u %u %d %d %d %d %d %d %d %d %d %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), idleFactories,
+			       m_player->getMoney()->countMoney(), spendableCash(), m_winnersIncomeHold, m_claimHold, m_stealHold, m_incomeHold,
+			       int(m_readyToBuildTeam), m_teamTimer / LOGICFRAMES_PER_SECOND, teams, waitingOrders, m_traceTeamPoor, m_traceTeamPoorCost);
+		}
+		m_traceTeamPoor = 0;
+		m_traceTeamPoorCost = 0;
+	}
+	// Every second of the opening: builders with nothing to do.
+	if (TheGlobalData->m_aiTrace && TheGameLogic->getFrame() < 180u * LOGICFRAMES_PER_SECOND && TheGameLogic->getFrame() % LOGICFRAMES_PER_SECOND == 0)
+		for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+			if (o->getControllingPlayer() == m_player && o->isKindOf(KINDOF_DOZER) && !o->isEffectivelyDead() && o->getAI() && o->getAI()->isIdle() &&
+			    !(o->getAI()->getDozerAIInterface() && o->getAI()->getDozerAIInterface()->isAnyTaskPending()) &&
+			    !(o->getAI()->getSupplyTruckAIInterface() && (o->getAI()->getSupplyTruckAIInterface()->isCurrentlyFerryingSupplies() ||
+			        o->getAI()->getSupplyTruckAIInterface()->isForcedIntoWantingState())))
+				printf("GX_BUILDER_IDLE %u %d %d %u %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), int(o->getID()),
+				       m_player->getMoney()->countMoney(), int(hasPlannedSupplyCenter()));
 	// Every 30 seconds: unspent money, power and what the AI is doing.
 	if (TheGlobalData->m_aiTrace && TheGameLogic->getFrame() % (30 * LOGICFRAMES_PER_SECOND) == 0)
 	{
@@ -3894,6 +3987,7 @@ void AIPlayer::update()
 		doTechnicalSafety();
 		doAirStrikes();
 		buyUpgradesThatPay();
+		fillIdleFactories();
 		if (m_player->getSide().startsWith("GLA"))
 		{
 			doScudTunnels();
@@ -4048,7 +4142,7 @@ void AIPlayer::queueDozer()
 	m_player->setCanBuildUnits(true);
 	const ThingTemplate *tTemplate = TheThingFactory->firstTemplate();
 	while (tTemplate) {
-		if (tTemplate->isKindOf(KINDOF_DOZER)) {
+		if (tTemplate->isKindOf(KINDOF_DOZER) && !workerCapReached(tTemplate)) {
 			Object *factory = findFactory(tTemplate, true);
 			if (factory) {
 				// we can build one.

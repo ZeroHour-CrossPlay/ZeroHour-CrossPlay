@@ -206,6 +206,14 @@ public:
 	Bool pocketHasSurplus() const;
 	// A Sentry Drone beyond the stealth detectors the AI wants, also when a skirmish script orders it.
 	Bool spareSentryDrone(const ThingTemplate *unit) const;
+	// AI_RULES_OPENING_SUPPLIES applies: a Maverick AI, the Rush AI too from AI_RULES_RUSH_SECOND_SUPPLY.
+	Bool opensWithNearPile() const;
+	void pullBack(Object *unit, const Coord3D &to);	///< a move that stays a move (AI_RULES_PLAIN_RETREATS)
+	Bool workerCapReached(const ThingTemplate *worker) const;	///< opening worker limit (AI_RULES_WORKER_CAP)
+	Bool teamBreaksWorkerCap(const TeamPrototype *proto) const;
+	Bool holdForFirstFactory(const ThingTemplate *plan) const;	///< opening order with capped builders (AI_RULES_WORKER_CAP)
+	// A skirmish script's garrison team may take this building (AI_RULES_GARRISON_HOPS).
+	Bool scriptGarrisonAllowed(const Object *leader, const Object *building) const;
 	Bool raptorWing() const { return m_wingRole == WingRaptors; }
 	Bool isRushAI() const { return m_isRushAI; }
 	void setRushAI(Bool isRush) { m_isRushAI = isRush; }
@@ -303,7 +311,7 @@ protected:
  	void queueSupplyTruck();
 	void updateBridgeRepair();
 	Bool dozerInQueue();
-	Object *findSupplyCenter(Int minSupplies, Bool ownBaseOnly = FALSE);
+	Object *findSupplyCenter(Int minSupplies, Bool ownBaseOnly = FALSE, const Object *skip = nullptr);
 	void queueNextSupplyCenter();
 	static void getPlayerStructureBounds(Region2D *bounds, Int playerNdx, Bool conservative = FALSE );
 	void doScouting();
@@ -333,6 +341,13 @@ protected:
 	void trainHijacker();
 	Bool soleEnemyHasDozers() const;
 	Bool hijackerLurkSpot(Coord3D *spot) const;
+	Bool earlyDozerHunt() const;	///< AI_RULES_EARLY_DOZER_HIJACK
+	Bool dozerPileSpot(Coord3D *spot, Bool atBase = FALSE) const;	///< AI_RULES_EARLY_DOZER_HIJACK; atBase: the enemy's start position
+	Bool stealthDozerRaid() const;	///< AI_RULES_STEALTH_HIJACKERS: the early unseen Hijacker goes into the enemy base
+	Bool dozerSearchSpot(const Object *thief, Coord3D *spot);	///< AI_RULES_STEALTH_HIJACKERS: where it looks for a Dozer next
+	Bool raidDanger(const Object *thief, const Coord3D &at) const;	///< AI_RULES_STEALTH_HIJACKERS: it would be shot there
+	struct LookedAt { Coord3D pos; UnsignedInt frame; };
+	std::vector<LookedAt> m_dozerLooks;	///< not saved: spots the raid looked at for Dozers
 	Bool hijackerAmbushSpot(Coord3D *spot) const;
 	Bool openGround(const Coord3D &at) const;
 	Bool ownGround(const Coord3D &at) const;
@@ -497,9 +512,14 @@ protected:
 		UnsignedInt firstBlast = 0; Int blasts = 0; UnsignedInt clearedAt = 0; };
 	MinedRing m_minedRings[16]{};
 	ObjectID m_rushChinook = INVALID_ID;	///< the Air Force rush's Combat Chinook (not saved, like the Helix's orders)
+	Int m_rushNearPile = -1;	///< AI_RULES_RUSH_SECOND_SUPPLY: -1 not known yet, 0 none, 1 a near pile for the second center
 	Int m_airRaidOpening = 0;	///< 1 a Helix raid, 2 a Combat Chinook raid opens this Rush AI's game
 public:
 	Bool airRaidHoldsBuilding(const ThingTemplate *plan) const;
+	void preWalkSecondSupply();	///< AI_RULES_SECOND_SUPPLY_FIRST
+	Bool openingHolds(const ThingTemplate *plan) const;	///< AI_RULES_RUSH_SECOND_SUPPLY, AI_RULES_SECOND_SUPPLY_FIRST
+	Bool queuesOneUnit() const;	///< a factory takes a unit only while it trains nothing (AI_RULES_ONE_UNIT_QUEUED)
+	Object *trainingFactory(const ThingTemplate *thing, Bool busyOK);	///< findFactory, within the queue limit
 	Bool airRaidRider(const Object *unit) const;
 	Bool isAmbushTank(ObjectID id) const;
 	Bool supplyAmbushWanted();
@@ -673,6 +693,23 @@ protected:
 	Coord3D m_expansionWalkTo = {};
 	UnsignedInt m_expansionWalkSince = 0;
 	Int m_claimHold = 0;	///< not saved: price of a supply center due by the winners' schedule, kept in the bank
+	Int m_stealHold = 0;	///< not saved: price of the Power Plant a Dozer our Hijacker is about to take lays out (AI_RULES_DOZER_SITES_AT_ONCE)
+	Int m_traceTeamPoor = 0, m_traceTeamPoorCost = 0;	///< not saved: teams refused for money since the last idle trace
+	Int stolenPlantPrice(const Object *dozer) const;	///< price of the Power Plant a Dozer of another army can lay out
+public:
+	void noteFactoryFree(const Object *factory);	///< AI_RULES_IDLE_FACTORY_UNITS: an event left this factory with nothing to train
+protected:
+	void fillIdleFactories();	///< AI_RULES_IDLE_FACTORY_UNITS
+	Bool trainsInIdleFactories() const;
+	Bool fillFactory(Object *factory);
+	std::vector<ObjectID> m_idleFactories;	///< not saved: factories with nothing to train, waiting for money
+	UnsignedInt m_idleFactoriesMoney = 0;	///< not saved: the free money at the last try
+	Bool m_idleFactoriesNew = FALSE;	///< not saved: a factory was added since the last try
+	Int m_earlyHijackers = 0;	///< not saved: Hijackers trained for the early Dozer hunt
+	void hijackWith(Object *thief, Bool walking);	///< one Hijacker's hunt (doHijack)
+	Int exposedHijackTargets();	///< AI_RULES_STEALTH_HIJACKERS
+	Bool keepsAmbushForKell() const;	///< AI_RULES_DOZER_AMBUSH
+	const ThingTemplate *rushTechBuildingDue();	///< AI_RULES_RUSH_TECH_BUILDING
 	Int m_claimDueLevel = 0;	///< not saved: supply centers wanted when the hold began
 	UnsignedInt m_claimDueSince = 0;	///< not saved
 	std::map<std::pair<const ThingTemplate *, const UpgradeTemplate *>, Bool> m_improvedBy;	///< not saved: game data
@@ -690,6 +727,10 @@ protected:
 	void protectWorkers();
 	void garrisonInfantry();
 	void crewTransports();
+	void hopOutOfGarrisons();
+	enum { HOP_MEMORY = 24 };
+	struct Hop { ObjectID unit = INVALID_ID; UnsignedInt since = 0; };
+	Hop m_hops[HOP_MEMORY];	///< not saved: script garrison infantry inside a civilian building, and since when
 	UnsignedInt m_garrisonerOrdered = 0;	///< not saved: last rocket soldier trained for an empty building
 	const ThingTemplate *m_garrisonTraineeType = nullptr;	///< not saved: rocket soldier trained for a seat, on its way
 	ObjectID m_garrisonTraineeFloor = INVALID_ID;	///< not saved: it has this id or a higher one
@@ -796,6 +837,7 @@ protected:
 
 	enum { MAX_AI_SCOUTS = 2 };
 	ObjectID	m_scoutID[MAX_AI_SCOUTS];
+	UnsignedInt m_scoutJoinedRush = 0;	///< not saved: the scouts went with the first Rush wave (AI_RULES_RUSH_WHOLE_ARMY)
 	Int				m_scoutTargetFor[MAX_AI_SCOUTS];
 	Int				m_scoutTimer;
 	UnsignedInt m_scoutSeenFrame[MAX_PLAYER_COUNT];

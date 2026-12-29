@@ -344,6 +344,9 @@ const ThingTemplate *AIPlayer::winnersBuildingDue()
 	// The opening (Barracks, supplies, the War Factory) is left as it is.
 	if (!TheGameLogic->followsAIRules(AI_RULES_INCOME_LIKE_WINNERS) || TheGameLogic->getFrame() < 120u * LOGICFRAMES_PER_SECOND)
 		return nullptr;
+	// From AI_RULES_RUSH_TECH_BUILDING the Rush AI's Strategy Center, Propaganda Center or Palace from minute 6.75.
+	if (isRushAI())
+		return rushTechBuildingDue();
 	// Only against computers, as the money kept for income.
 	if (TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_AI) && !facesOnlyComputers())
 		return nullptr;
@@ -378,6 +381,36 @@ const ThingTemplate *AIPlayer::winnersBuildingDue()
 		}
 	}
 	return first;
+}
+
+// GeneralsX @feature ClaudeCode 29/12/2026 See AI_RULES_RUSH_TECH_BUILDING: the Rush AI's tech building from minute
+// 6.75, so it stands at about 7.5 as the top players' did, while none stands and a builder of ours can put it down.
+const ThingTemplate *AIPlayer::rushTechBuildingDue()
+{
+	if (!TheGameLogic->followsAIRules(AI_RULES_RUSH_TECH_BUILDING) || !isRushAI() || TheGameLogic->isInSinglePlayerGame() ||
+	    TheGameLogic->getFrame() < 405u * LOGICFRAMES_PER_SECOND)
+		return nullptr;
+	const AsciiString &side = m_player->getSide();
+	const char *suffix = side.startsWith("America") ? "StrategyCenter" : side.startsWith("China") ? "PropagandaCenter" :
+	    side.startsWith("GLA") ? "Palace" : nullptr;
+	if (!suffix)
+		return nullptr;
+	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+		if (o->getControllingPlayer() == m_player && !o->isEffectivelyDead() && o->isKindOf(KINDOF_STRUCTURE) &&
+		    endsWith(o->getTemplate()->getName(), suffix))
+			return nullptr;
+	Object *builder = findDozer(&m_baseCenter);
+	const CommandSet *set = builder ? TheControlBar->findCommandSet(builder->getCommandSetString()) : nullptr;
+	for (Int b = 0; set && b < MAX_COMMANDS_PER_SET; ++b)
+	{
+		const CommandButton *button = set->getCommandButton(b);
+		const ThingTemplate *structure = button ? button->getThingTemplate() : nullptr;
+		if (structure && button->getCommandType() == GUI_COMMAND_DOZER_CONSTRUCT && endsWith(structure->getName(), suffix) &&
+		    m_player->canBuild(structure) &&
+		    std::find(m_winnersGivenUp.begin(), m_winnersGivenUp.end(), structure) == m_winnersGivenUp.end())
+			return structure;
+	}
+	return nullptr;
 }
 
 // Where a planned building stands in the online schedule when it is due (the earlier, the lower), else -1.

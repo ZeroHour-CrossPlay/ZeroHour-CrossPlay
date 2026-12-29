@@ -211,19 +211,31 @@ Bool AIPlayer::fallbackPoint(const Object *unit, const Coord3D &home, Coord3D *o
 	return best >= 0;
 }
 
+void gxSetPlainMove(ObjectID id, const Coord3D &to);	// AIUpdate.cpp
+
+// GeneralsX @feature ClaudeCode 28/12/2026 Janis: see AI_RULES_PLAIN_RETREATS. A computer unit in an alert or aggressive
+// mood turns every plain move into an attack-move (AIMoveToState::update), so a unit sent home to repair stopped for
+// each enemy on the way.
+void AIPlayer::pullBack(Object *unit, const Coord3D &to)
+{
+	unit->getAI()->aiMoveToPosition(&to, CMD_FROM_AI);
+	if (TheGameLogic->followsAIRules(AI_RULES_PLAIN_RETREATS) && isMaverickAI() && !isRushAI() && !TheGameLogic->isInSinglePlayerGame())
+		gxSetPlainMove(unit->getID(), to);
+}
+
 // A move that goes round the known guns when there is a much quieter way; the plain move otherwise.
 void AIPlayer::routeMove(Object *unit, const Coord3D &to)
 {
 	Coord3D way;
 	if (TheGameLogic->followsAIRules(AI_RULES_SAFE_ROUTES) && detourWaypoint(unit, to, FALSE, &way))
 	{
-		unit->getAI()->aiMoveToPosition(&way, CMD_FROM_AI);
+		pullBack(unit, way);
 		if (TheGlobalData->m_aiTrace)
 			printf("GX_DETOUR %u %d %d %s %.0f %.0f\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), int(unit->getID()),
 			       unit->getTemplate()->getName().str(), way.x, way.y);
 		return;
 	}
-	unit->getAI()->aiMoveToPosition(&to, CMD_FROM_AI);
+	pullBack(unit, to);
 	// Traced from the rules before this one on, to compare retreats with and without detours; older rules
 	// keep their traces as they were, so old and new builds can be compared line by line.
 	if (TheGlobalData->m_aiTrace && TheGameLogic->followsAIRules(AI_RULES_HIJACK_DOZERS))

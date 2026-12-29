@@ -224,6 +224,49 @@ Int AIPlayer::winnersGatherers(Int scripted) const
 	return m_player->getSide().startsWith("GLA") ? 8 : 2;
 }
 
+// The opening workers top players buy (AI_RULES_WORKER_CAP): USA and China one dozer more than the first and two
+// gatherers per supply building, GLA 15 workers, during the first three minutes.
+Bool AIPlayer::workerCapReached(const ThingTemplate *worker) const
+{
+	if (!worker || !TheGameLogic->followsAIRules(AI_RULES_WORKER_CAP) || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame() ||
+	    TheGameLogic->getFrame() >= 180u * LOGICFRAMES_PER_SECOND || m_player->getMoney()->countMoney() >= 20000)
+		return false;	// with high start money a builder costs no army
+	const Bool dozer = worker->isKindOf(KINDOF_DOZER);
+	const Bool gatherer = worker->isKindOf(KINDOF_HARVESTER);
+	if (!dozer && !gatherer)
+		return false;
+	if (dozer && gatherer)
+		return m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_DOZER), KINDOFMASK_NONE) >= 15;
+	if (dozer)
+		return m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_DOZER), KINDOFMASK_NONE) + (const_cast<AIPlayer *>(this)->dozerInQueue() ? 1 : 0) >= 2;
+	const Int supplies = m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_SUPPLY_CENTER), KINDOFMASK_NONE);
+	return m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_HARVESTER), MAKE_KINDOF_MASK(KINDOF_DOZER)) >= 2 * max(supplies, 1);
+}
+
+// With two builders the opening has no builder to spare: top players' two dozers each put down a supply building
+// and then the War Factory. Until a War Factory (Arms Dealer) is placed, nothing but power, supply buildings, the
+// first Barracks and an Airfield goes before it.
+Bool AIPlayer::holdForFirstFactory(const ThingTemplate *plan) const
+{
+	if (!plan || !TheGameLogic->followsAIRules(AI_RULES_WORKER_CAP) || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame() ||
+	    TheGameLogic->getFrame() >= 180u * LOGICFRAMES_PER_SECOND || plan->isKindOf(KINDOF_FS_WARFACTORY) ||
+	    plan->isKindOf(KINDOF_FS_POWER) || plan->isKindOf(KINDOF_FS_SUPPLY_CENTER) || plan->isKindOf(KINDOF_CASH_GENERATOR) ||
+	    plan->isKindOf(KINDOF_FS_AIRFIELD) || plan->isKindOf(KINDOF_COMMANDCENTER) ||
+	    m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_WARFACTORY), KINDOFMASK_NONE) > 0 ||
+	    m_player->getMoney()->countMoney() >= 20000)
+		return false;
+	return !plan->isKindOf(KINDOF_FS_BARRACKS) || m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_BARRACKS), KINDOFMASK_NONE) > 0;
+}
+
+Bool AIPlayer::teamBreaksWorkerCap(const TeamPrototype *proto) const
+{
+	const TeamTemplateInfo *plan = proto ? proto->getTemplateInfo() : nullptr;
+	for (Int i = 0; plan && i < plan->m_numUnitsInfo; ++i)
+		if (workerCapReached(TheThingFactory->findTemplate(plan->m_unitsInfo[i].unitThingName)))
+			return true;
+	return false;
+}
+
 // Winners with GLA put a second Supply Stash down at minute 1.8 (92% of games) and a third at 7.5 (63%).
 void AIPlayer::addWinnersSupplyStash(UnsignedInt cash)
 {
@@ -255,6 +298,12 @@ void AIPlayer::addWinnersSupplyStash(UnsignedInt cash)
 // players of online games that lasted 15 minutes or more).
 static const UnsignedInt kIncomeStructureTenths[] = { 71, 82, 93, 104, 112, 120, 128, 136 };
 static const UnsignedInt kHackerTenths[] = { 65, 68, 72, 76, 80, 83, 87, 90, 94, 98, 105, 112, 120, 130 };
+// From AI_RULES_LONG_GAME_INCOME: top players and winners of games of 25 minutes or more, n-th hacker, Supply Drop Zone
+// and Black Market, as far as half of them went (Janis: a fixed limit blocks more money and more units).
+static const UnsignedInt kHackerTenthsLong[] = { 60, 63, 67, 71, 76, 79, 83, 86, 91, 95, 97, 100, 103, 106, 108, 110, 113, 116,
+	118, 121, 124, 126, 129, 131, 132, 134, 136, 140, 140, 141, 142, 144, 148, 153, 155, 158, 161, 162 };
+static const UnsignedInt kDropZoneTenthsLong[] = { 71, 84, 94, 112, 117, 127, 135, 140, 147 };
+static const UnsignedInt kBlackMarketTenthsLong[] = { 69, 78, 88, 98, 109, 118, 124, 134, 140, 140, 151, 154, 160, 161, 168 };
 
 // How many of them the winners had bought by now; 0 under older rules.
 Int AIPlayer::winnersIncomeDue(Bool hackers) const
@@ -265,8 +314,26 @@ Int AIPlayer::winnersIncomeDue(Bool hackers) const
 	if (TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_AI) && !facesOnlyComputers())
 		return 0;
 	const UnsignedInt *at = hackers ? kHackerTenths : kIncomeStructureTenths;
-	const Int count = hackers ? Int(sizeof(kHackerTenths) / sizeof(kHackerTenths[0])) :
+	Int count = hackers ? Int(sizeof(kHackerTenths) / sizeof(kHackerTenths[0])) :
 		Int(sizeof(kIncomeStructureTenths) / sizeof(kIncomeStructureTenths[0]));
+	if (TheGameLogic->followsAIRules(AI_RULES_LONG_GAME_INCOME))
+	{
+		if (hackers)
+		{
+			at = kHackerTenthsLong;
+			count = Int(sizeof(kHackerTenthsLong) / sizeof(kHackerTenthsLong[0]));
+		}
+		else if (m_player->getSide().startsWith("GLA"))
+		{
+			at = kBlackMarketTenthsLong;
+			count = Int(sizeof(kBlackMarketTenthsLong) / sizeof(kBlackMarketTenthsLong[0]));
+		}
+		else
+		{
+			at = kDropZoneTenthsLong;
+			count = Int(sizeof(kDropZoneTenthsLong) / sizeof(kDropZoneTenthsLong[0]));
+		}
+	}
 	const UnsignedInt now = TheGameLogic->getFrame();
 	Int due = 0;
 	while (due < count && now >= at[due] * 6u * LOGICFRAMES_PER_SECOND)
@@ -278,7 +345,7 @@ Int AIPlayer::winnersIncomeDue(Bool hackers) const
 UnsignedInt AIPlayer::spendableCash() const
 {
 	const UnsignedInt cash = m_player->getMoney()->countMoney();
-	const UnsignedInt held = UnsignedInt(max(0, m_winnersIncomeHold) + max(0, m_claimHold));
+	const UnsignedInt held = UnsignedInt(max(0, m_winnersIncomeHold) + max(0, m_claimHold) + max(0, m_stealHold));
 	return cash > held ? cash - held : 0;
 }
 
@@ -320,7 +387,7 @@ Bool AIPlayer::armyCoversKnownEnemies()
 // TRUE when building this has to leave the money kept for income in the bank: everything but income and power.
 Bool AIPlayer::keepsIncomeHold(const ThingTemplate *tmpl) const
 {
-	return (m_winnersIncomeHold > 0 || m_claimHold > 0) && tmpl && tmpl != m_winnersHeldBuilding && !tmpl->isKindOf(KINDOF_FS_SUPPLY_DROPZONE) && !tmpl->isKindOf(KINDOF_FS_BLACK_MARKET) &&
+	return (m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stealHold > 0) && tmpl && tmpl != m_winnersHeldBuilding && !tmpl->isKindOf(KINDOF_FS_SUPPLY_DROPZONE) && !tmpl->isKindOf(KINDOF_FS_BLACK_MARKET) &&
 	    !tmpl->isKindOf(KINDOF_FS_INTERNET_CENTER) && !tmpl->isKindOf(KINDOF_CASH_GENERATOR) && !tmpl->isKindOf(KINDOF_FS_POWER) &&
 	    !(tmpl->isKindOf(KINDOF_FS_BASE_DEFENSE) && defenseBelowShare());	// against computers the defenses come first
 }
@@ -335,7 +402,7 @@ Bool AIPlayer::trainsBesideIncomeHold(const ThingTemplate *unit) const
 	Int planned = 0;
 	if (m_defenseToppedUpAt && TheGameLogic->getFrame() < m_defenseToppedUpAt + 60u * LOGICFRAMES_PER_SECOND && defenseBelowShare())
 		defenseWorth(&planned);
-	if (m_winnersIncomeHold <= 0 && m_claimHold <= 0 && planned <= 0)
+	if (m_winnersIncomeHold <= 0 && m_claimHold <= 0 && m_stealHold <= 0 && planned <= 0)
 		return TRUE;
 	return spendableCash() >= UnsignedInt(unit->calcCostToBuild(m_player) + planned);
 }
@@ -421,4 +488,152 @@ Bool AIPlayer::defenseBelowShare() const
 	// The score keeper counts buildings and upgrades; the army is counted as the online army's shares are.
 	const Real spent = Real(m_player->getScoreKeeper()->getTotalMoneySpent()) + m_armySpend;
 	return Real(defenseWorth()) * 100.0f < spent * Real(percent);
+}
+
+
+// GeneralsX @feature ClaudeCode 29/12/2026 See AI_RULES_IDLE_FACTORY_UNITS. Event-driven (Janis): a factory whose unit came
+// out is looked at on the next frame, once the teams' orders had their turn; one that could not pay waits in the list
+// until the free money grows. Every 2 seconds the factories are looked over for any that stand idle for other reasons
+// (just built, an order cancelled).
+Bool AIPlayer::trainsInIdleFactories() const
+{
+	return TheGameLogic->followsAIRules(AI_RULES_IDLE_FACTORY_UNITS) && isMaverickAI() && !TheGameLogic->isInSinglePlayerGame() &&
+	    !isWingPocket() && m_baseCenterSet && !TheGameLogic->isNoRushEconomyPhase();
+}
+
+void AIPlayer::noteFactoryFree(const Object *factory)
+{
+	if (!factory || !trainsInIdleFactories() || !(factory->isKindOf(KINDOF_FS_BARRACKS) || factory->isKindOf(KINDOF_FS_WARFACTORY) ||
+	    factory->isKindOf(KINDOF_FS_AIRFIELD)))
+		return;
+	if (std::find(m_idleFactories.begin(), m_idleFactories.end(), factory->getID()) == m_idleFactories.end())
+		m_idleFactories.push_back(factory->getID());
+	m_idleFactoriesNew = TRUE;
+}
+
+// TRUE when the factory trains something now, or a team's order waiting for it takes it; FALSE while it waits for money.
+Bool AIPlayer::fillFactory(Object *factory)
+{
+	ProductionUpdateInterface *pu = factory->getProductionUpdateInterface();
+	if (!pu || pu->getProductionCount() > 0)
+		return TRUE;
+	for (DLINK_ITERATOR<TeamInQueue> it = iterate_TeamBuildQueue(); !it.done(); it.advance())
+		for (WorkOrder *w = it.cur()->m_workOrders; w; w = w->m_next)
+			if (w->isWaitingToBuild() && w->m_thing && TheBuildAssistant->isPossibleToMakeUnit(factory, w->m_thing) &&
+			    pu->canQueueCreateUnit(w->m_thing) == CANMAKE_OK && trainsBesideIncomeHold(w->m_thing))
+				return TRUE;
+	const UnsignedInt free = spendableCash();
+	if (free < 1000u)
+		return FALSE;
+	const Bool online = playsOnlineArmy();
+	const CommandSet *set = TheControlBar->findCommandSet(factory->getCommandSetString());
+	const ThingTemplate *best = nullptr;
+	Real bestScore = -1.0e9f;
+	Bool any = FALSE;
+	for (Int i = 0; set && i < MAX_COMMANDS_PER_SET; ++i)
+	{
+		const CommandButton *button = set->getCommandButton(i);
+		const ThingTemplate *unit = button && button->getCommandType() == GUI_COMMAND_UNIT_BUILD ? button->getThingTemplate() : nullptr;
+		if (!unit || !isArmy(unit) || !unit->isKindOf(KINDOF_CAN_ATTACK) || unit->isKindOf(KINDOF_MONEY_HACKER) ||
+		    !m_player->canBuild(unit) || unwantedUnit(unit) || !TheBuildAssistant->isPossibleToMakeUnit(factory, unit) ||
+		    pu->canQueueCreateUnit(unit) != CANMAKE_OK)
+			continue;
+		any = TRUE;
+		const Int cost = unit->calcCostToBuild(m_player);
+		if (cost <= 0 || UnsignedInt(cost) + 500u > free || !trainsBesideIncomeHold(unit))
+			continue;
+		Real score;
+		if (online)
+		{
+			score = onlineArmyGap(unit);
+			if (unit->isKindOf(KINDOF_AIRCRAFT) && score <= 0.0f)
+				continue;
+		}
+		else
+		{
+			Int owned = 0;
+			m_player->countObjectsByThingTemplate(1, &unit, TRUE, &owned);
+			score = Real(owned) * Real(cost);
+		}
+		if (score > bestScore)
+		{
+			best = unit;
+			bestScore = score;
+		}
+	}
+	if (!any)
+		return TRUE;	// nothing it could train (an Airfield full of aircraft): not waiting for money
+	if (!best || !queueMaverickDefaultTeamUnit(best, FALSE))
+		return FALSE;
+	if (TheGlobalData->m_aiTrace)
+		printf("GX_IDLE_FILL %u %d %s %s %d %u\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), factory->getTemplate()->getName().str(),
+		       best->getName().str(), best->calcCostToBuild(m_player), free);
+	return TRUE;
+}
+
+void AIPlayer::fillIdleFactories()
+{
+	if (!trainsInIdleFactories())
+	{
+		m_idleFactories.clear();
+		return;
+	}
+	const UnsignedInt now = TheGameLogic->getFrame();
+	Int idleWar = 0, idleBarracks = 0;
+	if ((now + 7 * m_player->getPlayerIndex()) % (2 * LOGICFRAMES_PER_SECOND) == 0)
+	{
+		for (Object *factory = TheGameLogic->getFirstObject(); factory; factory = factory->getNextObject())
+		{
+			if (factory->getControllingPlayer() != m_player || factory->isEffectivelyDead() || !factory->isKindOf(KINDOF_STRUCTURE) ||
+			    !(factory->isKindOf(KINDOF_FS_BARRACKS) || factory->isKindOf(KINDOF_FS_WARFACTORY) || factory->isKindOf(KINDOF_FS_AIRFIELD)) ||
+			    factory->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) || factory->testStatus(OBJECT_STATUS_SOLD) || factory->isDisabled())
+				continue;
+			const ProductionUpdateInterface *pu = factory->getProductionUpdateInterface();
+			if (!pu || pu->getProductionCount() > 0)
+				continue;
+			idleWar += factory->isKindOf(KINDOF_FS_WARFACTORY);
+			idleBarracks += factory->isKindOf(KINDOF_FS_BARRACKS);
+			noteFactoryFree(factory);
+		}
+	}
+	// A unit came out, a factory was found idle, or the free money grew since the last try.
+	const UnsignedInt free = spendableCash();
+	if (!m_idleFactories.empty() && (m_idleFactoriesNew || free > m_idleFactoriesMoney))
+	{
+		std::vector<ObjectID> waiting;
+		for (ObjectID id : m_idleFactories)
+		{
+			Object *factory = TheGameLogic->findObjectByID(id);
+			if (!factory || factory->isEffectivelyDead() || factory->getControllingPlayer() != m_player ||
+			    factory->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) || factory->testStatus(OBJECT_STATUS_SOLD) || factory->isDisabled())
+				continue;
+			if (!fillFactory(factory))
+				waiting.push_back(id);
+		}
+		m_idleFactories.swap(waiting);
+		m_idleFactoriesNew = FALSE;
+	}
+	m_idleFactoriesMoney = spendableCash();
+	if ((now + 7 * m_player->getPlayerIndex()) % (2 * LOGICFRAMES_PER_SECOND) != 0)
+		return;
+
+	// A rich bank: more factories where every one of a kind is busy, and more builders. Income buildings and hackers
+	// grow with the bank already (investInSecondaryIncome).
+	const UnsignedInt cash = m_player->getMoney()->countMoney();
+	if (cash < 15000u || spendableCash() < 8000u || now < 180u * LOGICFRAMES_PER_SECOND ||
+	    (now / (2 * LOGICFRAMES_PER_SECOND)) % 3 != 0 ||
+	    armedValueNear(m_baseCenter, max(300.0f, 1.5f * m_baseRadius), FALSE) > 0)
+		return;
+	const Bool richer = cash >= 25000u;
+	const Int wars = m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_WARFACTORY), KINDOFMASK_NONE);
+	const Int barracks = m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_BARRACKS), KINDOFMASK_NONE);
+	const Int builders = m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_DOZER), KINDOFMASK_NONE);
+	if (builders > 0 && builders < (richer ? 4 : 3) && !dozerInQueue())
+		queueDozer();
+	if (wars > 0 && idleWar == 0 && wars < (richer ? 4 : 3))
+		queueRushStructure(KINDOF_FS_WARFACTORY, wars + 1);
+	if (barracks > 0 && idleBarracks == 0 && barracks < (richer ? 3 : 2))
+		queueRushStructure(KINDOF_FS_BARRACKS, barracks + 1);
+	if (TheGlobalData->m_aiTrace)
+		printf("GX_RICH_BUILD %u %d %u %d %d %d %d %d\n", now, m_player->getPlayerIndex(), cash, wars, idleWar, barracks, idleBarracks, builders);
 }

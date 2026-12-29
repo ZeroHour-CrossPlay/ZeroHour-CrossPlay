@@ -279,7 +279,10 @@ void AIPlayer::commandTeams(const TacticsScan &scan)
 							if (TheActionManager->canCaptureBuilding(unit, victim, CMD_FROM_AI))
 							{
 								unit->findSpecialPowerModuleInterface(SPECIAL_INFANTRY_CAPTURE_BUILDING)->doSpecialPowerAtObject(victim, 0);
-								if (TheGlobalData->m_aiTrace) printf("GX_RECAPTURE %u %d %d %d\n", now, me, int(unit->getID()), int(victim->getID()));
+								if (TheGlobalData->m_aiTrace)
+									printf("GX_RECAPTURE %u %d %d %d %s %d %s\n", now, me, int(unit->getID()), int(victim->getID()),
+									       victim->getTemplate()->getName().str(), victim->getControllingPlayer() ? victim->getControllingPlayer()->getPlayerIndex() : -1,
+									       unit->getTemplate()->getName().str());
 								continue;
 							}
 						}
@@ -445,7 +448,7 @@ void AIPlayer::commandTeams(const TacticsScan &scan)
 					if( !hasNearbyAlly )
 					{
 						Coord3D regroup = (nearestCombat != nullptr) ? *nearestCombat->getPosition() : m_baseCenter;
-						ai->aiMoveToPosition( &regroup, CMD_FROM_AI );
+						pullBack( unit, regroup );
 						continue;
 					}
 				}
@@ -655,7 +658,7 @@ void AIPlayer::commandTeams(const TacticsScan &scan)
 						{
 							Coord3D back = maverickComputeOffsetToward( *defense->getPosition(), m_baseCenter, reach + 130.0f );
 							back.z = TheTerrainLogic->getGroundHeight( back.x, back.y );
-							ai->aiMoveToPosition( &back, CMD_FROM_AI );
+							pullBack( unit, back );
 							continue;
 						}
 					}
@@ -825,7 +828,7 @@ void AIPlayer::commandTeams(const TacticsScan &scan)
 							}
 						}
 						Coord3D regroup = (blobAnchor != nullptr) ? *blobAnchor->getPosition() : m_baseCenter;
-						ai->aiMoveToPosition( &regroup, CMD_FROM_AI );
+						pullBack( unit, regroup );
 						continue;
 					}
 
@@ -931,7 +934,7 @@ void AIPlayer::commandTeams(const TacticsScan &scan)
 					Coord3D back;
 					if( hpRatio < (TheGameLogic->usesTeamStrategy() ? 0.78f : 0.55f) && maverickFindBestSafeStep( m_influence, *pos, m_baseCenter, 120.0f, back ) )
 					{
-						ai->aiMoveToPosition( &back, CMD_FROM_AI );
+						pullBack( unit, back );
 					}
 				}
 			}

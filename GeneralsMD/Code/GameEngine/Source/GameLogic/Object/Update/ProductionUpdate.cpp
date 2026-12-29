@@ -35,6 +35,7 @@
 #include "Common/CRCDebug.h"
 #include "Common/GameState.h"
 #include "Common/Player.h"
+#include "GameLogic/AIPlayer.h"
 #include "Common/Radar.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
@@ -1106,6 +1107,10 @@ Bool ProductionUpdate::cancelUnitCreate( ProductionEntry *production )
 
 	// delete the production entry
 	deleteInstance(production);
+
+	// GeneralsX @feature ClaudeCode 29/12/2026 AI_RULES_IDLE_FACTORY_UNITS: a cancelled order can leave the factory idle.
+	if( player->getComputerController() )
+		player->getComputerController()->noteFactoryFree( getObject() );
 
 	return TRUE;
 }

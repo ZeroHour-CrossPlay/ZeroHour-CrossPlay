@@ -569,6 +569,8 @@ void AIPlayer::doTactics()
 		crewTransports();
 	if (TheGameLogic->followsAIRules(AI_RULES_GARRISON_INFANTRY) && (now / (LOGICFRAMES_PER_SECOND / 2)) % 4 == 0)
 		garrisonInfantry();
+	if (TheGameLogic->followsAIRules(AI_RULES_GARRISON_HOPS) && (now / (LOGICFRAMES_PER_SECOND / 2)) % 2 == 1)
+		hopOutOfGarrisons();
 	if (TheGameLogic->followsAIRules(AI_RULES_CLAIM_SUPPLIES) && (now / (LOGICFRAMES_PER_SECOND / 2)) % 6 == 1)
 		claimSupplies(m_player->getMoney()->countMoney());
 	if (TheGameLogic->followsAIRules(AI_RULES_TARGET_CHOICE))
@@ -678,20 +680,72 @@ void AIPlayer::doTactics()
 
 		if( hasRushTarget )
 		{
+			// Diagnostic: where the Rush AI's ground army is when a wave is due in the opening, by value.
+			if (TheGlobalData->m_aiTrace && isRushAI() && now < 360u * LOGICFRAMES_PER_SECOND &&
+			    now % (5u * LOGICFRAMES_PER_SECOND) < 15u)
+			{
+				Real v[12] = {}, w[10] = {};
+				for (Object *u = TheGameLogic->getFirstObject(); u; u = u->getNextObject())
+				{
+					if (u->isEffectivelyDead() || u->getControllingPlayer() != m_player || u->isKindOf(KINDOF_STRUCTURE) ||
+					    u->isKindOf(KINDOF_AIRCRAFT) || u->isKindOf(KINDOF_DOZER) || u->isKindOf(KINDOF_HARVESTER) ||
+					    !u->isKindOf(KINDOF_CAN_ATTACK) || maverickIsPureAASupport(u))
+						continue;
+					const Real c = (Real)u->getTemplate()->calcCostToBuild(m_player);
+					v[0] += c;
+					AIUpdateInterface *uAI = u->getAI();
+					const BodyModuleInterface *uBody = u->getBodyModule();
+					const Real hp = uBody && uBody->getMaxHealth() > 0.0f ? uBody->getHealth() / uBody->getMaxHealth() : 1.0f;
+					Bool guard = FALSE;
+					for (Int s = 0; s < numExposedSupplies && !guard; ++s)
+						guard = sqr(u->getPosition()->x - exposedSupplies[s].x) + sqr(u->getPosition()->y - exposedSupplies[s].y) <= sqr(360.0f);
+					const Int st = uAI ? Int(uAI->getAIStateType()) : -1;
+					if (u->isContained()) { v[1] += c; w[u->getContainedBy()->isKindOf(KINDOF_STRUCTURE) ? 0 : 1] += c; }
+					else if (maverickInTeamArray(u->getTeam(), assemblingTeams, numAssembling))
+					{
+						v[2] += c;
+						w[2 + (!uAI ? 3 : uAI->isIdle() ? 0 : st == AI_GUARD ? 1 : st == AI_MOVE_TO ? 2 : 3)] += c;
+						if (now % (30u * LOGICFRAMES_PER_SECOND) < 15u)
+							printf("GX_RUSH_GATHER %u %d %s %s %d\n", now, me, u->getTeam()->getPrototype()->getName().str(),
+							       u->getTemplate()->getName().str(), st);
+					}
+					else if (u->getID() == m_capturerID || u->getID() == m_hijackerID || u->getID() == m_scoutID[0] ||
+					         u->getID() == m_scoutID[1] || isOilCapturer(u->getID()) || activeCaptureTarget(u) != INVALID_ID ||
+					         wingGuardAssigned(u->getID()) || reservedTechnicalSafety(u->getID()))
+					{
+						v[3] += c;
+						w[u->getID() == m_scoutID[0] || u->getID() == m_scoutID[1] ? 6 : u->getID() == m_capturerID ||
+						  isOilCapturer(u->getID()) || activeCaptureTarget(u) != INVALID_ID ? 7 : wingGuardAssigned(u->getID()) ? 8 : 9] += c;
+					}
+					else if (uAI && !uAI->isIdle()) v[st == AI_ENTER ? 4 : st == AI_GUARD ? 5 : (st == AI_ATTACK_OBJECT || st == AI_ATTACK_MOVE_TO ? 6 : (st == AI_MOVE_TO ? 7 : 8))] += c;
+					else if (hp < 0.70f) v[9] += c;
+					else if (guard) v[10] += c;
+					else v[11] += c;
+				}
+				printf("GX_RUSH_POOL %u %d total %.0f inside %.0f gathering %.0f mission %.0f entering %.0f guard %.0f fighting %.0f moving %.0f busy %.0f hurt %.0f supply %.0f free %.0f\n",
+				       now, me, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11]);
+				printf("GX_RUSH_POOL2 %u %d inBuilding %.0f inVehicle %.0f gIdle %.0f gGuard %.0f gMove %.0f gOther %.0f scout %.0f capture %.0f wing %.0f other %.0f\n",
+				       now, me, w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9]);
+			}
 			Object *availUnits[64];
 			Real availDistHomeSqr[64];
 			Int numAvail = 0;
+			// From AI_RULES_RUSH_WHOLE_ARMY the Rush opening also takes what gathers in a team or stands guard at home.
+			const Bool wholeArmy = TheGameLogic->followsAIRules( AI_RULES_RUSH_WHOLE_ARMY ) && isRushAI() &&
+				now < 300u * LOGICFRAMES_PER_SECOND && !rushIsStalled( m_player );
 			for( Object *ally = TheGameLogic->getFirstObject(); ally && numAvail < 64; ally = ally->getNextObject() )
 			{
 				if( ally->isEffectivelyDead() || ally->isContained() || ally->getControllingPlayer() != m_player )
 					continue;
-				if( maverickInTeamArray( ally->getTeam(), assemblingTeams, numAssembling ) )
+				const Bool gathering = maverickInTeamArray( ally->getTeam(), assemblingTeams, numAssembling );
+				if( gathering && !wholeArmy )
 					continue;
 				if( ally->isKindOf( KINDOF_STRUCTURE ) || ally->isKindOf( KINDOF_AIRCRAFT ) || ally->isKindOf( KINDOF_DOZER ) || ally->isKindOf( KINDOF_HARVESTER ) )
 					continue;
 				if( maverickIsPureAASupport( ally ) || !ally->isKindOf( KINDOF_CAN_ATTACK ) )
 					continue;
-				if( ally->getID() == m_capturerID || ally->getID() == m_hijackerID || ally->getID() == m_scoutID[0] || ally->getID() == m_scoutID[1] )
+				if( ally->getID() == m_capturerID || ally->getID() == m_hijackerID ||
+				    (!wholeArmy && (ally->getID() == m_scoutID[0] || ally->getID() == m_scoutID[1])) )
 					continue;
 				if (TheGameLogic->followsAIRules(AI_RULES_SMART_SORTIES) &&
 				    (isOilCapturer(ally->getID()) || activeCaptureTarget(ally) != INVALID_ID)) continue;
@@ -702,7 +756,17 @@ void AIPlayer::doTactics()
 				const Coord3D *goal = aAI->isMoving() ? aAI->getGoalPosition() : nullptr;
 				const Bool joining = plan.launch && plan.target && goal &&
 					sqr(goal->x - plan.rally.x) + sqr(goal->y - plan.rally.y) < sqr(120.0f);
-				if (!aAI->isIdle() && !joining)
+				const Bool guardingHome = wholeArmy && aAI->getAIStateType() == AI_GUARD &&
+					wingDist( *ally->getPosition(), m_baseCenter ) <= sqr( m_baseRadius * 2.5f );
+				// A team still forming: its members wait or walk (attack-move) to its gathering point; a capture team keeps
+				// its job.
+				const Int state = Int(aAI->getAIStateType());
+				const Bool gatheringFree = gathering && !strstr(ally->getTeam()->getPrototype()->getName().str(), "Capture") &&
+					(aAI->isIdle() || state == AI_MOVE_TO || state == AI_ATTACK_MOVE_TO || guardingHome);
+				if (gathering && !gatheringFree)
+					continue;
+				const Bool rushScout = wholeArmy && (ally->getID() == m_scoutID[0] || ally->getID() == m_scoutID[1]);
+				if (!aAI->isIdle() && !joining && !guardingHome && !rushScout && !gatheringFree)
 					continue;
 				const BodyModuleInterface *aBody = ally->getBodyModule();
 				const Real aMaxHp = (aBody != nullptr) ? aBody->getMaxHealth() : 0.0f;
@@ -718,7 +782,7 @@ void AIPlayer::doTactics()
 						break;
 					}
 				}
-				if( guardingExposedSupply )
+				if( guardingExposedSupply && !wholeArmy )
 					continue;
 
 				availUnits[ numAvail ] = ally;
@@ -733,7 +797,7 @@ void AIPlayer::doTactics()
 
 			const Bool earlyRush = (now < (UnsignedInt)(300 * LOGICFRAMES_PER_SECOND));
 			const Int minWave = push ? 4 : (joint || rushOpening) ? 2 : (earlyRush ? 3 : 5);
-			const Int reserveCount = joint ? numAvail / 4 : earlyRush ? ((numAvail >= 4) ? 1 : 0) : max<Int>( 2, (numAvail * 3) / 10 );
+			const Int reserveCount = wholeArmy ? 0 : joint ? numAvail / 4 : earlyRush ? ((numAvail >= 4) ? 1 : 0) : max<Int>( 2, (numAvail * 3) / 10 );
 			// From the waves-from-results rule on, a wave after a bad one waits until it is bigger (see AIPlayerWaves.cpp).
 			if( numAvail - reserveCount >= minWave && (push || joint || !TheGameLogic->followsAIRules( AI_RULES_WAVES_FROM_RESULTS ) ||
 			    waveBigEnough( availUnits, reserveCount, numAvail, now )) )
@@ -841,6 +905,15 @@ void AIPlayer::doTactics()
 					const Coord3D *dest = maverickIsLongRangeSiege( availUnits[ i ] ) ? &waveSiegePos : &waveMoveTarget;
 					if( split && (i - reserveCount) % 2 == 1 )
 						dest = &secondTarget;
+					// Out of a script team, whose orders would call it back.
+					if( wholeArmy && availUnits[ i ]->getTeam() != m_player->getDefaultTeam() )
+						availUnits[ i ]->setTeam( m_player->getDefaultTeam() );
+					for( Int s = 0; wholeArmy && s < MAX_AI_SCOUTS; ++s )
+						if( m_scoutID[ s ] == availUnits[ i ]->getID() )
+						{
+							m_scoutID[ s ] = INVALID_ID;
+							m_scoutJoinedRush = now;
+						}
 					// GLA: the long way through the tunnel network, where a forward tunnel stands.
 					if( TheGameLogic->followsAIRules( AI_RULES_TUNNEL_WAVES ) && sendThroughTunnel( availUnits[ i ], *dest ) )
 						continue;

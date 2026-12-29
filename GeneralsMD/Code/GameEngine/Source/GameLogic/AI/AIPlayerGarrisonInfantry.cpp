@@ -536,3 +536,97 @@ void AIPlayer::crewTransports()
 			printf("GX_CREW_TRAIN %u %d %s %d %d\n", now, me, cheapest->getName().str(), cars, numRides);
 	}
 }
+
+namespace
+{
+Bool civilianBuilding(const Object *b)
+{
+	const AsciiString &side = b->getTemplate()->getDefaultOwningSide();
+	return side.isEmpty() || !side.compareNoCase("Civilian");
+}
+
+Bool enemyGroundNear(const Player *player, const Coord3D &at, Real reach)
+{
+	const Int me = player->getPlayerIndex();
+	for (const Object *e = TheGameLogic->getFirstObject(); e; e = e->getNextObject())
+		if (!e->isEffectivelyDead() && e->isKindOf(KINDOF_CAN_ATTACK) && !e->isKindOf(KINDOF_AIRCRAFT) &&
+		    !e->isKindOf(KINDOF_DOZER) && !e->isKindOf(KINDOF_HARVESTER) &&
+		    player->getRelationship(e->getTeam()) == ENEMIES && maverickKnowsAbout(e, me) &&
+		    wingDist(*e->getPosition(), at) <= sqr(reach))
+			return TRUE;
+	return FALSE;
+}
+}
+
+// GeneralsX @feature ClaudeCode 28/12/2026 Janis: see AI_RULES_GARRISON_HOPS. Our own bunkers and the hackers'
+// Internet Center are left to the scripts.
+Bool AIPlayer::scriptGarrisonAllowed(const Object *leader, const Object *building) const
+{
+	if (!TheGameLogic->followsAIRules(AI_RULES_GARRISON_HOPS) || !(isMaverickAI() || isRushAI()) ||
+	    TheGameLogic->isInSinglePlayerGame() || !m_baseCenterSet || !leader || !civilianBuilding(building))
+		return TRUE;
+	const Coord3D &at = *building->getPosition();
+	if (wingDist(*leader->getPosition(), at) > sqr(600.0f))
+		return FALSE;
+	const Real home = wingDist(at, m_baseCenter);
+	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+	{
+		Player *p = ThePlayerList->getNthPlayer(i);
+		Coord3D there;
+		if (p && p != m_player && p->hasAnyObjects() && m_player->getRelationship(p->getDefaultTeam()) == ENEMIES &&
+		    maverickStartPositionLoc(p->getMpStartIndex(), &there) && wingDist(at, there) <= home)
+			return FALSE;
+	}
+	return !enemyGroundNear(m_player, at, 350.0f);
+}
+
+// From AI_RULES_GARRISON_HOPS: a script garrison team's infantry comes out of a civilian building after two minutes
+// once no enemy is within 500, and joins the army, so the script does not send it back in.
+void AIPlayer::hopOutOfGarrisons()
+{
+	if (!(isMaverickAI() || isRushAI()) || TheGameLogic->isInSinglePlayerGame())
+		return;
+	const UnsignedInt now = TheGameLogic->getFrame();
+	for (Int h = 0; h < HOP_MEMORY; ++h)
+	{
+		const Object *unit = m_hops[h].unit != INVALID_ID ? TheGameLogic->findObjectByID(m_hops[h].unit) : nullptr;
+		if (!unit || unit->isEffectivelyDead() || !unit->getContainedBy())
+			m_hops[h].unit = INVALID_ID;
+	}
+	Team *army = m_player->getDefaultTeam();
+	for (Object *unit = TheGameLogic->getFirstObject(); unit; unit = unit->getNextObject())
+	{
+		Object *b = unit->getContainedBy();
+		if (!b || unit->getControllingPlayer() != m_player || unit->isEffectivelyDead() || !unit->isKindOf(KINDOF_INFANTRY) ||
+		    !b->isKindOf(KINDOF_STRUCTURE) || !civilianBuilding(b) || unit->getTeam() == army ||
+		    !strstr(unit->getTeam()->getPrototype()->getName().str(), "Garrison"))
+			continue;
+		Int slot = -1, free = -1;
+		for (Int h = 0; h < HOP_MEMORY && slot < 0; ++h)
+		{
+			if (m_hops[h].unit == unit->getID())
+				slot = h;
+			else if (free < 0 && m_hops[h].unit == INVALID_ID)
+				free = h;
+		}
+		if (slot < 0)
+		{
+			if (free >= 0)
+			{
+				m_hops[free].unit = unit->getID();
+				m_hops[free].since = now;
+			}
+			continue;
+		}
+		if (now < m_hops[slot].since + 120u * LOGICFRAMES_PER_SECOND || enemyGroundNear(m_player, *b->getPosition(), 500.0f) ||
+		    !unit->getAI())
+			continue;
+		unit->getAI()->aiExit(b, CMD_FROM_AI);
+		unit->setTeam(army);
+		m_hops[slot].unit = INVALID_ID;
+		if (TheGlobalData->m_aiTrace)
+			printf("GX_GARRISON_HOP %u %d %d %s %d %s %u\n", now, m_player->getPlayerIndex(), int(unit->getID()),
+			       unit->getTemplate()->getName().str(), int(b->getID()), b->getTemplate()->getName().str(),
+			       (now - m_hops[slot].since) / LOGICFRAMES_PER_SECOND);
+	}
+}

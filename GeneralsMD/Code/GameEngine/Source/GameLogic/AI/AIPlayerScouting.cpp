@@ -76,7 +76,7 @@ Object *AIPlayer::findMaverickUnitFactory( const ThingTemplate *thing )
 
 		if( pu->getProductionCount() == 0 )
 			return factory;
-		if( busyFactory == nullptr )
+		if( busyFactory == nullptr && !queuesOneUnit() )
 			busyFactory = factory;
 	}
 	return busyFactory;
@@ -105,6 +105,9 @@ Bool AIPlayer::queueMaverickDefaultTeamUnit( const ThingTemplate *tmpl, Bool isS
 	if (unwantedUnit(tmpl))
 		return FALSE;
 	Object *factory = findMaverickUnitFactory( tmpl );
+	const Int wanted = max(count, 1);
+	if (queuesOneUnit())
+		count = min(count, 1);
 	if (!factory && extendRaidBatch && count>0)
 	{
 		// Extend a matching default-team work order instead of competing
@@ -120,7 +123,7 @@ Bool AIPlayer::queueMaverickDefaultTeamUnit( const ThingTemplate *tmpl, Bool isS
 				    !tmpl->isEquivalentTo(order->m_thing)) continue;
 				Object *f=TheGameLogic->findObjectByID(order->m_factoryID);
 				ProductionUpdateInterface *p=f && f->getControllingPlayer()==m_player && !f->isEffectivelyDead() ? f->getProductionUpdateInterface():nullptr;
-				if (!p) continue;
+				if (!p || (queuesOneUnit() && p->getProductionCount() > 0)) continue;
 				Int accepted=0;
 				while (accepted<count && p->queueCreateUnit(tmpl,p->requestUniqueUnitID())) ++accepted;
 				if (accepted)
@@ -132,6 +135,38 @@ Bool AIPlayer::queueMaverickDefaultTeamUnit( const ThingTemplate *tmpl, Bool isS
 				}
 			}
 		}
+	}
+	// From AI_RULES_ONE_UNIT_QUEUED a unit that finds every factory busy waits unpaid in our own list: the first factory
+	// that finishes its unit takes it (onUnitProduced has the queues looked at again at once). The units of a batch wait
+	// there too, one going into the factory at a time.
+	if( factory == nullptr && queuesOneUnit() && findFactory( tmpl, TRUE ) )
+	{
+		for (DLINK_ITERATOR<TeamInQueue> it=iterate_TeamBuildQueue();!it.done();it.advance())
+		{
+			TeamInQueue *team=it.cur();
+			if (!team || !team->m_priorityBuild || team->m_team!=m_player->getDefaultTeam()) continue;
+			for (WorkOrder *order=team->m_workOrders;order;order=order->m_next)
+				if (order->m_factoryID==INVALID_ID && order->m_thing && order->m_isScout==isScout &&
+				    order->m_numCompleted<order->m_numRequired && tmpl->isEquivalentTo(order->m_thing))
+					return TRUE;	// asked for already
+		}
+		WorkOrder *order = newInstance(WorkOrder);
+		order->m_thing = tmpl;
+		order->m_factoryID = INVALID_ID;
+		order->m_numRequired = wanted;
+		order->m_required = true;
+		order->m_isResourceGatherer = FALSE;
+		order->m_isScout = isScout;
+		order->m_next = nullptr;
+		TeamInQueue *team = newInstance(TeamInQueue);
+		prependTo_TeamBuildQueue( team );
+		team->m_priorityBuild = true;
+		team->m_workOrders = order;
+		team->m_frameStarted = TheGameLogic->getFrame();
+		team->m_team = m_player->getDefaultTeam();
+		if (TheGlobalData->m_aiTrace)
+			printf("GX_QUEUE_WAIT %u %d %s %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), tmpl->getName().str(), wanted);
+		return TRUE;
 	}
 	if( factory == nullptr )
 		return FALSE;
@@ -147,7 +182,7 @@ Bool AIPlayer::queueMaverickDefaultTeamUnit( const ThingTemplate *tmpl, Bool isS
 	WorkOrder *order = newInstance(WorkOrder);
 	order->m_thing = tmpl;
 	order->m_factoryID = factory->getID();
-	order->m_numRequired = accepted;
+	order->m_numRequired = queuesOneUnit() ? max(accepted, wanted) : accepted;
 	order->m_required = true;
 	order->m_isResourceGatherer = FALSE;
 	order->m_isScout = isScout;
@@ -602,6 +637,10 @@ void AIPlayer::doScouting()
 		if( scout && (scout->isEffectivelyDead() || scout->getControllingPlayer() != m_player || isRadarVan(scout->getTemplate())) )
 			scout = nullptr;
 
+		// From AI_RULES_RUSH_WHOLE_ARMY the scouts went with the Rush's first wave: no scouting while the rush lasts.
+		if( scout == nullptr && m_scoutJoinedRush && !rushIsStalled( m_player ) &&
+		    TheGameLogic->followsAIRules( AI_RULES_RUSH_WHOLE_ARMY ) )
+			continue;
 		if( scout == nullptr )
 		{
 			m_scoutID[ slot ] = INVALID_ID;

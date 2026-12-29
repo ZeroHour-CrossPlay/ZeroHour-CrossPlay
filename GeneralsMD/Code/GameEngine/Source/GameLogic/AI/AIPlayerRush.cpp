@@ -22,6 +22,7 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 #include "MaverickAI.h"
+#include "GameLogic/Module/DozerAIUpdate.h"
 #include "Common/Recorder.h"
 
 using namespace MaverickAI;
@@ -110,6 +111,77 @@ Bool AIPlayer::airRaidHoldsBuilding(const ThingTemplate *plan) const
 	if (plan->isKindOf(KINDOF_FS_BARRACKS))
 		return m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_BARRACKS), KINDOFMASK_NONE) > 0;
 	return TRUE;
+}
+
+// From AI_RULES_RUSH_SECOND_SUPPLY the USA and China Rush AI open as top players do: power, two supply buildings, the
+// War Factory, then the Barracks. The first War Factory waits (until second 75 at most) for the second supply building
+// to be put down, or planned with its price kept, where a near pile was found: put down right after the power plant,
+// it left too little for the second, which came at minute 1.8 to 3.3. The first Barracks waits (until minute 3 at most)
+// for the War Factory and any planned supply building: from an earlier Barracks, infantry spent the factory's price
+// while both dozers built supply buildings, and the USA factory came at minute 3.
+// From AI_RULES_SECOND_SUPPLY_FIRST (Janis): while the first builder puts up the Power Plant, the second drives to the pile
+// of the second supply building, so it builds there the moment the power is up instead of walking then; the first
+// builder takes the first supply building after the Power Plant. The piles are the ones the opening picks: the best,
+// then the scripts' choice for the second (the best holding $10,000, within 1600) or the best in our base. With one
+// pile only the second builder waits at that one.
+void AIPlayer::preWalkSecondSupply()
+{
+	if (!TheGameLogic->followsAIRules(AI_RULES_SECOND_SUPPLY_FIRST) || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame() ||
+	    m_player->getSide().startsWith("GLA") || m_airRaidOpening ||
+	    m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_SUPPLY_CENTER), KINDOFMASK_NONE) > 0)
+		return;
+	Bool powerBuilding = FALSE;
+	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+		if (o->getControllingPlayer() == m_player && !o->isEffectivelyDead() && o->isKindOf(KINDOF_FS_POWER) && o->isKindOf(KINDOF_STRUCTURE))
+		{
+			if (!o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+				return;	// the power is up: the build list takes over
+			powerBuilding = TRUE;
+		}
+	if (!powerBuilding)
+		return;
+	Object *idle = nullptr;
+	for (Object *d = TheGameLogic->getFirstObject(); d && !idle; d = d->getNextObject())
+		if (d->getControllingPlayer() == m_player && !d->isEffectivelyDead() && d->isKindOf(KINDOF_DOZER) && d->getAI() &&
+		    d->getAI()->isIdle() && !d->isDisabled() &&
+		    !(d->getAI()->getDozerAIInterface() && d->getAI()->getDozerAIInterface()->isAnyTaskPending()))	// one at its site is idle too
+			idle = d;
+	if (!idle)
+		return;
+	const Object *first = findSupplyCenter(1000, FALSE);
+	// The scripts put the second supply building at the best pile holding $10,000 or more.
+	const Object *second = first ? findSupplyCenter(10000, FALSE, first) : nullptr;
+	if (second && wingDist(*second->getPosition(), m_baseCenter) > sqr(1600.0f))
+		second = nullptr;
+	if (first && !second)
+		second = findSupplyCenter(1000, TRUE, first);
+	const Object *pile = second ? second : first;
+	if (!pile)
+		return;
+	Coord3D to = maverickComputeOffsetToward(*pile->getPosition(), m_baseCenter, 90.0f);
+	to.z = TheTerrainLogic->getGroundHeight(to.x, to.y);
+	if (wingDist(to, *idle->getPosition()) <= sqr(120.0f))
+		return;
+	idle->getAI()->aiMoveToPosition(&to, CMD_FROM_AI);
+	if (TheGlobalData->m_aiTrace)
+		printf("GX_PREWALK %u %d %d %d %.0f %.0f\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), int(idle->getID()),
+		       int(second != nullptr), to.x, to.y);
+}
+
+Bool AIPlayer::openingHolds(const ThingTemplate *plan) const
+{
+	const UnsignedInt now = TheGameLogic->getFrame();
+	if (!plan || !isRushAI() || m_airRaidOpening || !TheGameLogic->followsAIRules(AI_RULES_RUSH_SECOND_SUPPLY) ||
+	    m_player->getSide().startsWith("GLA") || now >= 180u * LOGICFRAMES_PER_SECOND ||
+	    m_player->getMoney()->countMoney() >= 20000)
+		return FALSE;
+	const Int factories = m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_WARFACTORY), KINDOFMASK_NONE);
+	if (plan->isKindOf(KINDOF_FS_BARRACKS))
+		return factories == 0 || hasPlannedSupplyCenter();
+	if (!plan->isKindOf(KINDOF_FS_WARFACTORY) || factories > 0 || m_rushNearPile == 0 || now >= 75u * LOGICFRAMES_PER_SECOND)
+		return FALSE;
+	const Int centers = m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_SUPPLY_CENTER), KINDOFMASK_NONE);
+	return centers < 2 && !(centers == 1 && hasPlannedSupplyCenter());
 }
 
 // The opening's riders wait at home for their Helix or Chinook instead of going with the first waves.
@@ -259,7 +331,8 @@ void AIPlayer::doRushOpening()
 	if (!airMirror && (!helixOpening || airfields > 0 || now >= 80u*second))
 		queueRushStructure(KINDOF_FS_WARFACTORY, rushWarFactoryLimit());
 	// The Nuke tank rush pays for its second War Factory with a second Supply Center by the first.
-	if (nuclearTankRush() && supplies == 1 && !hasPlannedSupplyCenter() &&
+	// From AI_RULES_RUSH_SECOND_SUPPLY it goes to a near pile of our own instead (claimSupplies).
+	if (nuclearTankRush() && supplies == 1 && !hasPlannedSupplyCenter() && !TheGameLogic->followsAIRules(AI_RULES_RUSH_SECOND_SUPPLY) &&
 	    m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_WARFACTORY), KINDOFMASK_NONE) > 0 &&
 	    m_player->getMoney()->countMoney() >= 1500)
 	{
@@ -273,7 +346,6 @@ void AIPlayer::doRushOpening()
 			}
 		}
 	}
-
 	if (usa)
 	{
 		if (airMirror)

@@ -51,6 +51,12 @@ const Real SUPPLY_GAP_GLA_CLOSER = 15.0f;	// AI_RULES_GLA_STASH_CLOSER
 // 3.3 to 3.5 and a fourth at 5.5 to 6.5, on every side (medians of 544 winners). Only a center with supplies left
 // counts, so a drained one is replaced. While one is due, a pile is free and a builder stands, its price stays in the
 // bank for a minute at most, and not while the enemy is in the base. Every three seconds, beside the tactics.
+Bool AIPlayer::opensWithNearPile() const
+{
+	return TheGameLogic->followsAIRules(AI_RULES_OPENING_SUPPLIES) && isMaverickAI() &&
+	    (!isRushAI() || TheGameLogic->followsAIRules(AI_RULES_RUSH_SECOND_SUPPLY));
+}
+
 void AIPlayer::claimSupplies(UnsignedInt cash)
 {
 	const UnsignedInt now = TheGameLogic->getFrame();
@@ -58,15 +64,33 @@ void AIPlayer::claimSupplies(UnsignedInt cash)
 	if (!TheGameLogic->followsAIRules(AI_RULES_CLAIM_SUPPLIES) || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame() ||
 	    m_wingRole == WingPocket || TheGameLogic->isNoRushEconomyPhase() || !m_baseCenterSet)
 		return;
+	// From AI_RULES_RUSH_SECOND_SUPPLY the Rush AI keeps a pile's price in the bank only once the center is planned,
+	// until a dozer puts it down (Janis: the starting money pays for it), and a pile up to 1200 from the base counts as
+	// near: at 1000 one at 1002 waited until minute 3.
+	const Bool keepsPrice = !isRushAI() || !TheGameLogic->followsAIRules(AI_RULES_RUSH_SECOND_SUPPLY);
+	const Real nearRange = keepsPrice ? 1000.0f : 1200.0f;
 	const UnsignedInt second = now / LOGICFRAMES_PER_SECOND;
 	Int wanted = second >= 360 ? 4 : (second >= 210 ? 3 : (second >= 114 ? 2 : 1));
+	// From AI_RULES_RUSH_TECH_BUILDING China's Rush AI puts its third down at minute 5, as top players' China rushes did
+	// (5.4; USA and GLA at 3.9).
+	if (wanted == 3 && second < 300 && isRushAI() && TheGameLogic->followsAIRules(AI_RULES_RUSH_TECH_BUILDING) &&
+	    m_player->getSide().startsWith("China"))
+		wanted = 2;
 	// From AI_RULES_OPENING_SUPPLIES a near pile on our own half is claimed from second 30, so its price is in the bank
 	// when people on Tournament Desert put their second center on their own side pile (minute 1.1); a minute was too
 	// late, the opening's money was in the build queues by then.
-	if (wanted == 1 && second >= 30 && TheGameLogic->followsAIRules(AI_RULES_OPENING_SUPPLIES) && !isRushAI())
+	if (wanted == 1 && second >= 30 && opensWithNearPile())
 	{
 		const Object *nearPile = hasPlannedSupplyCenter() ? nullptr : findSupplyCenter(1000);
-		if (nearPile && wingDist(*nearPile->getPosition(), m_baseCenter) <= sqr(1000.0f) && shareTowardEnemy(*nearPile->getPosition()) <= 0.4f)
+		const Bool nearOwnPile = nearPile && wingDist(*nearPile->getPosition(), m_baseCenter) <= sqr(nearRange) &&
+		    shareTowardEnemy(*nearPile->getPosition()) <= 0.4f;
+		if (nearOwnPile)
+			wanted = 2;
+		if (!keepsPrice && !hasPlannedSupplyCenter() && m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_SUPPLY_CENTER), KINDOFMASK_NONE) > 0)
+			m_rushNearPile = nearOwnPile ? 1 : 0;
+		// From AI_RULES_RUSH_SECOND_SUPPLY the Rush AI's opening has often planned the second already: its price is kept
+		// too, or the USA Rush AI spent it on units within the minute and the center came at minute 3.
+		if (isRushAI() && hasPlannedSupplyCenter() && TheGameLogic->followsAIRules(AI_RULES_RUSH_SECOND_SUPPLY))
 			wanted = 2;
 	}
 	Int working = 0;
@@ -127,7 +151,19 @@ void AIPlayer::claimSupplies(UnsignedInt cash)
 	}
 	// From AI_RULES_OPENING_SUPPLIES a planned center keeps its price in the bank until it stands: the money otherwise
 	// went into units while the builder waited at home for it, and the center never came.
-	const Bool keepForPlanned = planned && TheGameLogic->followsAIRules(AI_RULES_OPENING_SUPPLIES) && !isRushAI();
+	Bool keepForPlanned = planned && opensWithNearPile();
+	// From AI_RULES_HELD_MONEY_BUILDS only a site the builders would go to holds money.
+	if (keepForPlanned && TheGameLogic->followsAIRules(AI_RULES_HELD_MONEY_BUILDS))
+	{
+		Bool buildable = FALSE;
+		for (BuildListInfo *info = m_player->getBuildList(); info && !buildable; info = info->getNext())
+		{
+			const ThingTemplate *t = TheThingFactory->findTemplate(info->getTemplateName());
+			buildable = t && t->isKindOf(KINDOF_FS_SUPPLY_CENTER) && info->isPriorityBuild() && info->isBuildable() &&
+			    info->getObjectID() == INVALID_ID && isLocationSafe(info->getLocation(), t) && !isCloserToEnemy(info->getLocation());
+		}
+		keepForPlanned = buildable;
+	}
 	// Why a planned center is not built: its site, the front and the builders.
 	if (planned && TheGlobalData->m_aiTrace && (now / (LOGICFRAMES_PER_SECOND / 2)) % 30 == 1)
 		for (BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext())
@@ -162,7 +198,7 @@ void AIPlayer::claimSupplies(UnsignedInt cash)
 		m_claimDueLevel = wanted;
 		m_claimDueSince = now;
 	}
-	if (keepForPlanned || now < m_claimDueSince + 60u * LOGICFRAMES_PER_SECOND)
+	if (keepForPlanned || (keepsPrice && now < m_claimDueSince + 60u * LOGICFRAMES_PER_SECOND))
 	{
 		m_claimHold = Int(cost);
 		if (TheGlobalData->m_aiTrace && (now / (LOGICFRAMES_PER_SECOND / 2)) % 30 == 1)
