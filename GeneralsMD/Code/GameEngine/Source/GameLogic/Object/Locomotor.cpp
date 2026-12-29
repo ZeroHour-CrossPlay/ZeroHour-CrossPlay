@@ -2250,9 +2250,7 @@ PhysicsTurningType Locomotor::rotateObjAroundLocoPivot(Object* obj, const Coord3
 		Real dx =goalPos.x - turnPos.x;
 		Real dy = goalPos.y - turnPos.y;
 		// If we are very close to the goal, we twitch due to rounding error.  So just return. jba.
-		// GeneralsX @bugfix ClaudeCode 20/12/2026 This early return left *relAngle unset, and moveTowardsPositionTreads
-		// then steered by whatever its uninitialised local held: the same replay played out differently from run to
-		// run (found with a Sentry Drone whose goal lay right behind it), a desync in a network game.
+		// @bugfix TigerWare 20/12/2026 An unset angle made tracked vehicles move differently on each PC.
 		if (WWMath::Fabs(dx)<0.1f && WWMath::Fabs(dy)<0.1f)
 		{
 			if (relAngle) *relAngle = 0.0f;
