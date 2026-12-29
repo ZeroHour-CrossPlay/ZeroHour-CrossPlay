@@ -326,6 +326,7 @@ void AIPlayer::doTactics()
 	clearMines( now );
 	ambushSupplies( now );
 	digForwardTunnel( now );
+	digSupplyTunnels( now );
 	driveTunnelRides( now );
 	buyMinesForExposedBuildings( now );
 

@@ -250,6 +250,8 @@ Bool AIPlayer::holdExtraFactory(const ThingTemplate *plan)
 	    !isMaverickAI() || isRushAI() || TheGameLogic->isInSinglePlayerGame() || m_wingRole == WingPocket ||
 	    TheGameLogic->getFrame() >= 360u * LOGICFRAMES_PER_SECOND || m_player->getMoney()->countMoney() >= 15000)
 		return FALSE;
+	if (wantsEarlyArmsDealers())
+		return FALSE;
 	Int factories = 0, centers = 0;
 	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
 	{
@@ -260,7 +262,7 @@ Bool AIPlayer::holdExtraFactory(const ThingTemplate *plan)
 		else if (o->isKindOf(KINDOF_FS_SUPPLY_CENTER) && (o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) || hasSuppliesNearby(o)))
 			++centers;
 	}
-	const Bool hold = factories > 0 && factories >= centers;
+	const Bool hold = factories > 0 && (factories >= centers || tunnelBeforeFactory());
 	if (hold && TheGlobalData->m_aiTrace && TheGameLogic->getFrame() % (10u * LOGICFRAMES_PER_SECOND) == 0)
 		printf("GX_FACTORY_HOLD %u %d %s %d %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), plan->getName().str(),
 		       factories, centers);

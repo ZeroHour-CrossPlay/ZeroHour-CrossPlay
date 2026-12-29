@@ -34,7 +34,7 @@ Bool AIPlayer::idleBuilder() const
 	for (Object *d = TheGameLogic->getFirstObject(); d; d = d->getNextObject())
 	{
 		if (d->getControllingPlayer() != m_player || d->isEffectivelyDead() || !d->isKindOf(KINDOF_DOZER) || d->isDisabled() ||
-		    d->getID() == m_scudWorker || isForeign(d->getTemplate()) || !d->getAI())
+		    d->getID() == m_scudWorker || walksToForwardTunnel(d) || isForeign(d->getTemplate()) || !d->getAI())
 			continue;
 		DozerAIInterface *dozer = d->getAI()->getDozerAIInterface();
 		if (dozer && d->getAI()->isIdle() && !dozer->isAnyTaskPending())

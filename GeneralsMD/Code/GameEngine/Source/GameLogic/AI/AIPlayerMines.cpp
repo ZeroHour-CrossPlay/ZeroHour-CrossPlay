@@ -701,7 +701,7 @@ void AIPlayer::clearMines(UnsignedInt now)
 	Real walkDist = sqr(1600.0f), tunnelDist = sqr(350.0f);
 	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
 	{
-		if (o->getControllingPlayer() != m_player || !o->isKindOf(KINDOF_DOZER) || o->isEffectivelyDead() || o->isContained() ||
+		if (o->getControllingPlayer() != m_player || !o->isKindOf(KINDOF_DOZER) || o->isEffectivelyDead() || o->isContained() || walksToForwardTunnel(o) ||
 		    !o->getAI() || !o->getAI()->getDozerAIInterface() ||
 		    o->getAI()->getDozerAIInterface()->getCurrentTask() != DOZER_TASK_INVALID)
 			continue;

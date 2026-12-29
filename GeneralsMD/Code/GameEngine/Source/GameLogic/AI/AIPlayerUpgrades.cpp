@@ -345,7 +345,7 @@ Int AIPlayer::winnersIncomeDue(Bool hackers) const
 UnsignedInt AIPlayer::spendableCash() const
 {
 	const UnsignedInt cash = m_player->getMoney()->countMoney();
-	const UnsignedInt held = UnsignedInt(max(0, m_winnersIncomeHold) + max(0, m_claimHold) + max(0, m_stealHold));
+	const UnsignedInt held = UnsignedInt(max(0, m_winnersIncomeHold) + max(0, m_claimHold) + max(0, m_stealHold) + max(0, m_tunnelHold));
 	return cash > held ? cash - held : 0;
 }
 
@@ -387,7 +387,7 @@ Bool AIPlayer::armyCoversKnownEnemies()
 // TRUE when building this has to leave the money kept for income in the bank: everything but income and power.
 Bool AIPlayer::keepsIncomeHold(const ThingTemplate *tmpl) const
 {
-	return (m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stealHold > 0) && tmpl && tmpl != m_winnersHeldBuilding && !tmpl->isKindOf(KINDOF_FS_SUPPLY_DROPZONE) && !tmpl->isKindOf(KINDOF_FS_BLACK_MARKET) &&
+	return (m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stealHold > 0 || m_tunnelHold > 0) && tmpl && tmpl != m_winnersHeldBuilding && !tmpl->isKindOf(KINDOF_FS_SUPPLY_DROPZONE) && !tmpl->isKindOf(KINDOF_FS_BLACK_MARKET) &&
 	    !tmpl->isKindOf(KINDOF_FS_INTERNET_CENTER) && !tmpl->isKindOf(KINDOF_CASH_GENERATOR) && !tmpl->isKindOf(KINDOF_FS_POWER) &&
 	    !(tmpl->isKindOf(KINDOF_FS_BASE_DEFENSE) && defenseBelowShare());	// against computers the defenses come first
 }
@@ -402,7 +402,7 @@ Bool AIPlayer::trainsBesideIncomeHold(const ThingTemplate *unit) const
 	Int planned = 0;
 	if (m_defenseToppedUpAt && TheGameLogic->getFrame() < m_defenseToppedUpAt + 60u * LOGICFRAMES_PER_SECOND && defenseBelowShare())
 		defenseWorth(&planned);
-	if (m_winnersIncomeHold <= 0 && m_claimHold <= 0 && m_stealHold <= 0 && planned <= 0)
+	if (m_winnersIncomeHold <= 0 && m_claimHold <= 0 && m_stealHold <= 0 && m_tunnelHold <= 0 && planned <= 0)
 		return TRUE;
 	return spendableCash() >= UnsignedInt(unit->calcCostToBuild(m_player) + planned);
 }

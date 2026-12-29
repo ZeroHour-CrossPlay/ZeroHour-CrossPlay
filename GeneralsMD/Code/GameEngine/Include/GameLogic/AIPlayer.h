@@ -565,8 +565,17 @@ protected:
 	ObjectID m_forwardTunnel = INVALID_ID, m_forwardWorker = INVALID_ID;
 	Coord3D m_forwardSpot{};
 	UnsignedInt m_forwardGiveUp = 0, m_forwardNext = 0, m_forwardCheck = 0;
+	Int m_forwardPrice = 0;
+	UnsignedInt m_supplyTunnelCheck = 0;
+	ObjectID m_forwardDigger = INVALID_ID;	///< kept out of the script teams until its tunnel stands
 	Bool wantsTunnelWaves() const;
 	void digForwardTunnel(UnsignedInt now);
+	Bool earlyForwardSpot(const Object *worker, Coord3D *spot) const;	///< AI_RULES_EARLY_FORWARD_TUNNEL
+	Bool walksToForwardTunnel(const Object *worker) const;	///< AI_RULES_EARLY_FORWARD_TUNNEL: takes no other work
+	Bool wantsEarlyArmsDealers() const;	///< AI_RULES_TUNNEL_BEFORE_FACTORY: Defcon
+	Bool tunnelBeforeFactory() const;	///< AI_RULES_TUNNEL_BEFORE_FACTORY
+	void digSupplyTunnels(UnsignedInt now);	///< AI_RULES_SUPPLY_TUNNELS
+	Bool nearestEnemyStart(const Coord3D &from, Coord3D *start) const;
 	Bool sendThroughTunnel(Object *unit, const Coord3D &dest);
 	void driveTunnelRides(UnsignedInt now);
 	Bool hiddenTunnelDigging() const;
@@ -693,6 +702,7 @@ protected:
 	Coord3D m_expansionWalkTo = {};
 	UnsignedInt m_expansionWalkSince = 0;
 	Int m_claimHold = 0;	///< not saved: price of a supply center due by the winners' schedule, kept in the bank
+	Int m_tunnelHold = 0;	///< not saved: price of the forward tunnel a worker is about to dig (AI_RULES_EARLY_FORWARD_TUNNEL)
 	Int m_stealHold = 0;	///< not saved: price of the Power Plant a Dozer our Hijacker is about to take lays out (AI_RULES_DOZER_SITES_AT_ONCE)
 	Int m_traceTeamPoor = 0, m_traceTeamPoorCost = 0;	///< not saved: teams refused for money since the last idle trace
 	Int stolenPlantPrice(const Object *dozer) const;	///< price of the Power Plant a Dozer of another army can lay out

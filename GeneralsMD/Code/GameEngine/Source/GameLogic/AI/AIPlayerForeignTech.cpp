@@ -260,7 +260,7 @@ void AIPlayer::doForeignTech()
 			for (Object *d = TheGameLogic->getFirstObject(); d; d = d->getNextObject())
 			{
 				DozerAIInterface *dz = d->getControllingPlayer() == m_player && !d->isEffectivelyDead() && !d->isDisabled() &&
-				    d->getID() != m_scudWorker && (!isForeign(d->getTemplate()) || (homeSites && !ownWorkers)) && d->getAI() ?
+				    d->getID() != m_scudWorker && !walksToForwardTunnel(d) && (!isForeign(d->getTemplate()) || (homeSites && !ownWorkers)) && d->getAI() ?
 				    d->getAI()->getDozerAIInterface() : nullptr;
 				if (dz && d->getAI()->isIdle() && !dz->isAnyTaskPending() &&
 				    (!finisher || wingDist(*d->getPosition(), *site->getPosition()) < wingDist(*finisher->getPosition(), *site->getPosition())))
@@ -272,7 +272,7 @@ void AIPlayer::doForeignTech()
 				for (Object *d = TheGameLogic->getFirstObject(); d; d = d->getNextObject())
 				{
 					DozerAIInterface *dz = d->getControllingPlayer() == m_player && !d->isEffectivelyDead() && !d->isDisabled() &&
-					    d->getID() != m_scudWorker && !isForeign(d->getTemplate()) && !d->isKindOf(KINDOF_HARVESTER) && d->getAI() ?
+					    d->getID() != m_scudWorker && !walksToForwardTunnel(d) && !isForeign(d->getTemplate()) && !d->isKindOf(KINDOF_HARVESTER) && d->getAI() ?
 					    d->getAI()->getDozerAIInterface() : nullptr;
 					if (dz && dz->getCurrentTask() != DOZER_TASK_BUILD && dz->getTaskTarget(DOZER_TASK_BUILD) == INVALID_ID &&
 					    (!finisher || wingDist(*d->getPosition(), *site->getPosition()) < wingDist(*finisher->getPosition(), *site->getPosition())))

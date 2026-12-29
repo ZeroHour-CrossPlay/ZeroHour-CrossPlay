@@ -591,5 +591,26 @@ enum AIRules
 	// armed enemies about, and look for another or wait in the base. Janis: a Patriot alone does not keep them out, it
 	// hits infantry badly and only shows them to others.
 	AI_RULES_STEALTH_HIJACKERS,
-	AI_RULES_CURRENT = AI_RULES_STEALTH_HIJACKERS
+	// GeneralsX @feature ClaudeCode 29/12/2026 Janis: in 85% of their 1v1 games, top GLA players had started a tunnel on the
+	// way to the enemy by minute 3 (the first at 1.2-1.3); ours did in 5%, the first at minute 5, with a tunnel at home first
+	// and only where the bases are far apart. Their worker leaves about 19 s before the Barracks is done, before it is even
+	// placed, so it is at the spot or near it when it may dig. The spot is 38-55% of the way to the nearest enemy: beside an
+	// oil derrick there (25% within 200, 8% by chance), else a big supply pile (10%, 5%), else on the line between the bases.
+	// The worker takes no other work meanwhile. The tunnel is paid from the income that comes in as it walks; its price is
+	// kept in the bank only for the last 10 s before it can dig (Janis).
+	AI_RULES_EARLY_FORWARD_TUNNEL,
+	// GeneralsX @feature ClaudeCode 29/12/2026 Janis: with $10,000 at the start Maverick's GLA put down two Arms Dealers at
+	// second 35 in a third of its games, as soon as its second Supply Stash was begun, and the worker sent ahead stood at
+	// its spot without the tunnel's price. By second 100 winners had 0.8 Arms Dealers and 2.2 tunnels. The second Arms Dealer
+	// now waits until the first forward tunnel is put down, until minute 2 at most.
+	// Not on maps like Defcon, with several enemies and one of them close: Janis often did better there with two Arms
+	// Dealers, so nothing holds the second one. A fixed plan for it (both at once, or after the second stash, then massed
+	// Quad Cannons and Scorpions) lost more games against Hard than it won and is not in here.
+	AI_RULES_TUNNEL_BEFORE_FACTORY,
+	// GeneralsX @feature ClaudeCode 29/12/2026 Janis: 37% of the tunnels top GLA players start before minute 3 stand at
+	// their own Supply Stash, the most forward one first (Fallen Empire: the front pile), so units come out there the moment
+	// enemies show up. The AI now digs one there once it has the money, from the Barracks on, and a second one at another
+	// stash from minute 3.
+	AI_RULES_SUPPLY_TUNNELS,
+	AI_RULES_CURRENT = AI_RULES_SUPPLY_TUNNELS
 };

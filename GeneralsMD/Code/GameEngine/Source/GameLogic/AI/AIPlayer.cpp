@@ -1888,7 +1888,7 @@ Bool AIPlayer::isPossibleToBuildTeam( TeamPrototype *proto, Bool requireIdleFact
 		}
 	}
 	cost *= TheAI->getAiData()->m_teamResourcesToBuild;
-	if (m_player->getMoney()->countMoney() < cost || ((m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stealHold > 0) && spendableCash() < cost))	{
+	if (m_player->getMoney()->countMoney() < cost || ((m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stealHold > 0 || m_tunnelHold > 0) && spendableCash() < cost))	{
 		notEnoughMoney = true;
 		++m_traceTeamPoor;
 		if (m_traceTeamPoorCost == 0 || Int(cost) < m_traceTeamPoorCost)
@@ -4216,6 +4216,10 @@ Object * AIPlayer::findDozer( const Coord3D *pos )
 
 
 				DozerAIInterface* dozerAI = ai->getDozerAIInterface();
+				if (dozerAI && walksToForwardTunnel(obj)) {
+					needDozer = false;
+					continue;
+				}
 				if (dozerAI) {
 					// Since workers can be dozers, hmmm....
 					SupplyTruckAIInterface* supplyTruckAI = ai->getSupplyTruckAIInterface();

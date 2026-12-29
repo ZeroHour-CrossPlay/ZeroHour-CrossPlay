@@ -875,6 +875,16 @@ StateReturnType AIStateMachine::updateStateMachine()
 		{
 			if (m_temporaryStateFramEnd < TheGameLogic->getFrame()) {
 				// ran out of time.
+				// A move the AI ordered while the unit was busy ends here, however far it still had to go.
+				if (status == STATE_CONTINUE && TheGlobalData->m_aiTrace && temporaryState->getID() == AI_MOVE_TO && getOwner()->getControllingPlayer())
+				{
+					const Object *o = getOwner();
+					const BodyModuleInterface *body = o->getBodyModule();
+					printf("GX_MOVE_CUT %u %d %d %s %.0f back to %d %s health %.0f\n", TheGameLogic->getFrame(), o->getControllingPlayer()->getPlayerIndex(),
+					       int(o->getID()), o->getTemplate()->getName().str(),
+					       sqrtf(sqr(getGoalPosition()->x - o->getPosition()->x) + sqr(getGoalPosition()->y - o->getPosition()->y)),
+					       int(getCurrentStateID()), getCurrentStateName().str(), body ? 100.0f * body->getHealth() / max(1.0f, body->getMaxHealth()) : 0.0f);
+				}
 				if (status == STATE_CONTINUE) {
 					status = STATE_SUCCESS;
 				}
