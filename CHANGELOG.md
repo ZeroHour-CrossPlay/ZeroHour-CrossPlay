@@ -75,7 +75,6 @@ Changes in released versions, newest first. The notes of the next release are in
 - The AI follows the build order and army mix of online players, and uses more aircraft. Its aircraft strike on their own and fly around known anti-air defences.
 - The AI also plays on maps that have no AI waypoints or were made without AI players.
 - AI players with bonus money no longer sell their whole base in the first minute.
-- Matches with only AI players no longer crash when an AI has no enemy left.
 - First version for Android phones and tablets, with touch controls. "Copy to phone" in the CrossPlay options shows a QR code: scan it with the phone, and the game files are copied over the local network. A match goes on for three minutes while the phone is locked or another app is in front.
 - Messages in the online lobby appear once instead of twice.
 - The CrossPlay options also open when the game is installed in a folder of its own.
