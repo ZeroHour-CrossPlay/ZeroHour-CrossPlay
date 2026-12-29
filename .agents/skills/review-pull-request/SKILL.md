@@ -64,7 +64,7 @@ Thoroughly inspect the PR diff against core `GeneralsX` rules (see `AGENTS.md` a
 - **Modular Graphics Driver Isolation**:
   - Backends live in `Core/GeneralsX/Drivers/Graphics/` behind `GraphicsDriver.h` and `IGfxBackend.h`; `WW3D2` and game code must never include backend headers or branch on `#ifdef SAGE_GFX_*` (see `.github/instructions/graphics-drivers.instructions.md`).
 - **Code Annotations**:
-  - Verify that changes are annotated with `// GeneralsX @keyword author DD/MM/YYYY Description`.
+  - Verify that changes are annotated with `// @keyword author DD/MM/YYYY Description`.
 
 ### Step 3: Opportunities for Improvement & Edge Cases
 Analyze the code for quality, performance, and robustness:

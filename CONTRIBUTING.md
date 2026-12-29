@@ -62,10 +62,10 @@ User facing changes need to be accompanied by comment(s) where the change is mad
 The expected comment format is
 
 ```
-// GeneralsX @keyword author DD/MM/YYYY A meaningful description for this change.
+// @keyword author DD/MM/YYYY A meaningful description for this change.
 ```
 
-The `GeneralsX` word and `@keyword` are mandatory. `author` and date can be omitted when preferred.
+The `@keyword` is mandatory. `author` and date can be omitted when preferred.
 
 | Keyword          | Use-case                                                    |
 |------------------|-------------------------------------------------------------|
@@ -82,14 +82,14 @@ The `GeneralsX` word and `@keyword` are mandatory. `author` and date can be omit
 Block comment sample
 
 ```
-    // GeneralsX @bugfix JAJames 17/03/2025 Fix uninitialized memory access and add more Windows versions.
+    // @bugfix JAJames 17/03/2025 Fix uninitialized memory access and add more Windows versions.
     memset(&os_info,0,sizeof(os_info));
 ```
 
 Optionally, the pull request number can be appended to the comment. This can only be done after the pull request has been created.
 
 ```
-// GeneralsX @bugfix JAJames 17/03/2025 Fix uninitialized memory access and add more Windows versions. (#123)
+// @bugfix JAJames 17/03/2025 Fix uninitialized memory access and add more Windows versions. (#123)
 ```
 
 ### Pull request documentation

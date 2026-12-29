@@ -40,7 +40,7 @@ Perform a full upstream sync from the `thesuperhackers` remote into `GeneralsX` 
 7. **Sanity Audits**:
    - Verify no unresolved merge markers remain (`<<<<<<<`, `=======`, `>>>>>>>`).
    - **Duplicate File Audit**: Verify files moved upstream to `Core/` were not left duplicated in `Generals/` or `GeneralsMD/`. Remove obsolete duplicates via `git rm`.
-   - **`GeneralsX` Regression Audit**: Before committing, inspect every deleted `GeneralsX` annotation and platform guard against the pre-sync base (`git diff HEAD -- Core/ Generals/ GeneralsMD/ cmake/ CMakeLists.txt | grep -E "^(diff --git|-.*GeneralsX @|-.*__APPLE__|-.*__linux__|-.*_WIN32|-.*SAGE_USE_)"`) and verify that every removal is intentional (e.g. an upstream-deleted obsolete subsystem or an upstream fix that supersedes ours) rather than an accidental conflict overwrite (such as `MapUtil.cpp`).
+   - **`GeneralsX` Regression Audit**: Before committing, inspect every deleted `GeneralsX` or `TigerWare` annotation and platform guard against the pre-sync base (`git diff HEAD -- Core/ Generals/ GeneralsMD/ cmake/ CMakeLists.txt | grep -E "^(diff --git|-.*GeneralsX @|-.*(//|#) @[a-z]+ |-.*__APPLE__|-.*__linux__|-.*_WIN32|-.*SAGE_USE_)"`) and verify that every removal is intentional (e.g. an upstream-deleted obsolete subsystem or an upstream fix that supersedes ours) rather than an accidental conflict overwrite (such as `MapUtil.cpp`).
    - Remove any generated runtime/build artifacts (e.g., local shader/DXVK caches) from the working tree.
 8. **Validate Builds & Smoke**:
    - Validate configure and build for one platform completely before moving to the next (do not run parallel platform validations).
