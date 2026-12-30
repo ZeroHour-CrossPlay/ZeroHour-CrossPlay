@@ -496,9 +496,9 @@ Bool AIPlayer::layHomeSites(Object *dozer)
 			plant = s;
 	}
 	const Bool atOnce = TheGameLogic->followsAIRules(AI_RULES_DOZER_SITES_AT_ONCE);
-	auto owned = [this, atOnce](const ThingTemplate *t) {
+	auto owned = [this](const ThingTemplate *t) {
 		Int count = 0;
-		m_player->countObjectsByThingTemplate(1, &t, TRUE, &count, !atOnce);
+		m_player->countObjectsByThingTemplate(1, &t, TRUE, &count, FALSE);
 		return count;
 	};
 	const UnsignedInt now = TheGameLogic->getFrame();
