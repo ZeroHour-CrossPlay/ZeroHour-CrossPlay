@@ -637,5 +637,12 @@ enum AIRules
 	// the two capturers, and others only beside the War Factory's price: they used to spend it. The second supply
 	// building comes behind the War Factory where the base has one supply (on Defcon it is exposed, between two teammates).
 	AI_RULES_RUSH_BARRACKS_FIRST,
-	AI_RULES_CURRENT = AI_RULES_RUSH_BARRACKS_FIRST
+	// GeneralsX @feature ClaudeCode 30/12/2026 Janis: Humvees get easier with the Strategy Center's Search and Destroy.
+	// Online USA winners with Humvees had it at minute 6.1 (78% by minute 8), after 6 Humvees and the second supply center;
+	// our Rush AI at 9.3 with four supply centers, though it had spent more on units by minute 6 ($24k against $18k). Its
+	// price is now kept from minute 4 once 3 Humvees are out and no supply center is being saved for, else from 5.5, also
+	// with enemies at the base as long as they are weaker than our units there, and the third supply center comes after it (at
+	// minute 7 at the latest). Now 57% have it by minute 8 on Defcon; against Hard 22 games better, 17 worse (of 180).
+	AI_RULES_RUSH_STRATEGY_CENTER,
+	AI_RULES_CURRENT = AI_RULES_RUSH_STRATEGY_CENTER
 };

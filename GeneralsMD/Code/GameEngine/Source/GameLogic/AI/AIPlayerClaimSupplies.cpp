@@ -76,6 +76,16 @@ void AIPlayer::claimSupplies(UnsignedInt cash)
 	if (wanted == 3 && second < 300 && isRushAI() && TheGameLogic->followsAIRules(AI_RULES_RUSH_TECH_BUILDING) &&
 	    m_player->getSide().startsWith("China"))
 		wanted = 2;
+	// From AI_RULES_RUSH_STRATEGY_CENTER USA's Rush AI puts its third down after the Strategy Center.
+	if (wanted > 2 && TheGameLogic->followsAIRules(AI_RULES_RUSH_STRATEGY_CENTER) && m_player->getSide().startsWith("America") &&
+	    second < 420)
+	{
+		Bool standing = FALSE;
+		for (Object *o = TheGameLogic->getFirstObject(); o && !standing; o = o->getNextObject())
+			standing = o->getControllingPlayer() == m_player && !o->isEffectivelyDead() && o->isKindOf(KINDOF_FS_STRATEGY_CENTER);
+		if (!standing)
+			wanted = 2;
+	}
 	// From AI_RULES_OPENING_SUPPLIES a near pile on our own half is claimed from second 30, so its price is in the bank
 	// when people on Tournament Desert put their second center on their own side pile (minute 1.1); a minute was too
 	// late, the opening's money was in the build queues by then.

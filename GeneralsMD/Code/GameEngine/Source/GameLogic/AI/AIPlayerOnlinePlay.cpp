@@ -388,9 +388,21 @@ const ThingTemplate *AIPlayer::winnersBuildingDue()
 const ThingTemplate *AIPlayer::rushTechBuildingDue()
 {
 	if (!TheGameLogic->followsAIRules(AI_RULES_RUSH_TECH_BUILDING) || !isRushAI() || TheGameLogic->isInSinglePlayerGame() ||
-	    TheGameLogic->getFrame() < 405u * LOGICFRAMES_PER_SECOND)
+	    TheGameLogic->getFrame() < 240u * LOGICFRAMES_PER_SECOND)
 		return nullptr;
 	const AsciiString &side = m_player->getSide();
+	// See AI_RULES_RUSH_STRATEGY_CENTER: USA's from minute 4 with 3 Humvees out and no supply center being saved for.
+	UnsignedInt since = 405;
+	if (side.startsWith("America") && TheGameLogic->followsAIRules(AI_RULES_RUSH_STRATEGY_CENTER))
+	{
+		Int humvees = 0;
+		for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+			if (o->getControllingPlayer() == m_player && !o->isEffectivelyDead() && strstr(o->getTemplate()->getName().str(), "VehicleHumvee"))
+				++humvees;
+		since = humvees >= 3 && m_claimHold <= 0 ? 240 : 330;
+	}
+	if (TheGameLogic->getFrame() < since * LOGICFRAMES_PER_SECOND)
+		return nullptr;
 	const char *suffix = side.startsWith("America") ? "StrategyCenter" : side.startsWith("China") ? "PropagandaCenter" :
 	    side.startsWith("GLA") ? "Palace" : nullptr;
 	if (!suffix)

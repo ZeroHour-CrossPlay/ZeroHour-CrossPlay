@@ -611,6 +611,15 @@ Bool AIPlayer::rearSpot(Real behind, Real side, Coord3D *spot) const
 	return TRUE;
 }
 
+// No armed enemy at the base; for USA's Rush AI from AI_RULES_RUSH_STRATEGY_CENTER, none stronger than our units there.
+Bool AIPlayer::baseQuietToSave() const
+{
+	const Real range = max(300.0f, 1.5f * m_baseRadius);
+	const Int theirs = armedValueNear(m_baseCenter, range, FALSE);
+	return theirs <= 0 || (isRushAI() && TheGameLogic->followsAIRules(AI_RULES_RUSH_STRATEGY_CENTER) &&
+		m_player->getSide().startsWith("America") && theirs <= armedValueNear(m_baseCenter, range, TRUE));
+}
+
 // GeneralsX @feature Codex 16/12/2026 Reinvest in a faction's renewable income as the match progresses.
 // TRUE while the AI holds its money back for renewable income (from the steady economy rules on); hold, if given,
 // receives the price it holds back.
@@ -628,7 +637,7 @@ Bool AIPlayer::investInSecondaryIncome(Int *hold)
 	const Bool rushTech = TheGameLogic->followsAIRules(AI_RULES_RUSH_TECH_BUILDING) && isRushAI();
 	m_winnersHeldBuilding = TheGameLogic->followsAIRules(AI_RULES_INCOME_LIKE_WINNERS) && m_baseCenterSet &&
 		!TheGameLogic->isInSinglePlayerGame() &&
-		(safe || rushTech) && armedValueNear(m_baseCenter, max(300.0f, 1.5f * m_baseRadius), FALSE) <= 0 ? winnersBuildingDue() : nullptr;
+		(safe || rushTech) && baseQuietToSave() ? winnersBuildingDue() : nullptr;
 	// Two minutes of saving count only while saving goes on: behind again, the count starts over.
 	if (!m_winnersHeldBuilding)
 		m_winnersHeldLast = nullptr;

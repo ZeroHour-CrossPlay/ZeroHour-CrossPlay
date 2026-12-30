@@ -745,6 +745,7 @@ protected:
 	Int exposedHijackTargets();	///< AI_RULES_STEALTH_HIJACKERS
 	Bool keepsAmbushForKell() const;	///< AI_RULES_DOZER_AMBUSH
 	const ThingTemplate *rushTechBuildingDue();	///< AI_RULES_RUSH_TECH_BUILDING
+	Bool baseQuietToSave() const;
 	Int m_claimDueLevel = 0;	///< not saved: supply centers wanted when the hold began
 	UnsignedInt m_claimDueSince = 0;	///< not saved
 	std::map<std::pair<const ThingTemplate *, const UpgradeTemplate *>, Bool> m_improvedBy;	///< not saved: game data
