@@ -604,8 +604,8 @@ enum AIRules
 	// its spot without the tunnel's price. By second 100 winners had 0.8 Arms Dealers and 2.2 tunnels. The second Arms Dealer
 	// now waits until the first forward tunnel is put down, until minute 2 at most.
 	// Not on maps like Defcon, with several enemies and one of them close: Janis often did better there with two Arms
-	// Dealers, so nothing holds the second one. A fixed plan for it (both at once, or after the second stash, then massed
-	// Quad Cannons and Scorpions) lost more games against Hard than it won and is not in here.
+	// Dealers, so nothing holds the second one. A fixed plan for the Rush AI there (two Arms Dealers, massed Quad Cannons and
+	// Scorpions sent in groups at the neighbour) was tried and lost more against Hard (120 games: 20 better, 28 worse).
 	AI_RULES_TUNNEL_BEFORE_FACTORY,
 	// GeneralsX @feature ClaudeCode 29/12/2026 Janis: 37% of the tunnels top GLA players start before minute 3 stand at
 	// their own Supply Stash, the most forward one first (Fallen Empire: the front pile), so units come out there the moment
@@ -623,5 +623,19 @@ enum AIRules
 	// (online on Defcon: 1.1 and 1.6). The scripts sent Rebels to a refinery far out, and our own tunnels and the base's
 	// defense called others away while they were capturing; now they stay, in every army.
 	AI_RULES_REBELS_FOR_OIL,
-	AI_RULES_CURRENT = AI_RULES_REBELS_FOR_OIL
+	// GeneralsX @feature ClaudeCode 29/12/2026 Janis: every army takes the derricks at its base as quickly: two Rangers, Red
+	// Guards or Minigunners, then the capture research, then other infantry, and one at home leaves whatever else it does
+	// for a derrick. Online on Defcon most China and USA players open with two of these, and order both captures by minute
+	// 2.4 and 2.9 (median). China trained a Tank Hunter first, and the Infantry general's Minigunners were
+	// ready at minute 1.5 but often sent only at minute 3 to 4: its second derrick was taken at minute 4.4.
+	// A Rush AI's Nuke general, tanks only, gets a Barracks for them behind its War Factory.
+	AI_RULES_OIL_EVERY_ARMY,
+	// GeneralsX @feature ClaudeCode 29/12/2026 Janis: the USA and China Rush AI builds the Barracks before the War Factory
+	// where online players do who attack before minute 4.5 and win: USA (75-87% on every kind of base) and the Infantry
+	// general (60-100%) always, the other China armies where the oil is in the base (63 of 65 players on Defcon), except the
+	// Tank general with two supplies, whose War Factory came first in 7 of 8. The Barracks trains
+	// the two capturers, and others only beside the War Factory's price: they used to spend it. The second supply
+	// building comes behind the War Factory where the base has one supply (on Defcon it is exposed, between two teammates).
+	AI_RULES_RUSH_BARRACKS_FIRST,
+	AI_RULES_CURRENT = AI_RULES_RUSH_BARRACKS_FIRST
 };

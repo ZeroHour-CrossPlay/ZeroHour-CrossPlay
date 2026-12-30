@@ -398,9 +398,16 @@ public:
 protected:
 	Bool isHomeOil(const Object *derrick) const;
 	Bool sendsRebelsForOil() const;
+	Bool isOilInfantry(const ThingTemplate *unit) const;	///< the kind trained for the derricks
 	Bool isTakingOil(const Object *unit) const;
 	Int oilRebelsMissing() const;
 	Bool waitsForOilRebels() const;
+	UnsignedInt oilOpeningEnd() const;
+	Bool wantsOilBarracks() const;
+	Bool opensWithBarracks() const;	///< Rush AI: the Barracks before the War Factory (AI_RULES_RUSH_BARRACKS_FIRST)
+	Bool factoryComesNext() const;	///< and that War Factory is still to be put down
+	Bool secondSupplyWaits() const;	///< for that War Factory, where the base has one supply
+	void countHomeSupplies() const;
 	void captureOil();
 	Bool isOilCapturer(ObjectID id) const;
 	void digOilTunnels();
@@ -409,6 +416,9 @@ protected:
 	UnsignedInt m_oilRecruited = 0;
 	Bool m_oilRebelsFirst = FALSE;	///< not saved: the Barracks takes no other infantry yet (AI_RULES_REBELS_FOR_OIL)
 	Bool m_oilOpen = FALSE;	///< not saved: a derrick on our side is still to be taken
+	const ThingTemplate *m_oilInfantry = nullptr;	///< not saved: the cheapest infantry that captures (AI_RULES_OIL_EVERY_ARMY)
+	Bool m_oilAtHome = FALSE;	///< not saved: one of them at our base
+	UnsignedInt m_oilBarracksAt = 0;	///< not saved: when our first Barracks stood (AI_RULES_OIL_EVERY_ARMY)
 	Bool m_oilBatch = FALSE;	///< not saved: both Rebels go into the queue at once
 	Int m_oilHold = 0;	///< not saved: price of the capture research, kept until it is ordered (AI_RULES_REBELS_FOR_OIL)
 	Coord3D m_sneakFront{};
@@ -579,6 +589,8 @@ protected:
 	UnsignedInt m_forwardGiveUp = 0, m_forwardNext = 0, m_forwardCheck = 0;
 	Int m_forwardPrice = 0;
 	UnsignedInt m_supplyTunnelCheck = 0;
+	mutable Int m_homeSupplies = -1;	///< not saved: big supplies in our base; -1 before they were counted
+	mutable Int m_homeDerricks = 0;	///< not saved: oil derricks in our base, whoever owns them
 	ObjectID m_forwardDigger = INVALID_ID;	///< kept out of the script teams until its tunnel stands
 	Bool wantsTunnelWaves() const;
 	void digForwardTunnel(UnsignedInt now);
@@ -586,6 +598,7 @@ protected:
 	Bool walksToForwardTunnel(const Object *worker) const;	///< AI_RULES_EARLY_FORWARD_TUNNEL: takes no other work
 	Bool wantsEarlyArmsDealers() const;	///< AI_RULES_TUNNEL_BEFORE_FACTORY: Defcon
 	Bool tunnelBeforeFactory() const;	///< AI_RULES_TUNNEL_BEFORE_FACTORY
+	Bool isOilBase() const;
 	void digSupplyTunnels(UnsignedInt now);	///< AI_RULES_SUPPLY_TUNNELS
 	Bool nearestEnemyStart(const Coord3D &from, Coord3D *start) const;
 	Bool sendThroughTunnel(Object *unit, const Coord3D &dest);

@@ -399,10 +399,26 @@ Bool AIPlayer::trainsBesideIncomeHold(const ThingTemplate *unit) const
 	if (!unit || unit->isKindOf(KINDOF_DOZER) || unit->isKindOf(KINDOF_HARVESTER) || unit->isKindOf(KINDOF_MONEY_HACKER))
 		return TRUE;
 	// Nothing else goes into the Barracks before the Rebels for our derricks and the research behind them.
-	if (m_oilRebelsFirst && unit->isKindOf(KINDOF_INFANTRY) && !strstr(unit->getName().str(), "InfantryRebel"))
+	if (m_oilRebelsFirst && unit->isKindOf(KINDOF_INFANTRY) && !isOilInfantry(unit))
 		return FALSE;
+	// Nor out of the first War Factory's price.
+	if (unit->isKindOf(KINDOF_INFANTRY) && factoryComesNext() && !(isOilInfantry(unit) && oilRebelsMissing() > 0))
+	{
+		Int factory = 2000;
+		for (BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext())
+		{
+			const ThingTemplate *t = TheThingFactory->findTemplate(info->getTemplateName());
+			if (t && t->isKindOf(KINDOF_FS_WARFACTORY))
+			{
+				factory = t->calcCostToBuild(m_player);
+				break;
+			}
+		}
+		if (spendableCash() < UnsignedInt(unit->calcCostToBuild(m_player) + factory))
+			return FALSE;
+	}
 	// The Rebels the research is for.
-	if (m_oilHold > 0 && strstr(unit->getName().str(), "InfantryRebel"))
+	if (m_oilHold > 0 && isOilInfantry(unit))
 		return TRUE;
 	// Against computers a defense we planned below the winners' share is bought before more units.
 	// It waits a minute at most, should the site never let it be built.

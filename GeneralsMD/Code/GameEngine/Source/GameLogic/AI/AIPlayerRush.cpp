@@ -150,10 +150,11 @@ void AIPlayer::preWalkSecondSupply()
 		return;
 	const Object *first = findSupplyCenter(1000, FALSE);
 	// The scripts put the second supply building at the best pile holding $10,000 or more.
-	const Object *second = first ? findSupplyCenter(10000, FALSE, first) : nullptr;
+	const Bool alone = secondSupplyWaits();	// the second comes behind the War Factory
+	const Object *second = first && !alone ? findSupplyCenter(10000, FALSE, first) : nullptr;
 	if (second && wingDist(*second->getPosition(), m_baseCenter) > sqr(1600.0f))
 		second = nullptr;
-	if (first && !second)
+	if (first && !second && !alone)
 		second = findSupplyCenter(1000, TRUE, first);
 	const Object *pile = second ? second : first;
 	if (!pile)
@@ -168,12 +169,44 @@ void AIPlayer::preWalkSecondSupply()
 		       int(second != nullptr), to.x, to.y);
 }
 
+// See AI_RULES_RUSH_BARRACKS_FIRST.
+Bool AIPlayer::opensWithBarracks() const
+{
+	const AsciiString side = m_player->getSide();
+	if (!TheGameLogic->followsAIRules(AI_RULES_RUSH_BARRACKS_FIRST) || !isRushAI() || m_airRaidOpening ||
+	    TheGameLogic->isInSinglePlayerGame() || side.startsWith("GLA"))
+		return FALSE;
+	if (side.startsWith("America") || side == "ChinaInfantryGeneral")
+		return TRUE;
+	countHomeSupplies();
+	return m_homeDerricks > 0 && (side != "ChinaTankGeneral" || m_homeSupplies <= 1);
+}
+
+// Two minutes at most, should no builder be able to put it down.
+Bool AIPlayer::factoryComesNext() const
+{
+	return TheGameLogic->getFrame() < 120u * LOGICFRAMES_PER_SECOND && opensWithBarracks() &&
+	    m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_WARFACTORY), KINDOFMASK_NONE) == 0;
+}
+
+Bool AIPlayer::secondSupplyWaits() const
+{
+	if (!factoryComesNext())
+		return FALSE;
+	countHomeSupplies();
+	return m_homeSupplies >= 0 && m_homeSupplies <= 1;
+}
+
 Bool AIPlayer::openingHolds(const ThingTemplate *plan) const
 {
 	const UnsignedInt now = TheGameLogic->getFrame();
 	if (!plan || !isRushAI() || m_airRaidOpening || !TheGameLogic->followsAIRules(AI_RULES_RUSH_SECOND_SUPPLY) ||
 	    m_player->getSide().startsWith("GLA") || now >= 180u * LOGICFRAMES_PER_SECOND ||
 	    m_player->getMoney()->countMoney() >= 20000)
+		return FALSE;
+	if (plan->isKindOf(KINDOF_FS_SUPPLY_CENTER))
+		return secondSupplyWaits() && m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_SUPPLY_CENTER), KINDOFMASK_NONE) > 0;
+	if (plan->isKindOf(KINDOF_FS_BARRACKS) ? opensWithBarracks() : secondSupplyWaits())
 		return FALSE;
 	const Int factories = m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_WARFACTORY), KINDOFMASK_NONE);
 	if (plan->isKindOf(KINDOF_FS_BARRACKS))

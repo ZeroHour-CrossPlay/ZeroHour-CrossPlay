@@ -62,7 +62,7 @@ void AIPlayer::claimSupplies(UnsignedInt cash)
 	const UnsignedInt now = TheGameLogic->getFrame();
 	m_claimHold = 0;
 	if (!TheGameLogic->followsAIRules(AI_RULES_CLAIM_SUPPLIES) || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame() ||
-	    m_wingRole == WingPocket || TheGameLogic->isNoRushEconomyPhase() || !m_baseCenterSet)
+	    m_wingRole == WingPocket || TheGameLogic->isNoRushEconomyPhase() || !m_baseCenterSet || secondSupplyWaits())
 		return;
 	// From AI_RULES_RUSH_SECOND_SUPPLY the Rush AI keeps a pile's price in the bank only once the center is planned,
 	// until a dozer puts it down (Janis: the starting money pays for it), and a pile up to 1200 from the base counts as

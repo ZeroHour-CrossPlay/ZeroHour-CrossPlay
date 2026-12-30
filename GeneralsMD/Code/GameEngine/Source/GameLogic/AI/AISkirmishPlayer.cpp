@@ -293,7 +293,7 @@ void AISkirmishPlayer::processBaseBuilding()
 			if (bldg) {
 				continue; // already built.
 			}
-			if ((isWingPocket() && ((curPlan->isKindOf(KINDOF_FS_WARFACTORY) && !pocketHasSurplus()) || (TheGameLogic->usesWingRoutes() && curPlan->isKindOf(KINDOF_FS_BARRACKS)))) || deferBaseDefense(curPlan) || (limitRushFactories && curPlan->isKindOf(KINDOF_FS_WARFACTORY)) || (curPlan->isKindOf(KINDOF_FS_BARRACKS) && nuclearTankRush()) ||
+			if ((isWingPocket() && ((curPlan->isKindOf(KINDOF_FS_WARFACTORY) && !pocketHasSurplus()) || (TheGameLogic->usesWingRoutes() && curPlan->isKindOf(KINDOF_FS_BARRACKS)))) || deferBaseDefense(curPlan) || (limitRushFactories && curPlan->isKindOf(KINDOF_FS_WARFACTORY)) || (curPlan->isKindOf(KINDOF_FS_BARRACKS) && nuclearTankRush() && !wantsOilBarracks()) ||
 			    airRaidHoldsBuilding(curPlan) || holdDefenseForFactory(curPlan) || holdExtraFactory(curPlan) || holdForFirstFactory(curPlan) ||
 			    openingHolds(curPlan))
 				continue;
@@ -521,7 +521,8 @@ Bool AISkirmishPlayer::startTraining( WorkOrder *order, Bool busyOK, AsciiString
 	// GeneralsX @feature ClaudeCode 23/12/2026 Janis: the Nuke tank rush trains Battlemasters only.
 	if (order->m_thing && !order->m_thing->isKindOf(KINDOF_DOZER) && !order->m_thing->isKindOf(KINDOF_HARVESTER) &&
 	    !strstr(order->m_thing->getName().str(), "TankBattleMaster") && nuclearTankRush() &&
-	    !(strstr(order->m_thing->getName().str(), "TankGattling") && supplyAmbushWanted()))
+	    !(strstr(order->m_thing->getName().str(), "TankGattling") && supplyAmbushWanted()) &&
+	    !(m_oilAtHome && m_oilInfantry && isOilInfantry(order->m_thing) && oilRebelsMissing() > 0))
 	{
 		order->m_numRequired = order->m_numCompleted;
 		if (order->m_thing->isKindOf(KINDOF_CAN_ATTACK))
