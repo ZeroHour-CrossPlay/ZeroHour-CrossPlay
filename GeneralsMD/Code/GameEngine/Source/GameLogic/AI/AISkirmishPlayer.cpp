@@ -119,7 +119,6 @@ void AISkirmishPlayer::queueOpeningSupplyCenter()
 		return;
 
 	const Int supplyCenters = m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_SUPPLY_CENTER), KINDOFMASK_NONE);
-	// From AI_RULES_SECOND_SUPPLY_FIRST a Maverick AI's second does not wait for the Barracks.
 	const Bool secondFirst = isMaverickAI() && TheGameLogic->followsAIRules(AI_RULES_SECOND_SUPPLY_FIRST);
 	if (supplyCenters > 1 || (supplyCenters == 1 && !(TheGameLogic->usesWingRoutes() && isWingPocket()) && !secondFirst &&
 	    m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_BARRACKS), KINDOFMASK_NONE) == 0))
@@ -201,7 +200,6 @@ void AISkirmishPlayer::processBaseBuilding()
 		// The buildings the online players had by now go before the rest of the list, the earliest first.
 		const UnsignedInt onlineDue = onlineBuildingsDue();
 		Int bldgRank = -1;
-		// From AI_RULES_SUPPLY_WALK_FIRST the supply building a builder walks to keeps the turn.
 		const Object *walker = m_expansionWalker != INVALID_ID ? TheGameLogic->findObjectByID(m_expansionWalker) : nullptr;
 		const Bool walkFirst = TheGameLogic->followsAIRules(AI_RULES_SUPPLY_WALK_FIRST) && isMaverickAI() &&
 		    !TheGameLogic->isInSinglePlayerGame() && walker && !walker->isEffectivelyDead() &&
@@ -295,10 +293,9 @@ void AISkirmishPlayer::processBaseBuilding()
 			}
 			if ((isWingPocket() && ((curPlan->isKindOf(KINDOF_FS_WARFACTORY) && !pocketHasSurplus()) || (TheGameLogic->usesWingRoutes() && curPlan->isKindOf(KINDOF_FS_BARRACKS)))) || deferBaseDefense(curPlan) || (limitRushFactories && curPlan->isKindOf(KINDOF_FS_WARFACTORY)) || (curPlan->isKindOf(KINDOF_FS_BARRACKS) && nuclearTankRush() && !wantsOilBarracks()) ||
 			    airRaidHoldsBuilding(curPlan) || holdDefenseForFactory(curPlan) || holdExtraFactory(curPlan) || holdForFirstFactory(curPlan) ||
-			    openingHolds(curPlan))
+			    openingHoldsBuilding(curPlan))
 				continue;
-			// From AI_RULES_HELD_MONEY_BUILDS a building the held money does not leave room for gives the turn to the
-			// building the money is held for.
+			// Held money does not cover it: give up the turn.
 			if (TheGameLogic->followsAIRules(AI_RULES_HELD_MONEY_BUILDS) && isMaverickAI() && !TheGameLogic->isInSinglePlayerGame() &&
 			    keepsIncomeHold(curPlan) && spendableCash() < UnsignedInt(curPlan->calcCostToBuild(m_player)))
 				continue;
@@ -399,14 +396,10 @@ void AISkirmishPlayer::processBaseBuilding()
 		if (TheGlobalData->m_aiTrace && hasPlannedSupplyCenter() && TheGameLogic->getFrame() % (15 * LOGICFRAMES_PER_SECOND) == 0)
 			printf("GX_BUILD_PICK %u %d %s %d %s\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), bldgPlan ? bldgPlan->getName().str() : "-",
 			       int(isPriority), powerPlan ? powerPlan->getName().str() : "-");
-		// What the builders' turn is spent on while money is there: the pick, whether a builder is free for it, and why not.
+		// What takes the builders' turn in the opening.
 		if (TheGlobalData->m_aiTrace && TheGameLogic->getFrame() < 180u * LOGICFRAMES_PER_SECOND && m_player->getMoney()->countMoney() >= 2000)
-		{
-			Object *free = findDozer(bldgInfo ? bldgInfo->getLocation() : &m_baseCenter);
-			printf("GX_TURN %u %d %s %d %u %d %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(),
-			       bldgPlan ? bldgPlan->getName().str() : "-", int(isPriority), m_player->getMoney()->countMoney(), int(free != nullptr),
-			       free && bldgPlan ? int(TheBuildAssistant->canMakeUnit(free, bldgPlan)) : -1);
-		}
+			printf("GX_TURN %u %d %s %d %u\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), bldgPlan ? bldgPlan->getName().str() : "-",
+			       int(isPriority), m_player->getMoney()->countMoney());
 		if (bldgPlan && bldgInfo) {
 #ifdef USE_DOZER
 			// dozer-construct the building
@@ -522,7 +515,7 @@ Bool AISkirmishPlayer::startTraining( WorkOrder *order, Bool busyOK, AsciiString
 	if (order->m_thing && !order->m_thing->isKindOf(KINDOF_DOZER) && !order->m_thing->isKindOf(KINDOF_HARVESTER) &&
 	    !strstr(order->m_thing->getName().str(), "TankBattleMaster") && nuclearTankRush() &&
 	    !(strstr(order->m_thing->getName().str(), "TankGattling") && supplyAmbushWanted()) &&
-	    !(m_oilAtHome && m_oilInfantry && isOilInfantry(order->m_thing) && oilRebelsMissing() > 0))
+	    !(m_homeOilLeftToTake && m_oilCapturerType && isOilCapturerType(order->m_thing) && oilCapturersMissing() > 0))
 	{
 		order->m_numRequired = order->m_numCompleted;
 		if (order->m_thing->isKindOf(KINDOF_CAN_ATTACK))
@@ -1859,7 +1852,6 @@ Object * AISkirmishPlayer::findDozer( const Coord3D *pos )
  */
 Bool AISkirmishPlayer::computeSuperweaponTarget(const SpecialPowerTemplate *power, Coord3D *retPos, Int playerNdx, Real weaponRadius)
 {
-	// AI_RULES_DOZER_AMBUSH: the scripts do not fire the Rebel Ambush while Jarmen Kell is out for a vehicle.
 	if (power->getSpecialPowerType() == SPECIAL_AMBUSH && keepsAmbushForKell())
 		return FALSE;
 

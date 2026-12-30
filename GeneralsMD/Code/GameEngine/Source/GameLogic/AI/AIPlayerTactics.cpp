@@ -571,7 +571,7 @@ void AIPlayer::doTactics()
 	if (TheGameLogic->followsAIRules(AI_RULES_GARRISON_INFANTRY) && (now / (LOGICFRAMES_PER_SECOND / 2)) % 4 == 0)
 		garrisonInfantry();
 	if (TheGameLogic->followsAIRules(AI_RULES_GARRISON_HOPS) && (now / (LOGICFRAMES_PER_SECOND / 2)) % 2 == 1)
-		hopOutOfGarrisons();
+		leaveCivilianBuildings();
 	if (TheGameLogic->followsAIRules(AI_RULES_CLAIM_SUPPLIES) && (now / (LOGICFRAMES_PER_SECOND / 2)) % 6 == 1)
 		claimSupplies(m_player->getMoney()->countMoney());
 	if (TheGameLogic->followsAIRules(AI_RULES_TARGET_CHOICE))
@@ -681,7 +681,7 @@ void AIPlayer::doTactics()
 
 		if( hasRushTarget )
 		{
-			// Diagnostic: where the Rush AI's ground army is when a wave is due in the opening, by value.
+			// Where the Rush AI's ground army is when a wave is due in the opening, by value.
 			if (TheGlobalData->m_aiTrace && isRushAI() && now < 360u * LOGICFRAMES_PER_SECOND &&
 			    now % (5u * LOGICFRAMES_PER_SECOND) < 15u)
 			{
@@ -731,7 +731,6 @@ void AIPlayer::doTactics()
 			Object *availUnits[64];
 			Real availDistHomeSqr[64];
 			Int numAvail = 0;
-			// From AI_RULES_RUSH_WHOLE_ARMY the Rush opening also takes what gathers in a team or stands guard at home.
 			const Bool wholeArmy = TheGameLogic->followsAIRules( AI_RULES_RUSH_WHOLE_ARMY ) && isRushAI() &&
 				now < 300u * LOGICFRAMES_PER_SECOND && !rushIsStalled( m_player );
 			for( Object *ally = TheGameLogic->getFirstObject(); ally && numAvail < 64; ally = ally->getNextObject() )
@@ -759,8 +758,7 @@ void AIPlayer::doTactics()
 					sqr(goal->x - plan.rally.x) + sqr(goal->y - plan.rally.y) < sqr(120.0f);
 				const Bool guardingHome = wholeArmy && aAI->getAIStateType() == AI_GUARD &&
 					wingDist( *ally->getPosition(), m_baseCenter ) <= sqr( m_baseRadius * 2.5f );
-				// A team still forming: its members wait or walk (attack-move) to its gathering point; a capture team keeps
-				// its job.
+				// Members of a team still forming are free, except capture teams.
 				const Int state = Int(aAI->getAIStateType());
 				const Bool gatheringFree = gathering && !strstr(ally->getTeam()->getPrototype()->getName().str(), "Capture") &&
 					(aAI->isIdle() || state == AI_MOVE_TO || state == AI_ATTACK_MOVE_TO || guardingHome);
@@ -913,7 +911,7 @@ void AIPlayer::doTactics()
 						if( m_scoutID[ s ] == availUnits[ i ]->getID() )
 						{
 							m_scoutID[ s ] = INVALID_ID;
-							m_scoutJoinedRush = now;
+							m_scoutsJoinedRushAt = now;
 						}
 					// GLA: the long way through the tunnel network, where a forward tunnel stands.
 					if( TheGameLogic->followsAIRules( AI_RULES_TUNNEL_WAVES ) && sendThroughTunnel( availUnits[ i ], *dest ) )

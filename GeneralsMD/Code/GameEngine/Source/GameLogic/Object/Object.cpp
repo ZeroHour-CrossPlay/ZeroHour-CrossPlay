@@ -4741,9 +4741,6 @@ void Object::onCapture( Player *oldOwner, Player *newOwner )
 	if( TheGlobalData->m_aiTrace && oldOwner != newOwner && ( isKindOf( KINDOF_STRUCTURE ) || isKindOf( KINDOF_VEHICLE ) ) )
 		printf( "GX_CAPTURE %u %d %d %d %.0f %.0f %s\n", TheGameLogic->getFrame(), newOwner ? newOwner->getPlayerIndex() : -1,
 		        oldOwner ? oldOwner->getPlayerIndex() : -1, int(getID()), getPosition()->x, getPosition()->y, getTemplate()->getName().str() );
-	// GeneralsX @feature ClaudeCode 29/12/2026 AI_RULES_IDLE_FACTORY_UNITS: a captured factory trains for its new owner at once.
-	if( newOwner && newOwner != oldOwner && newOwner->getComputerController() )
-		newOwner->getComputerController()->noteFactoryFree( this );
 	// Everybody chills when they captured so they don't keep doing something the new player might not want him to be doing
 	// TheSuperHackers @tweak Stubbjax 19/11/2025 Except when the new owner is an ally, so that Hackers keep on hacking, etc.
 	if( getAIUpdateInterface()  &&  (oldOwner != newOwner) )
@@ -4811,12 +4808,12 @@ void Object::onDie( DamageInfo *damageInfo )
 	m_hasDiedAlready = true;
 #endif
 
-	// GeneralsX @feature ClaudeCode 29/12/2026 AI_RULES_IDLE_FACTORY_UNITS: a lost aircraft frees a place at its Airfield.
+	// A lost aircraft frees a place at its Airfield.
 	if (isKindOf(KINDOF_AIRCRAFT) && getProducerID() != INVALID_ID)
 	{
 		const Object *airfield = TheGameLogic->findObjectByID(getProducerID());
 		if (airfield && airfield->getControllingPlayer() && airfield->getControllingPlayer()->getComputerController())
-			airfield->getControllingPlayer()->getComputerController()->noteFactoryFree(airfield);
+			airfield->getControllingPlayer()->getComputerController()->noteIdleFactory(airfield);
 	}
 	if (TheGlobalData->m_aiTrace && getControllingPlayer() && (isKindOf(KINDOF_STRUCTURE) || isKindOf(KINDOF_INFANTRY) ||
 	    isKindOf(KINDOF_VEHICLE) || isKindOf(KINDOF_AIRCRAFT)))

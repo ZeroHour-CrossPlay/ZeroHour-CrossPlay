@@ -82,29 +82,28 @@ Bool AIPlayer::isHomeOil(const Object *derrick) const
 	    isOnOwnSide(*derrick->getPosition()) && !isTeammatesOil(derrick);
 }
 
-Bool AIPlayer::sendsRebelsForOil() const
+Bool AIPlayer::sendsCapturersForOil() const
 {
 	return TheGameLogic->followsAIRules(AI_RULES_REBELS_FOR_OIL) && playsOil() &&
 	    (m_player->getSide().startsWith("GLA") || TheGameLogic->followsAIRules(AI_RULES_OIL_EVERY_ARMY));
 }
 
-// Rebels; from AI_RULES_OIL_EVERY_ARMY in the other armies whatever captures at the lowest price.
-Bool AIPlayer::isOilInfantry(const ThingTemplate *unit) const
+// Rebels; in the other armies whatever captures at the lowest price.
+Bool AIPlayer::isOilCapturerType(const ThingTemplate *unit) const
 {
-	return unit && (strstr(unit->getName().str(), "InfantryRebel") || (m_oilInfantry && unit->isEquivalentTo(m_oilInfantry)));
+	return unit && (strstr(unit->getName().str(), "InfantryRebel") || (m_oilCapturerType && unit->isEquivalentTo(m_oilCapturerType)));
 }
 
-// Neither the base's defense, our tunnels nor our ambushes call these away: twenty seconds at a derrick are worth more than
-// one soldier in the fight. One that is shot at breaks off by itself.
+// Not called away by defense or tunnels.
 Bool AIPlayer::isTakingOil(const Object *unit) const
 {
-	return m_oilOpen && TheGameLogic->followsAIRules(AI_RULES_REBELS_FOR_OIL) && (isOilCapturer(unit->getID()) || activeCaptureTarget(unit) != INVALID_ID);
+	return m_oilLeftToTake && TheGameLogic->followsAIRules(AI_RULES_REBELS_FOR_OIL) && (isOilCapturer(unit->getID()) || activeCaptureTarget(unit) != INVALID_ID);
 }
 
-// Rebels still to be trained for the derricks at our base, two at most; those in the Barracks' queue count as trained.
-Int AIPlayer::oilRebelsMissing() const
+// Still to be trained for the derricks at our base; those in the queue count as trained.
+Int AIPlayer::oilCapturersMissing() const
 {
-	Int derricks = 0, rebels = 0;
+	Int derricks = 0, capturersReady = 0;
 	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
 	{
 		if (o->isEffectivelyDead())
@@ -114,40 +113,38 @@ Int AIPlayer::oilRebelsMissing() const
 		if (o->getControllingPlayer() != m_player)
 			continue;
 		if (o->findSpecialPowerModuleInterface(SPECIAL_INFANTRY_CAPTURE_BUILDING))
-			++rebels;
+			++capturersReady;
 		else if (const ProductionUpdateInterface *pu = o->isKindOf(KINDOF_STRUCTURE) ? o->getProductionUpdateInterface() : nullptr)
 			for (const ProductionEntry *e = pu->firstProduction(); e; e = pu->nextProduction(e))
-				if (e->getProductionType() == PRODUCTION_UNIT && isOilInfantry(e->getProductionObject()))
-					++rebels;
+				if (e->getProductionType() == PRODUCTION_UNIT && isOilCapturerType(e->getProductionObject()))
+					++capturersReady;
 	}
-	return max(0, min(derricks, 2) - rebels);
+	return max(0, min(derricks, 2) - capturersReady);
 }
 
-// The capture research goes behind these Rebels in the Barracks' queue. By second 100 it no longer waits.
-Bool AIPlayer::waitsForOilRebels() const
+// The capture research waits for these capturers during the opening.
+Bool AIPlayer::researchWaitsForOilCapturers() const
 {
-	return sendsRebelsForOil() && TheGameLogic->getFrame() < oilOpeningEnd() && oilRebelsMissing() > 0;
+	return sendsCapturersForOil() && TheGameLogic->getFrame() < oilOpeningEnd() && oilCapturersMissing() > 0;
 }
 
-// Until then the Barracks trains for the derricks first. A Rush AI's USA and China Barracks comes after its War Factory, at
-// second 98 (median), and gets its minute too.
+// Second 100, or a minute after the first Barracks stands.
 UnsignedInt AIPlayer::oilOpeningEnd() const
 {
 	const UnsignedInt usual = 100u * LOGICFRAMES_PER_SECOND;
 	return m_oilBarracksAt ? max(usual, m_oilBarracksAt + 60u * LOGICFRAMES_PER_SECOND) : usual;
 }
 
-// The Nuke general rushes with tanks only and had no Barracks, so nobody to take its derricks: one follows the War Factory.
+// The Nuke rush needs a Barracks only for its derricks.
 Bool AIPlayer::wantsOilBarracks() const
 {
-	return m_oilAtHome && TheGameLogic->followsAIRules(AI_RULES_OIL_EVERY_ARMY) && sendsRebelsForOil() &&
+	return m_homeOilLeftToTake && TheGameLogic->followsAIRules(AI_RULES_OIL_EVERY_ARMY) && sendsCapturersForOil() &&
 	    (opensWithBarracks() || m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_WARFACTORY), KINDOFMASK_NONE) > 0) &&
 	    m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_BARRACKS), KINDOFMASK_NONE) == 0;
 }
 
-// What the base has to offer, counted once, before the supplies are used up. Derricks count only inside the base, where they
-// are easy to defend (Janis): on Defcon they stand 270 to 545 from the start, on Final Crusade 740 to 880.
-void AIPlayer::countHomeSupplies() const
+// Counted once, before the supplies are used up.
+void AIPlayer::surveyHomeResources() const
 {
 	if (m_homeSupplies >= 0 || !m_baseCenterSet)
 		return;
@@ -169,20 +166,12 @@ void AIPlayer::countHomeSupplies() const
 	}
 }
 
-// One big supply and two oil derricks in the base, as at every start on Defcon. Where a second big supply is near (Fallen
-// Empire) that one is taken first.
-Bool AIPlayer::isOilBase() const
-{
-	countHomeSupplies();
-	return m_homeSupplies >= 0 && m_homeSupplies <= 1 && m_homeDerricks >= 2;
-}
-
 // Take the derricks on our side early, one capturer each, like a GLA player sending Rebels out at the start.
 void AIPlayer::captureOil()
 {
 	const UnsignedInt now = TheGameLogic->getFrame();
 	const Bool smart = TheGameLogic->followsAIRules(AI_RULES_SMART_SORTIES);
-	if (now % (m_oilRebelsFirst ? LOGICFRAMES_PER_SECOND / 3 : 2 * LOGICFRAMES_PER_SECOND) != 0)
+	if (now % (m_oilCapturersFirst ? LOGICFRAMES_PER_SECOND / 3 : 2 * LOGICFRAMES_PER_SECOND) != 0)
 		return;
 	Object *targets[maxOilCapturers];
 	Real distance[maxOilCapturers];
@@ -214,39 +203,37 @@ void AIPlayer::captureOil()
 		}
 	}
 
-	// The money for the capture research was often gone when the first Rebel went into training. A Supply Stash may still
-	// take it.
-	m_oilOpen = count > 0;
-	m_oilAtHome = count > 0 && isHomeOil(targets[0]);
+	// Keep the capture research's price in the bank.
+	m_oilLeftToTake = count > 0;
+	m_homeOilLeftToTake = count > 0 && isHomeOil(targets[0]);
 	if (!m_oilBarracksAt && now < 240u * LOGICFRAMES_PER_SECOND && TheGameLogic->followsAIRules(AI_RULES_OIL_EVERY_ARMY) &&
 	    !m_player->getSide().startsWith("GLA"))
 		for (Object *o = TheGameLogic->getFirstObject(); o && !m_oilBarracksAt; o = o->getNextObject())
 			if (o->getControllingPlayer() == m_player && o->isKindOf(KINDOF_FS_BARRACKS) && !o->isEffectivelyDead() &&
 			    !o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
 				m_oilBarracksAt = now;
-	m_oilHold = 0;
-	m_oilRebelsFirst = FALSE;
-	if (sendsRebelsForOil() && m_oilAtHome && now < oilOpeningEnd() + 20u * LOGICFRAMES_PER_SECOND)
+	m_captureResearchHold = 0;
+	m_oilCapturersFirst = FALSE;
+	if (sendsCapturersForOil() && m_homeOilLeftToTake && now < oilOpeningEnd() + 20u * LOGICFRAMES_PER_SECOND)
 	{
 		const UpgradeTemplate *research = TheUpgradeCenter->findUpgrade("Upgrade_InfantryCaptureBuilding");
 		if (research && !m_player->hasUpgradeComplete(research) && !m_player->hasUpgradeInProduction(research))
 		{
-			// Janis: one Rebel for each of the two derricks, then the research, then rocket soldiers and the rest.
-			m_oilRebelsFirst = now < oilOpeningEnd();
-			const ThingTemplate *rebel = cheapestCapturerTemplate(TRUE);
+			m_oilCapturersFirst = now < oilOpeningEnd();
+			const ThingTemplate *capturer = cheapestCapturerTemplate(TRUE);
 			if (!m_player->getSide().startsWith("GLA"))
-				m_oilInfantry = rebel;
-			if (rebel)
-				m_oilHold = research->calcCostToBuild(m_player);
-			const Int missing = rebel && m_oilRebelsFirst ? oilRebelsMissing() : 0;
-			if (missing > 0 && findMaverickUnitFactory(rebel))
+				m_oilCapturerType = capturer;
+			if (capturer)
+				m_captureResearchHold = research->calcCostToBuild(m_player);
+			const Int missing = capturer && m_oilCapturersFirst ? oilCapturersMissing() : 0;
+			if (missing > 0 && findMaverickUnitFactory(capturer))
 			{
 				const Bool canBuildUnits = m_player->getCanBuildUnits();
 				m_player->setCanBuildUnits(true);
-				m_oilBatch = TRUE;
-				if (queueMaverickDefaultTeamUnit(rebel, FALSE, missing))
+				m_queuesOilCapturersTogether = TRUE;
+				if (queueMaverickDefaultTeamUnit(capturer, FALSE, missing))
 					m_oilRecruited = now;
-				m_oilBatch = FALSE;
+				m_queuesOilCapturersTogether = FALSE;
 				m_player->setCanBuildUnits(canBuildUnits);
 			}
 		}
@@ -280,8 +267,8 @@ void AIPlayer::captureOil()
 			}
 		}
 	}
-	// The derricks at our base come before anything else a Rebel at home is doing (the scripts send them to a refinery far out).
-	if (sendsRebelsForOil())
+	// Home derricks come before a script's far refinery.
+	if (sendsCapturersForOil())
 	{
 		Int home = 0;
 		for (Int t = 0; t < count; ++t)
@@ -314,7 +301,7 @@ void AIPlayer::captureOil()
 	{
 		const Bool canBuildUnits = m_player->getCanBuildUnits();
 		m_player->setCanBuildUnits(true);
-		const ThingTemplate *capturerType = cheapestCapturerTemplate(sendsRebelsForOil());
+		const ThingTemplate *capturerType = cheapestCapturerTemplate(sendsCapturersForOil());
 		if (capturerType && m_player->getMoney()->countMoney() >= 2 * (UnsignedInt)capturerType->calcCostToBuild(m_player) &&
 		    queueMaverickDefaultTeamUnit(capturerType))
 			m_oilRecruited = now;

@@ -469,9 +469,9 @@ void AIPlayer::doHijack()
 	if( --m_hijackTimer > 0 )
 		return;
 	const Bool walking=useWalkingHijack() && TheGameLogic->getFrame()<(TheGameLogic->followsAIRules(AI_RULES_HIJACK_EXPANSION)?300u:210u)*LOGICFRAMES_PER_SECOND;
-	// The raid in the enemy base decides every second: a gun is finished or a Dozer passes within five.
+	// The base raid decides every second.
 	m_hijackTimer = (walking || stealthDozerRaid() ? 1 : 5) * LOGICFRAMES_PER_SECOND;
-	m_stealHold = 0;
+	m_stolenPlantHold = 0;
 
 	// Leave the early opening's Hijacker available for the transport.
 	// Once the opening closes, ordinary interception resumes.
@@ -512,14 +512,13 @@ void AIPlayer::doHijack()
 	if( thief == nullptr )
 		return;
 	hijackWith( thief, walking );
-	// From AI_RULES_STEALTH_HIJACKERS the Stealth General's other Hijackers hunt too.
 	if( !TheGameLogic->followsAIRules( AI_RULES_STEALTH_HIJACKERS ) || !isMaverickAI() || m_player->getSide() != "GLAStealthGeneral" )
 		return;
 	Team *defTeam = m_player->getDefaultTeam();
 	for( DLINK_ITERATOR<Object> iter = defTeam->iterate_TeamMemberList(); !iter.done(); iter.advance() )
 	{
 		Object *obj = iter.cur();
-		if( obj && obj != thief && !obj->isEffectivelyDead() && obj->getAI() && obj->getAI()->isIdle() && obj->isKindOf( KINDOF_INFANTRY ) &&
+		if( obj && obj != thief && !obj->isEffectivelyDead() && obj->getAI() && obj->isKindOf( KINDOF_INFANTRY ) &&
 			strstr( obj->getTemplate()->getName().str(), "Hijacker" ) != nullptr && !obj->isContained() )
 			hijackWith( obj, FALSE );
 	}
@@ -527,8 +526,7 @@ void AIPlayer::doHijack()
 
 void AIPlayer::hijackWith( Object *thief, Bool walking )
 {
-	// From AI_RULES_DOZER_SITES_AT_ONCE (Janis): while our Hijacker is a few seconds from a Dozer it goes for, the price
-	// of that army's Power Plant stays in the bank, so the stolen Dozer can always lay it out.
+	// Keep the Power Plant's price while a thief is close to a Dozer.
 	const Bool keepPlantPrice = TheGameLogic->followsAIRules( AI_RULES_DOZER_SITES_AT_ONCE ) && isMaverickAI() &&
 		!TheGameLogic->isInSinglePlayerGame();
 	auto holdForDozer = [&]( const Object *thiefUnit, const Object *dozer )
@@ -536,9 +534,9 @@ void AIPlayer::hijackWith( Object *thief, Bool walking )
 		if( keepPlantPrice && dozer && dozer->isKindOf( KINDOF_DOZER ) && !dozer->isEffectivelyDead() && isForeign( dozer->getTemplate() ) &&
 			wingDist( *dozer->getPosition(), *thiefUnit->getPosition() ) < sqr( 300.0f ) )
 		{
-			m_stealHold = stolenPlantPrice( dozer );
-			if( TheGlobalData->m_aiTrace && m_stealHold > 0 )
-				printf( "GX_STEAL_HOLD %u %d %d %d %u\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), int(dozer->getID()), m_stealHold,
+			m_stolenPlantHold = max( m_stolenPlantHold, stolenPlantPrice( dozer ) );
+			if( TheGlobalData->m_aiTrace && m_stolenPlantHold > 0 )
+				printf( "GX_STEAL_HOLD %u %d %d %d %u\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), int(dozer->getID()), m_stolenPlantHold,
 					m_player->getMoney()->countMoney() );
 		}
 	};
@@ -546,18 +544,16 @@ void AIPlayer::hijackWith( Object *thief, Bool walking )
 	if( ai )
 		holdForDozer( thief, ai->getGoalObject() );
 	if (walking && thief->getID()==m_earlyFootHijacker && doOpeningHijack(thief)) return;
-	// From AI_RULES_STEALTH_HIJACKERS a raider drops a Dozer a base defense or detector now covers: in the first games
-	// it was shot by the Gattling Cannon the Dozer had just built.
+	// Drop a Dozer that a gun or detector now covers.
 	const Object *goal = ai ? ai->getGoalObject() : nullptr;
 	if( goal && goal->isKindOf( KINDOF_DOZER ) && m_player->getRelationship( goal->getTeam() ) == ENEMIES && movesUnseen( thief ) &&
-		stealthDozerRaid() && raidDanger( thief, *goal->getPosition() ) )
+		stealthDozerRaid() && hijackerWouldBeShotAt( thief, *goal->getPosition() ) )
 	{
 		ai->aiIdle( CMD_FROM_AI );
 		if( TheGlobalData->m_aiTrace )
 			printf( "GX_HIJACK_ABORT %u %d %d %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), int(thief->getID()), int(goal->getID()) );
-		// Janis: on to the other Dozer, or waiting in the base for either one, below.
 	}
-	// From AI_RULES_STEALTH_HIJACKERS a raider on its way to look somewhere takes a Dozer it sees on the way.
+	// Take a Dozer seen on the way.
 	if( ai && !ai->isIdle() && ai->getGoalObject() == nullptr && movesUnseen( thief ) && stealthDozerRaid() )
 	{
 		const Int me = m_player->getPlayerIndex();
@@ -571,7 +567,7 @@ void AIPlayer::hijackWith( Object *thief, Bool walking )
 			const Real d = wingDist( *obj->getPosition(), *thief->getPosition() );
 			if( d > sqr( 700.0f ) || (seen && d >= seenDist) || !usefulHijackVehicle( obj ) ||
 				!TheActionManager->canHijackVehicle( thief, obj, CMD_FROM_AI ) ||
-				raidDanger( thief, *obj->getPosition() ) )
+				hijackerWouldBeShotAt( thief, *obj->getPosition() ) )
 				continue;
 			seen = obj;
 			seenDist = d;
@@ -630,7 +626,7 @@ void AIPlayer::hijackWith( Object *thief, Bool walking )
 		}
 	}
 	const Bool raid = unseen && stealthDozerRaid();
-	const Bool hunt = earlyDozerHunt() && (TheGameLogic->getFrame() < 300u * LOGICFRAMES_PER_SECOND || raid);
+	const Bool hunt = facesDozerArmy() && (TheGameLogic->getFrame() < 300u * LOGICFRAMES_PER_SECOND || raid);
 	if( TheGameLogic->followsAIRules( AI_RULES_HIJACK_DOZERS ) )
 	{
 		Real bestWorth = 0.0f;
@@ -647,8 +643,7 @@ void AIPlayer::hijackWith( Object *thief, Bool walking )
 			const Real worth = (dozer ? 3000.0f : 2500.0f) - 0.5f * sqrtf( d );
 			if( d > sqr( dozer && hunt ? 2400.0f : 1600.0f ) || (target && worth <= bestWorth) || !usefulHijackVehicle(obj) || !TheActionManager->canHijackVehicle( thief, obj, CMD_FROM_AI ) )
 				continue;
-			// The early unseen raid goes into the base for a Dozer.
-			Bool guarded = raid && dozer ? raidDanger( thief, *obj->getPosition() ) :
+			Bool guarded = raid && dozer ? hijackerWouldBeShotAt( thief, *obj->getPosition() ) :
 				unseen && (detectorNear( *obj->getPosition(), HIJACK_DETECTOR_GAP ) || !openGround( *obj->getPosition() ));
 			for( Object *g = TheGameLogic->getFirstObject(); !unseen && g && !guarded; g = g->getNextObject() )
 				guarded = g != obj && !g->isEffectivelyDead() && g->isKindOf( KINDOF_CAN_ATTACK ) && !g->isKindOf( KINDOF_DOZER ) &&
@@ -696,8 +691,6 @@ void AIPlayer::hijackWith( Object *thief, Bool walking )
 		return;
 	}
 	Coord3D lurk;
-	// From AI_RULES_EARLY_DOZER_HIJACK it waits where a Dozer comes to build and stays a while.
-	// From AI_RULES_STEALTH_HIJACKERS the early unseen raid looks for the Dozers inside the enemy base.
 	if( raid && dozerSearchSpot( thief, &lurk ) )
 	{
 		ai->aiMoveToPosition( &lurk, CMD_FROM_AI );
@@ -705,8 +698,8 @@ void AIPlayer::hijackWith( Object *thief, Bool walking )
 			printf( "GX_HIJACK_SEARCH %u %d %d %.0f %.0f\n", TheGameLogic->getFrame(), me, int(thief->getID()), lurk.x, lurk.y );
 		return;
 	}
-	// With nowhere left to look, a raider already in the base waits there for a Dozer while nothing would shoot it.
-	if( raid && dozerPileSpot( &lurk, TRUE ) && wingDist( lurk, *from ) < sqr( 1100.0f ) && !raidDanger( thief, *from ) )
+	// Nowhere left to look: wait in the base while it is safe.
+	if( raid && nearestDozerEnemyStart( &lurk ) && wingDist( lurk, *from ) < sqr( 1100.0f ) && !hijackerWouldBeShotAt( thief, *from ) )
 		return;
 	if( hunt && dozerPileSpot( &lurk ) )
 	{
@@ -897,8 +890,7 @@ void AIPlayer::traceRepairTrip(Object *unit, const Coord3D &dest)
 	       known, knownValue, knownFastest, nearestKnown, hidden, hiddenValue, hiddenFastest, nearestHidden);
 }
 
-// GeneralsX @feature ClaudeCode 29/12/2026 See AI_RULES_STEALTH_HIJACKERS: the enemy vehicles we know of worth taking
-// that no known detector covers, in the open.
+// Known enemy vehicles worth taking that no known detector covers.
 Int AIPlayer::exposedHijackTargets()
 {
 	const Int me = m_player->getPlayerIndex();

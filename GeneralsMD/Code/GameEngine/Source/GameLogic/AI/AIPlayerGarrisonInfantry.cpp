@@ -558,8 +558,7 @@ Bool enemyGroundNear(const Player *player, const Coord3D &at, Real reach)
 }
 }
 
-// GeneralsX @feature ClaudeCode 28/12/2026 Janis: see AI_RULES_GARRISON_HOPS. Our own bunkers and the hackers'
-// Internet Center are left to the scripts.
+// See AI_RULES_GARRISON_HOPS. Bunkers and the Internet Center are left to the scripts.
 Bool AIPlayer::scriptGarrisonAllowed(const Object *leader, const Object *building) const
 {
 	if (!TheGameLogic->followsAIRules(AI_RULES_GARRISON_HOPS) || !(isMaverickAI() || isRushAI()) ||
@@ -580,18 +579,17 @@ Bool AIPlayer::scriptGarrisonAllowed(const Object *leader, const Object *buildin
 	return !enemyGroundNear(m_player, at, 350.0f);
 }
 
-// From AI_RULES_GARRISON_HOPS: a script garrison team's infantry comes out of a civilian building after two minutes
-// once no enemy is within 500, and joins the army, so the script does not send it back in.
-void AIPlayer::hopOutOfGarrisons()
+// Out of a civilian building after two quiet minutes, to the army.
+void AIPlayer::leaveCivilianBuildings()
 {
 	if (!(isMaverickAI() || isRushAI()) || TheGameLogic->isInSinglePlayerGame())
 		return;
 	const UnsignedInt now = TheGameLogic->getFrame();
-	for (Int h = 0; h < HOP_MEMORY; ++h)
+	for (Int h = 0; h < MAX_GARRISON_STAYS; ++h)
 	{
-		const Object *unit = m_hops[h].unit != INVALID_ID ? TheGameLogic->findObjectByID(m_hops[h].unit) : nullptr;
+		const Object *unit = m_garrisonStays[h].unit != INVALID_ID ? TheGameLogic->findObjectByID(m_garrisonStays[h].unit) : nullptr;
 		if (!unit || unit->isEffectivelyDead() || !unit->getContainedBy())
-			m_hops[h].unit = INVALID_ID;
+			m_garrisonStays[h].unit = INVALID_ID;
 	}
 	Team *army = m_player->getDefaultTeam();
 	for (Object *unit = TheGameLogic->getFirstObject(); unit; unit = unit->getNextObject())
@@ -602,31 +600,31 @@ void AIPlayer::hopOutOfGarrisons()
 		    !strstr(unit->getTeam()->getPrototype()->getName().str(), "Garrison"))
 			continue;
 		Int slot = -1, free = -1;
-		for (Int h = 0; h < HOP_MEMORY && slot < 0; ++h)
+		for (Int h = 0; h < MAX_GARRISON_STAYS && slot < 0; ++h)
 		{
-			if (m_hops[h].unit == unit->getID())
+			if (m_garrisonStays[h].unit == unit->getID())
 				slot = h;
-			else if (free < 0 && m_hops[h].unit == INVALID_ID)
+			else if (free < 0 && m_garrisonStays[h].unit == INVALID_ID)
 				free = h;
 		}
 		if (slot < 0)
 		{
 			if (free >= 0)
 			{
-				m_hops[free].unit = unit->getID();
-				m_hops[free].since = now;
+				m_garrisonStays[free].unit = unit->getID();
+				m_garrisonStays[free].since = now;
 			}
 			continue;
 		}
-		if (now < m_hops[slot].since + 120u * LOGICFRAMES_PER_SECOND || enemyGroundNear(m_player, *b->getPosition(), 500.0f) ||
+		if (now < m_garrisonStays[slot].since + 120u * LOGICFRAMES_PER_SECOND || enemyGroundNear(m_player, *b->getPosition(), 500.0f) ||
 		    !unit->getAI())
 			continue;
 		unit->getAI()->aiExit(b, CMD_FROM_AI);
 		unit->setTeam(army);
-		m_hops[slot].unit = INVALID_ID;
+		m_garrisonStays[slot].unit = INVALID_ID;
 		if (TheGlobalData->m_aiTrace)
 			printf("GX_GARRISON_HOP %u %d %d %s %d %s %u\n", now, m_player->getPlayerIndex(), int(unit->getID()),
 			       unit->getTemplate()->getName().str(), int(b->getID()), b->getTemplate()->getName().str(),
-			       (now - m_hops[slot].since) / LOGICFRAMES_PER_SECOND);
+			       (now - m_garrisonStays[slot].since) / LOGICFRAMES_PER_SECOND);
 	}
 }

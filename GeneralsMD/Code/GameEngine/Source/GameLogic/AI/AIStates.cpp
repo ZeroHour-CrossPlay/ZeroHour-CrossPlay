@@ -54,6 +54,7 @@
 #include "GameLogic/AITNGuard.h"
 #include "GameLogic/AIStateMachine.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/AIPlayer.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/PolygonTrigger.h"
@@ -875,7 +876,6 @@ StateReturnType AIStateMachine::updateStateMachine()
 		{
 			if (m_temporaryStateFramEnd < TheGameLogic->getFrame()) {
 				// ran out of time.
-				// A move the AI ordered while the unit was busy ends here, however far it still had to go.
 				if (status == STATE_CONTINUE && TheGlobalData->m_aiTrace && temporaryState->getID() == AI_MOVE_TO && getOwner()->getControllingPlayer())
 				{
 					const Object *o = getOwner();
@@ -2095,7 +2095,6 @@ void AIMoveToState::onExit( StateExitType status )
 }
 
 //----------------------------------------------------------------------------------------------------------
-Bool gxIsPlainMove(ObjectID id);	// AIUpdate.cpp, AI_RULES_PLAIN_RETREATS
 StateReturnType AIMoveToState::update()
 {
 	AIUpdateInterface *ai = getMachineOwner()->getAI();
@@ -2108,7 +2107,9 @@ StateReturnType AIMoveToState::update()
 	}
 
 	UnsignedInt adjustment = ai->getMoodMatrixActionAdjustment(MM_Action_Move);
-	if (m_isMoveTo && (adjustment & MAA_Action_To_AttackMove) && !gxIsPlainMove(getMachineOwner()->getID()))
+	const Player *owner = getMachineOwner()->getControllingPlayer();
+	const Bool pulledBack = owner && owner->getComputerController() && owner->getComputerController()->isPulledBack(getMachineOwner()->getID());
+	if (m_isMoveTo && (adjustment & MAA_Action_To_AttackMove) && !pulledBack)
 		ai->aiAttackMoveToPosition(&m_goalPosition, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
 
 	// if we have a goal object, move to it, as it may have moved

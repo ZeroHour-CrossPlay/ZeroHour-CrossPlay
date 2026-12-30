@@ -1108,9 +1108,9 @@ Bool ProductionUpdate::cancelUnitCreate( ProductionEntry *production )
 	// delete the production entry
 	deleteInstance(production);
 
-	// GeneralsX @feature ClaudeCode 29/12/2026 AI_RULES_IDLE_FACTORY_UNITS: a cancelled order can leave the factory idle.
+	// A cancelled order can leave the factory idle.
 	if( player->getComputerController() )
-		player->getComputerController()->noteFactoryFree( getObject() );
+		player->getComputerController()->noteIdleFactory( getObject() );
 
 	return TRUE;
 }

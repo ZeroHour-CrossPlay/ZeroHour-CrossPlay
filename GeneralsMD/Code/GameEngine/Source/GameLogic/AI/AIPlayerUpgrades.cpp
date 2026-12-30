@@ -243,9 +243,7 @@ Bool AIPlayer::workerCapReached(const ThingTemplate *worker) const
 	return m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_HARVESTER), MAKE_KINDOF_MASK(KINDOF_DOZER)) >= 2 * max(supplies, 1);
 }
 
-// With two builders the opening has no builder to spare: top players' two dozers each put down a supply building
-// and then the War Factory. Until a War Factory (Arms Dealer) is placed, nothing but power, supply buildings, the
-// first Barracks and an Airfield goes before it.
+// Until the first War Factory stands, only power, supplies, one Barracks and an Airfield go before it.
 Bool AIPlayer::holdForFirstFactory(const ThingTemplate *plan) const
 {
 	if (!plan || !TheGameLogic->followsAIRules(AI_RULES_WORKER_CAP) || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame() ||
@@ -298,8 +296,7 @@ void AIPlayer::addWinnersSupplyStash(UnsignedInt cash)
 // players of online games that lasted 15 minutes or more).
 static const UnsignedInt kIncomeStructureTenths[] = { 71, 82, 93, 104, 112, 120, 128, 136 };
 static const UnsignedInt kHackerTenths[] = { 65, 68, 72, 76, 80, 83, 87, 90, 94, 98, 105, 112, 120, 130 };
-// From AI_RULES_LONG_GAME_INCOME: top players and winners of games of 25 minutes or more, n-th hacker, Supply Drop Zone
-// and Black Market, as far as half of them went (Janis: a fixed limit blocks more money and more units).
+// Top players in games of 25 minutes or more: minute of the n-th hacker, Supply Drop Zone and Black Market.
 static const UnsignedInt kHackerTenthsLong[] = { 60, 63, 67, 71, 76, 79, 83, 86, 91, 95, 97, 100, 103, 106, 108, 110, 113, 116,
 	118, 121, 124, 126, 129, 131, 132, 134, 136, 140, 140, 141, 142, 144, 148, 153, 155, 158, 161, 162 };
 static const UnsignedInt kDropZoneTenthsLong[] = { 71, 84, 94, 112, 117, 127, 135, 140, 147 };
@@ -345,7 +342,7 @@ Int AIPlayer::winnersIncomeDue(Bool hackers) const
 UnsignedInt AIPlayer::spendableCash() const
 {
 	const UnsignedInt cash = m_player->getMoney()->countMoney();
-	const UnsignedInt held = UnsignedInt(max(0, m_winnersIncomeHold) + max(0, m_claimHold) + max(0, m_stealHold) + max(0, m_tunnelHold) + max(0, m_oilHold));
+	const UnsignedInt held = UnsignedInt(max(0, m_winnersIncomeHold) + max(0, m_claimHold) + max(0, m_stolenPlantHold) + max(0, m_tunnelHold) + max(0, m_captureResearchHold));
 	return cash > held ? cash - held : 0;
 }
 
@@ -387,8 +384,8 @@ Bool AIPlayer::armyCoversKnownEnemies()
 // TRUE when building this has to leave the money kept for income in the bank: everything but income and power.
 Bool AIPlayer::keepsIncomeHold(const ThingTemplate *tmpl) const
 {
-	const Bool oilHold = m_oilHold > 0 && tmpl && !tmpl->isKindOf(KINDOF_FS_SUPPLY_CENTER);
-	return (m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stealHold > 0 || m_tunnelHold > 0 || oilHold) && tmpl && tmpl != m_winnersHeldBuilding && !tmpl->isKindOf(KINDOF_FS_SUPPLY_DROPZONE) && !tmpl->isKindOf(KINDOF_FS_BLACK_MARKET) &&
+	const Bool oilHold = m_captureResearchHold > 0 && tmpl && !tmpl->isKindOf(KINDOF_FS_SUPPLY_CENTER);
+	return (m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stolenPlantHold > 0 || m_tunnelHold > 0 || oilHold) && tmpl && tmpl != m_winnersHeldBuilding && !tmpl->isKindOf(KINDOF_FS_SUPPLY_DROPZONE) && !tmpl->isKindOf(KINDOF_FS_BLACK_MARKET) &&
 	    !tmpl->isKindOf(KINDOF_FS_INTERNET_CENTER) && !tmpl->isKindOf(KINDOF_CASH_GENERATOR) && !tmpl->isKindOf(KINDOF_FS_POWER) &&
 	    !(tmpl->isKindOf(KINDOF_FS_BASE_DEFENSE) && defenseBelowShare());	// against computers the defenses come first
 }
@@ -398,11 +395,10 @@ Bool AIPlayer::trainsBesideIncomeHold(const ThingTemplate *unit) const
 {
 	if (!unit || unit->isKindOf(KINDOF_DOZER) || unit->isKindOf(KINDOF_HARVESTER) || unit->isKindOf(KINDOF_MONEY_HACKER))
 		return TRUE;
-	// Nothing else goes into the Barracks before the Rebels for our derricks and the research behind them.
-	if (m_oilRebelsFirst && unit->isKindOf(KINDOF_INFANTRY) && !isOilInfantry(unit))
+	if (m_oilCapturersFirst && unit->isKindOf(KINDOF_INFANTRY) && !isOilCapturerType(unit))
 		return FALSE;
-	// Nor out of the first War Factory's price.
-	if (unit->isKindOf(KINDOF_INFANTRY) && factoryComesNext() && !(isOilInfantry(unit) && oilRebelsMissing() > 0))
+	// Leave the first War Factory's price.
+	if (unit->isKindOf(KINDOF_INFANTRY) && factoryComesNext() && !(isOilCapturerType(unit) && oilCapturersMissing() > 0))
 	{
 		Int factory = 2000;
 		for (BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext())
@@ -417,15 +413,14 @@ Bool AIPlayer::trainsBesideIncomeHold(const ThingTemplate *unit) const
 		if (spendableCash() < UnsignedInt(unit->calcCostToBuild(m_player) + factory))
 			return FALSE;
 	}
-	// The Rebels the research is for.
-	if (m_oilHold > 0 && isOilInfantry(unit))
+	if (m_captureResearchHold > 0 && isOilCapturerType(unit) && oilCapturersMissing() > 0)
 		return TRUE;
 	// Against computers a defense we planned below the winners' share is bought before more units.
 	// It waits a minute at most, should the site never let it be built.
 	Int planned = 0;
 	if (m_defenseToppedUpAt && TheGameLogic->getFrame() < m_defenseToppedUpAt + 60u * LOGICFRAMES_PER_SECOND && defenseBelowShare())
 		defenseWorth(&planned);
-	if (m_winnersIncomeHold <= 0 && m_claimHold <= 0 && m_stealHold <= 0 && m_tunnelHold <= 0 && m_oilHold <= 0 && planned <= 0)
+	if (m_winnersIncomeHold <= 0 && m_claimHold <= 0 && m_stolenPlantHold <= 0 && m_tunnelHold <= 0 && m_captureResearchHold <= 0 && planned <= 0)
 		return TRUE;
 	return spendableCash() >= UnsignedInt(unit->calcCostToBuild(m_player) + planned);
 }
@@ -514,28 +509,25 @@ Bool AIPlayer::defenseBelowShare() const
 }
 
 
-// GeneralsX @feature ClaudeCode 29/12/2026 See AI_RULES_IDLE_FACTORY_UNITS. Event-driven (Janis): a factory whose unit came
-// out is looked at on the next frame, once the teams' orders had their turn; one that could not pay waits in the list
-// until the free money grows. Every 2 seconds the factories are looked over for any that stand idle for other reasons
-// (just built, an order cancelled).
-Bool AIPlayer::trainsInIdleFactories() const
+// Idle factories train at once; those short of money wait in the list.
+Bool AIPlayer::keepsFactoriesBusy() const
 {
 	return TheGameLogic->followsAIRules(AI_RULES_IDLE_FACTORY_UNITS) && isMaverickAI() && !TheGameLogic->isInSinglePlayerGame() &&
 	    !isWingPocket() && m_baseCenterSet && !TheGameLogic->isNoRushEconomyPhase();
 }
 
-void AIPlayer::noteFactoryFree(const Object *factory)
+void AIPlayer::noteIdleFactory(const Object *factory)
 {
-	if (!factory || !trainsInIdleFactories() || !(factory->isKindOf(KINDOF_FS_BARRACKS) || factory->isKindOf(KINDOF_FS_WARFACTORY) ||
+	if (!factory || !keepsFactoriesBusy() || !(factory->isKindOf(KINDOF_FS_BARRACKS) || factory->isKindOf(KINDOF_FS_WARFACTORY) ||
 	    factory->isKindOf(KINDOF_FS_AIRFIELD)))
 		return;
 	if (std::find(m_idleFactories.begin(), m_idleFactories.end(), factory->getID()) == m_idleFactories.end())
 		m_idleFactories.push_back(factory->getID());
-	m_idleFactoriesNew = TRUE;
+	m_idleFactoryAdded = TRUE;
 }
 
 // TRUE when the factory trains something now, or a team's order waiting for it takes it; FALSE while it waits for money.
-Bool AIPlayer::fillFactory(Object *factory)
+Bool AIPlayer::trainInIdleFactory(Object *factory)
 {
 	ProductionUpdateInterface *pu = factory->getProductionUpdateInterface();
 	if (!pu || pu->getProductionCount() > 0)
@@ -585,18 +577,18 @@ Bool AIPlayer::fillFactory(Object *factory)
 		}
 	}
 	if (!any)
-		return TRUE;	// nothing it could train (an Airfield full of aircraft): not waiting for money
+		return TRUE;	// nothing to train, not waiting for money
 	if (!best || !queueMaverickDefaultTeamUnit(best, FALSE))
 		return FALSE;
 	if (TheGlobalData->m_aiTrace)
 		printf("GX_IDLE_FILL %u %d %s %s %d %u\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), factory->getTemplate()->getName().str(),
 		       best->getName().str(), best->calcCostToBuild(m_player), free);
-	return TRUE;
+	return pu->getProductionCount() > 0;
 }
 
-void AIPlayer::fillIdleFactories()
+void AIPlayer::trainInIdleFactories()
 {
-	if (!trainsInIdleFactories())
+	if (!keepsFactoriesBusy())
 	{
 		m_idleFactories.clear();
 		return;
@@ -616,12 +608,11 @@ void AIPlayer::fillIdleFactories()
 				continue;
 			idleWar += factory->isKindOf(KINDOF_FS_WARFACTORY);
 			idleBarracks += factory->isKindOf(KINDOF_FS_BARRACKS);
-			noteFactoryFree(factory);
+			noteIdleFactory(factory);
 		}
 	}
-	// A unit came out, a factory was found idle, or the free money grew since the last try.
 	const UnsignedInt free = spendableCash();
-	if (!m_idleFactories.empty() && (m_idleFactoriesNew || free > m_idleFactoriesMoney))
+	if (!m_idleFactories.empty() && (m_idleFactoryAdded || free > m_idleFactoriesLastFreeMoney))
 	{
 		std::vector<ObjectID> waiting;
 		for (ObjectID id : m_idleFactories)
@@ -630,18 +621,21 @@ void AIPlayer::fillIdleFactories()
 			if (!factory || factory->isEffectivelyDead() || factory->getControllingPlayer() != m_player ||
 			    factory->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) || factory->testStatus(OBJECT_STATUS_SOLD) || factory->isDisabled())
 				continue;
-			if (!fillFactory(factory))
+			if (!trainInIdleFactory(factory))
 				waiting.push_back(id);
 		}
 		m_idleFactories.swap(waiting);
-		m_idleFactoriesNew = FALSE;
+		m_idleFactoryAdded = FALSE;
 	}
-	m_idleFactoriesMoney = spendableCash();
-	if ((now + 7 * m_player->getPlayerIndex()) % (2 * LOGICFRAMES_PER_SECOND) != 0)
-		return;
+	m_idleFactoriesLastFreeMoney = spendableCash();
+	if ((now + 7 * m_player->getPlayerIndex()) % (2 * LOGICFRAMES_PER_SECOND) == 0)
+		expandWithRichBank(idleWar, idleBarracks);
+}
 
-	// A rich bank: more factories where every one of a kind is busy, and more builders. Income buildings and hackers
-	// grow with the bank already (investInSecondaryIncome).
+// More factories where every one of a kind is busy, and more builders.
+void AIPlayer::expandWithRichBank(Int idleWar, Int idleBarracks)
+{
+	const UnsignedInt now = TheGameLogic->getFrame();
 	const UnsignedInt cash = m_player->getMoney()->countMoney();
 	if (cash < 15000u || spendableCash() < 8000u || now < 180u * LOGICFRAMES_PER_SECOND ||
 	    (now / (2 * LOGICFRAMES_PER_SECOND)) % 3 != 0 ||

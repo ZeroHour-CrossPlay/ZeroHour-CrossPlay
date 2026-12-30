@@ -463,186 +463,53 @@ enum AIRules
 	// oil derrick was sent against an occupied bunker, and then back to the derrick. 93 captures were broken off, none
 	// of a derrick succeeded. Units on their way to capture something no longer clear garrisons.
 	AI_RULES_CAPTURERS_SKIP_GARRISONS,
-	// GeneralsX @feature ClaudeCode 28/12/2026 Janis: top players with the Infantry general got into a civilian building
-	// in 56% of their 1v1 games, at 0.24 of the way to the enemy, and out again after 2.2 minutes (winners 2.5). The
-	// skirmish scripts' garrison teams walked to the nearest one anywhere: a median 785 (90%: 1,580), 42% died before
-	// they were in, and those inside stayed 5.5 minutes, most for good. A script team now takes a civilian building only
-	// within 600 of it, on our half of the way, with no enemy at it, and comes out to the army after two minutes inside
-	// once no enemy is within 500.
+	// @feature TigerWare 28/12/2026 Script garrison teams only take a civilian building near them on our half, and leave it after two quiet minutes.
 	AI_RULES_GARRISON_HOPS,
-	// GeneralsX @feature ClaudeCode 28/12/2026 Janis: when its opening waves left, the Rush AI's ground army was 1-2%
-	// free: a fifth to almost a third gathered in script teams and a sixth to a fifth stood guard at home, so it sent
-	// $1,300-1,800 while $2,700-5,000 stayed home and nothing stood in the enemy's third at minutes 2-5. Top players
-	// attack together, with about 1.6 times what they meet. In its first five minutes a Rush wave also takes the units
-	// of teams still forming (waiting or walking to their gathering point; capture teams keep their job) and those
-	// guarding at home, out of their script teams, its scouts, which stop scouting while the
-	// rush lasts (Janis), and the guards of outlying supplies, and keeps nobody back; hurt units still repair first (Janis).
+	// @feature TigerWare 28/12/2026 A Rush wave in the first five minutes also takes forming teams, home guards and scouts; hurt units repair first.
 	AI_RULES_RUSH_WHOLE_ARMY,
-	// GeneralsX @feature ClaudeCode 28/12/2026 Janis: top players who attacked before minute 4 had their second supply
-	// building at minute 1.0 in 71% of their 1v1 games, about 770 from the first and a little behind their base; the Rush
-	// AI had it at minute 3.0 (17% by minute 1.5), and China's often stood on the same pile as the first. The opening
-	// supplies of AI_RULES_OPENING_SUPPLIES now apply to the Rush AI too: a near pile on our own half from second 30,
-	// and the Nuke tank rush's second center goes there instead of beside the first. The starting money pays for it: the
-	// Rush AI keeps its price only from when it is planned until it is put down, and goes on training units (Janis).
-	// Also holding the War Factory's price, with units waiting for the factory, left the new gatherers unguarded and
-	// lost them to Maverick. With USA and China the first Barracks comes after the first War Factory and the planned
-	// supply buildings, as with top players; trained from it before, infantry spent the factory's price while both
-	// dozers built supply buildings, and the USA factory came at minute 3. A pile up to 1200 from the base counts as
-	// near for the Rush AI (1000 before).
+	// @feature TigerWare 28/12/2026 The Rush AI takes a near second pile in the opening; USA and China build the Barracks after the War Factory.
 	AI_RULES_RUSH_SECOND_SUPPLY,
-	// GeneralsX @feature ClaudeCode 28/12/2026 Janis: by minute 2 of their 1v1 games, top players with USA and China had
-	// bought one dozer and four gatherers with two supply buildings, and with GLA 13-14 workers. Maverick and the Rush AI
-	// bought two or three dozers (the skirmish scripts' "Replace Dozer" team, a dozer every 10 seconds from second 11),
-	// four or five gatherers and about 20 GLA workers: about $2,000 more, the price of a War Factory. In their first three
-	// minutes they now keep to two dozers (the first and one more) and two gatherers per supply building, and GLA to 15
-	// workers, in their own purchases and in the script teams they build, while they have less than $20,000. With two
-	// builders, nothing but power, supply buildings, the first Barracks and an Airfield goes before the first War Factory.
+	// @feature TigerWare 28/12/2026 No more opening workers than top players buy, below $20,000 at the start.
 	AI_RULES_WORKER_CAP,
-	// GeneralsX @feature ClaudeCode 28/12/2026 Janis: 22% of Maverick's units against Hard died right after a move that
-	// their alert or aggressive mood had turned into an attack-move, 1,814 of 3,971 on their way home to be repaired: they
-	// stopped for each enemy they passed. The garrison teams' infantry died the same way. Moves that pull units back (repair
-	// trips and other ways home, stepping out of a defense's reach, a hurt unit stepping back, a lone unit joining the
-	// others) now stay plain moves until the unit's next order. Not for the Rush AI: with them it did clearly worse against
-	// the Hard AI (7 setups better, 16 worse).
+	// @feature TigerWare 28/12/2026 Maverick units sent back no longer stop to attack on the way. The Rush AI did worse with it.
 	AI_RULES_PLAIN_RETREATS,
-	// GeneralsX @bugfix ClaudeCode 28/12/2026 Janis: with two supply buildings planned, the base builder gave the turn to
-	// the first in the build list. A builder walked to the other; once there, the first had the turn and waited, as only
-	// one far pile is walked to at a time, and after 90 seconds the builder walked off to the first. A Rush AI's second
-	// supply building, and everything after it, waited four minutes with $5,000 in the bank. The supply building a
-	// builder is walking to now goes before the other planned supply buildings.
+	// @bugfix TigerWare 28/12/2026 The supply building a builder is walking to keeps the turn; the two planned ones blocked each other for minutes.
 	AI_RULES_SUPPLY_WALK_FIRST,
-	// GeneralsX @feature ClaudeCode 28/12/2026 Janis: Maverick's USA and China opening was power, Barracks, supply
-	// building, supply building, War Factory (the opening of 16/12/2026 waited for the Barracks); top players build
-	// power, both supply buildings, the War Factory, then the Barracks. Our second supply building came at minute 1.4
-	// (theirs 0.8-1.0) and the USA War Factory at 2.5 (theirs 1.3). The second no longer waits for a Barracks. GLA's
-	// top players start with the Barracks; theirs is not changed. Janis: while the first builder puts up the Power Plant
-	// the second drives to the second pile, so it builds there as soon as the power is up; no builder should stand idle
-	// in the opening. (Tested and dropped: the Barracks waiting for both supply buildings and the War Factory, which
-	// cost about $2,500 of infantry in the first six minutes.)
+	// @feature TigerWare 28/12/2026 The second supply building no longer waits for the Barracks, and its builder walks ahead.
 	AI_RULES_SECOND_SUPPLY_FIRST,
-	// GeneralsX @feature ClaudeCode 28/12/2026 Janis: a unit is paid for when it is queued. The scripts' priority teams
-	// and batches queued behind a unit in training: in the first three minutes $350 on average waited paid for in the
-	// queues, a GLA Barracks held two units on average and up to six. A Maverick AI's factory now takes a unit only
-	// while it trains nothing; a finished unit makes the AI queue the next at once.
+	// @feature TigerWare 28/12/2026 A Maverick factory takes a unit only while it trains nothing: queued units are paid for already.
 	AI_RULES_ONE_UNIT_QUEUED,
-	// GeneralsX @feature ClaudeCode 28/12/2026 Janis: of 35 Dozers our AIs stole in 360 test games, 21 never laid out a
-	// building: the sites went down only once the Dozer stood idle outside our base, with $300 to spare beyond the Power
-	// Plant and $6,000 beyond the Command Center, and 20 of the 35 were destroyed again, most within seconds. A stolen
-	// Dozer now lays out its army's Power Plant the moment it is ours, wherever it is, as soon as its price is in the
-	// bank, and the Command Center too when that price is there; our own workers finish them while it drives home.
-	// While our Hijacker is a few seconds from a Dozer it goes for, the price of that army's Power Plant is kept.
+	// @feature TigerWare 28/12/2026 A stolen Dozer lays out its Power Plant at once; the price is kept while our Hijacker is about to take one.
 	AI_RULES_DOZER_SITES_AT_ONCE,
-	// GeneralsX @feature ClaudeCode 28/12/2026 Janis: top players took another army's Dozer in 6% of their 1v1 games,
-	// first at minute 6.7. Our GLA trained the Hijacker meant for Dozers in 39 of 144 games against USA or China (team
-	// games only once a Dozer had been seen), at minute 5.4, and it went for a Dozer 5 times. GLA now trains it at
-	// minute 1 against any USA or China enemy, and until minute 10 it waits beside the pile where the nearest of them
-	// puts its next supply building, the place a Dozer comes to and stays at, and hunts Dozers seen within 2400. Two at
-	// most, until minute 5 (Janis: by minute 10 the enemy has defenses): training one after each loss, 41 in 60 games
-	// lost 23 and took no more Dozers.
+	// @feature TigerWare 28/12/2026 GLA trains a Hijacker at minute 1 against USA and China; it waits for a Dozer at their next supply pile.
 	AI_RULES_EARLY_DOZER_HIJACK,
-	// GeneralsX @bugfix ClaudeCode 29/12/2026 Janis: factories stood idle with money in the bank, 40% of the time from
-	// minute 6. In 58% of those moments the money was held back for a planned supply building or the winners' next income
-	// building, leaving under $1,000 to spend (median $650 of $2,600). The held-for building seldom came: planned supply
-	// buildings waited 3.5 minutes on median with a safe site, a builder and the money there, because another priority
-	// building (War Factory, Strategy Center, Airfield) took the builders' turn and was then refused for the held money.
-	// A building the held money does not leave room for no longer takes the turn, and a planned supply building the
-	// builders skip (no longer safe, or now nearer the enemy) no longer holds money. (Tested and dropped: the income
-	// building the money is held for before all other priority buildings, 5 setups better and 11 worse against Hard.)
+	// @bugfix TigerWare 29/12/2026 Money held for one building no longer stops the builders behind another one that it does not leave room for.
 	AI_RULES_HELD_MONEY_BUILDS,
-	// GeneralsX @feature ClaudeCode 29/12/2026 Janis: factories should not stand idle; whenever one is free, it takes
-	// the next unit. With money held for nothing, 1 in 4 idle moments had a unit waiting for a busy factory of another
-	// kind while this one had nothing ordered, and with $50k at the start factories stood idle with $20-36k free. A
-	// Barracks, War Factory or Airfield with nothing to train and no team's order waiting for it (Janis: event-driven:
-	// its unit came out, it was built or captured, an order was cancelled, one of its aircraft was lost, the free money
-	// grew while it waited; every 2 seconds a look over all as a safety net) trains at once the
-	// unit of its menu furthest below the online players' share, or for the Rush AI the one it owns most of, while the
-	// free money pays it and $500 stay. With $15k in the bank and every factory of a kind busy, another one goes up
-	// (3 War Factories and 2 Barracks, 4 and 3 from $25k), with 3 builders (4 from $25k). With $12k in the bank the
-	// income limits (14 Supply Drop Zones or Black Markets, 28 hackers) no longer hold: one more per $4k.
+	// @feature TigerWare 29/12/2026 A factory with nothing to train takes the next useful unit at once; a rich bank adds factories and builders.
 	AI_RULES_IDLE_FACTORY_UNITS,
-	// GeneralsX @feature ClaudeCode 29/12/2026 Janis: should the Rush AI turn into Maverick later? Top players who
-	// rushed (army worth $7.8k by minute 4, 25 of 73 1v1 games of 8 minutes or more, 84% won) did not: they kept
-	// 70-75% of their spending on the army and built up beside it, the third supply building at 3.9 minutes, the
-	// Strategy Center, Propaganda Center or Palace at 7.8 (72%), its upgrades growing to 9% of their spending. Our
-	// Rush AI had it in 0-12% of games. From minute 6.75 its price is kept back (whatever the armies: against Hard ours
-	// was behind and never saved), it takes the builders' turn, and it goes down once the price is in hand, against
-	// people too. USA rushers with Humvees had their Strategy Center at 8.3 too. China's rushers put their third supply
-	// building down at 5.4 minutes, USA's and GLA's at 3.9: China's Rush AI now waits for minute 5 with it.
+	// @feature TigerWare 29/12/2026 The Rush AI saves for its Strategy Center, Propaganda Center or Palace from minute 6.75.
 	AI_RULES_RUSH_TECH_BUILDING,
-	// GeneralsX @feature ClaudeCode 29/12/2026 Janis: are 28 hackers and 14 income buildings too few? The schedule we
-	// followed (winners of 15-minute games) ended at 14 hackers by minute 13 and 8 Supply Drop Zones or Black Markets
-	// by 13.6. Top players and winners of games of 25 minutes or more (470 China, 526 USA, 548 GLA player-games) had 14
-	// hackers by minute 10.6 and 39 by 16.5, 9 Supply Drop Zones by 14.7, 15 Black Markets by 16.8 (each as far as half
-	// of them went); hackers by game length: 5-8 in games of 12-18 minutes, 17-22 in 18-25, 42-49 in longer ones,
-	// the Infantry General's like the others'. The AI now follows those, so its limits grow with them.
+	// @feature TigerWare 29/12/2026 Hackers, Supply Drop Zones and Black Markets grow as in the long games of top players.
 	AI_RULES_LONG_GAME_INCOME,
-	// GeneralsX @feature ClaudeCode 29/12/2026 Janis: when Jarmen Kell shoots a Dozer's driver, the Rebel Ambush drops
-	// rebels beside it to climb in, when no soldier of ours is near. While Kell is out hunting, the scripts keep the
-	// ambush for that. Kell went for a Dozer in 3 of 60 games.
+	// @feature TigerWare 29/12/2026 The Rebel Ambush drops beside a vehicle Jarmen Kell emptied, so that a rebel climbs in.
 	AI_RULES_DOZER_AMBUSH,
-	// GeneralsX @feature ClaudeCode 29/12/2026 Janis: the Stealth General's Hijackers need no promotion and walk unseen.
-	// From minute 4 it keeps one for each enemy vehicle worth $700 or more we know of in the open that no known
-	// detector covers, three at most, and each of them hunts; before, one at a time. In 60 games against Hard its early
-	// Hijackers waited at the enemy's next supply pile and took no Dozer before minute 8: Hard's Dozers worked inside
-	// its base, which counted as guarded for an unseen Hijacker. Now for the first 6 minutes, before detectors are
-	// about, its two early Hijackers walk through the enemy base from one known building to the next, looking for the
-	// Dozers where they work (Janis: the stolen Dozer puts down a Power Plant for a worker at home). They leave a Dozer
-	// that a gun will cover by the time they get there, one still being built included, and one a detector sees with
-	// armed enemies about, and look for another or wait in the base. Janis: a Patriot alone does not keep them out, it
-	// hits infantry badly and only shows them to others.
+	// @feature TigerWare 29/12/2026 The Stealth General keeps up to three Hijackers; the early ones look for Dozers inside the enemy base.
 	AI_RULES_STEALTH_HIJACKERS,
-	// GeneralsX @feature ClaudeCode 29/12/2026 Janis: in 85% of their 1v1 games, top GLA players had started a tunnel on the
-	// way to the enemy by minute 3 (the first at 1.2-1.3); ours did in 5%, the first at minute 5, with a tunnel at home first
-	// and only where the bases are far apart. Their worker leaves about 19 s before the Barracks is done, before it is even
-	// placed, so it is at the spot or near it when it may dig. The spot is 38-55% of the way to the nearest enemy: beside an
-	// oil derrick there (25% within 200, 8% by chance), else a big supply pile (10%, 5%), else on the line between the bases.
-	// The worker takes no other work meanwhile. The tunnel is paid from the income that comes in as it walks; its price is
-	// kept in the bank only for the last 10 s before it can dig (Janis).
+	// @feature TigerWare 29/12/2026 A GLA worker walks ahead before the Barracks stands and digs a tunnel on the way to the enemy.
 	AI_RULES_EARLY_FORWARD_TUNNEL,
-	// GeneralsX @feature ClaudeCode 29/12/2026 Janis: with $10,000 at the start Maverick's GLA put down two Arms Dealers at
-	// second 35 in a third of its games, as soon as its second Supply Stash was begun, and the worker sent ahead stood at
-	// its spot without the tunnel's price. By second 100 winners had 0.8 Arms Dealers and 2.2 tunnels. The second Arms Dealer
-	// now waits until the first forward tunnel is put down, until minute 2 at most.
-	// Not on maps like Defcon, with several enemies and one of them close: Janis often did better there with two Arms
-	// Dealers, so nothing holds the second one. A fixed plan for the Rush AI there (two Arms Dealers, massed Quad Cannons and
-	// Scorpions sent in groups at the neighbour) was tried and lost more against Hard (120 games: 20 better, 28 worse).
+	// @feature TigerWare 29/12/2026 The second Arms Dealer waits for that tunnel, except on small maps with several enemies like Defcon.
 	AI_RULES_TUNNEL_BEFORE_FACTORY,
-	// GeneralsX @feature ClaudeCode 29/12/2026 Janis: 37% of the tunnels top GLA players start before minute 3 stand at
-	// their own Supply Stash, the most forward one first (Fallen Empire: the front pile), so units come out there the moment
-	// enemies show up. The AI now digs one there once it has the money, from the Barracks on, and a second one at another
-	// stash from minute 3.
+	// @feature TigerWare 29/12/2026 GLA digs a tunnel at its own Supply Stash, the most forward one first.
 	AI_RULES_SUPPLY_TUNNELS,
-	// GeneralsX @feature ClaudeCode 29/12/2026 Janis: derricks at a teammate's base are theirs. Our capturers went for any free
-	// derrick on our side of the map: on Defcon teammates took 70 of the 124 derricks at our GLA players' bases, which
-	// is $1000 at once and $1000 a minute each for a player with one supply pile. Until minute 5 they are left alone, then
-	// taken if still free. Online, 32 of 33 GLA players sent someone to their own first one, half of them by minute 2.6.
+	// @feature TigerWare 29/12/2026 Oil derricks at a teammate's base are left to them until minute 5.
 	AI_RULES_TEAMMATES_OIL,
-	// GeneralsX @feature ClaudeCode 29/12/2026 Janis: GLA's Barracks trains a Rebel for each of the two derricks at its base,
-	// then researches capturing while they walk, then trains rocket soldiers. The research came first: it kept the Barracks
-	// busy for 30 s, then rocket soldiers went first, and the first Rebel came at minute 1.9, the second at 2.6
-	// (online on Defcon: 1.1 and 1.6). The scripts sent Rebels to a refinery far out, and our own tunnels and the base's
-	// defense called others away while they were capturing; now they stay, in every army.
+	// @feature TigerWare 29/12/2026 GLA trains a Rebel for each derrick at its base first, then researches capturing.
 	AI_RULES_REBELS_FOR_OIL,
-	// GeneralsX @feature ClaudeCode 29/12/2026 Janis: every army takes the derricks at its base as quickly: two Rangers, Red
-	// Guards or Minigunners, then the capture research, then other infantry, and one at home leaves whatever else it does
-	// for a derrick. Online on Defcon most China and USA players open with two of these, and order both captures by minute
-	// 2.4 and 2.9 (median). China trained a Tank Hunter first, and the Infantry general's Minigunners were
-	// ready at minute 1.5 but often sent only at minute 3 to 4: its second derrick was taken at minute 4.4.
-	// A Rush AI's Nuke general, tanks only, gets a Barracks for them behind its War Factory.
+	// @feature TigerWare 29/12/2026 Every army takes the derricks at its base like that.
 	AI_RULES_OIL_EVERY_ARMY,
-	// GeneralsX @feature ClaudeCode 29/12/2026 Janis: the USA and China Rush AI builds the Barracks before the War Factory
-	// where online players do who attack before minute 4.5 and win: USA (75-87% on every kind of base) and the Infantry
-	// general (60-100%) always, the other China armies where the oil is in the base (63 of 65 players on Defcon), except the
-	// Tank general with two supplies, whose War Factory came first in 7 of 8. The Barracks trains
-	// the two capturers, and others only beside the War Factory's price: they used to spend it. The second supply
-	// building comes behind the War Factory where the base has one supply (on Defcon it is exposed, between two teammates).
+	// @feature TigerWare 29/12/2026 The Rush AI builds the Barracks before the War Factory where top players do: USA, Infantry general, oil in the base.
 	AI_RULES_RUSH_BARRACKS_FIRST,
-	// GeneralsX @feature ClaudeCode 30/12/2026 Janis: Humvees get easier with the Strategy Center's Search and Destroy.
-	// Online USA winners with Humvees had it at minute 6.1 (78% by minute 8), after 6 Humvees and the second supply center;
-	// our Rush AI at 9.3 with four supply centers, though it had spent more on units by minute 6 ($24k against $18k). Its
-	// price is now kept from minute 4 once 3 Humvees are out and no supply center is being saved for, else from 5.5, also
-	// with enemies at the base as long as they are weaker than our units there, and the third supply center comes after it (at
-	// minute 7 at the latest). Now 57% have it by minute 8 on Defcon; against Hard 22 games better, 17 worse (of 180).
+	// @feature TigerWare 30/12/2026 The USA Rush AI saves for the Strategy Center from minute 4 with 3 Humvees, before its third supply center.
 	AI_RULES_RUSH_STRATEGY_CENTER,
 	AI_RULES_CURRENT = AI_RULES_RUSH_STRATEGY_CENTER
 };

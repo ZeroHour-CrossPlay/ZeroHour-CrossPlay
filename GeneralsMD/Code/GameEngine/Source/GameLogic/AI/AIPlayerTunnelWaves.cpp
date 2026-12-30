@@ -51,8 +51,8 @@ Bool AIPlayer::walksToForwardTunnel(const Object *worker) const
 	return m_forwardWorker != INVALID_ID && worker->getID() == m_forwardWorker;
 }
 
-// Several enemies and one of them close, as on Defcon (2195; the next larger map, Twilight Flame, has 2828).
-Bool AIPlayer::wantsEarlyArmsDealers() const
+// Several enemies and one of them close, as on Defcon.
+Bool AIPlayer::buildsTwoArmsDealersEarly() const
 {
 	if (!TheGameLogic->followsAIRules(AI_RULES_TUNNEL_BEFORE_FACTORY) || !m_player->getSide().startsWith("GLA") || !m_baseCenterSet)
 		return FALSE;
@@ -118,11 +118,10 @@ void AIPlayer::digSupplyTunnels(UnsignedInt now)
 		Bool has = FALSE;
 		for (const Object *t : tunnels)
 		{
-			const Bool near_ = wingDist(*t->getPosition(), *s->getPosition()) < sqr(350.0f);
-			// One at a time.
-			if (near_ && t->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+			const Bool besideStash = wingDist(*t->getPosition(), *s->getPosition()) < sqr(350.0f);
+			if (besideStash && t->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
 				return;
-			has = has || near_;
+			has = has || besideStash;
 		}
 		covered += has;
 		Coord3D start;
@@ -139,9 +138,9 @@ void AIPlayer::digSupplyTunnels(UnsignedInt now)
 		return;
 	Object *worker = findDozer(&at);
 	const ThingTemplate *tunnel = worker ? tunnelTemplateOf(worker) : nullptr;
-	if (!tunnel || Int(m_player->getMoney()->countMoney()) < tunnel->calcCostToBuild(m_player) + max(0, m_tunnelHold))
+	if (!tunnel || Int(m_player->getMoney()->countMoney()) < tunnel->calcCostToBuild(m_player) + max(0, m_tunnelHold) + max(0, m_captureResearchHold))
 		return;
-	// Not on the way between the stash and its pile.
+	// Keep the stash's way to its pile free.
 	const Object *pile = nullptr;
 	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
 		if (o->isKindOf(KINDOF_STRUCTURE) && o->isKindOf(KINDOF_SUPPLY_SOURCE) && !o->isEffectivelyDead() &&
@@ -166,8 +165,7 @@ void AIPlayer::digSupplyTunnels(UnsignedInt now)
 	m_supplyTunnelCheck = now + 15u * second;
 }
 
-// Where top players dig their first tunnel out of the base: 38 to 55% of the way to the nearest enemy, beside a derrick
-// or a big pile there, else on the line between the bases. Not where enemies are known to stand, nor in a base.
+// 38 to 55% of the way to the nearest enemy, beside a derrick or big pile if there is one.
 Bool AIPlayer::earlyForwardSpot(const Object *worker, Coord3D *spot) const
 {
 	const Int me = m_player->getPlayerIndex();
@@ -189,7 +187,6 @@ Bool AIPlayer::earlyForwardSpot(const Object *worker, Coord3D *spot) const
 			enemyAt = start;
 		}
 	}
-	// A neighbour close by is reached on foot.
 	if (way > 1.0e8f || way < 900.0f)
 		return FALSE;
 	struct Place { Coord3D at; Real worth; };
@@ -256,14 +253,14 @@ void AIPlayer::digForwardTunnel(UnsignedInt now)
 	const Int me = m_player->getPlayerIndex();
 
 	Object *forward = TheGameLogic->findObjectByID(m_forwardTunnel);
-	if (m_forwardDigger != INVALID_ID && m_forwardWorker == INVALID_ID && (!forward || forward->isEffectivelyDead() || wingFinished(forward)))
+	if (m_unrecruitableDigger != INVALID_ID && m_forwardWorker == INVALID_ID && (!forward || forward->isEffectivelyDead() || wingFinished(forward)))
 	{
-		Object *digger = TheGameLogic->findObjectByID(m_forwardDigger);
+		Object *digger = TheGameLogic->findObjectByID(m_unrecruitableDigger);
 		if (digger && digger->getAI())
 			digger->getAI()->setIsRecruitable(TRUE);
-		m_forwardDigger = INVALID_ID;
+		m_unrecruitableDigger = INVALID_ID;
 	}
-	// At least a third of the way to an enemy's start, as counted for the players.
+	// At least a third of the way to an enemy's start.
 	const auto onTheWay = [this](const Coord3D *at) {
 		for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
 		{
@@ -306,7 +303,7 @@ void AIPlayer::digForwardTunnel(UnsignedInt now)
 			       goal ? goal->x : 0.0f, goal ? goal->y : 0.0f, gather ? int(gather->isCurrentlyFerryingSupplies()) : -1,
 			       gather ? int(gather->isForcedIntoWantingState()) : -1, m_player->getMoney()->countMoney(), int(tunnelTemplateOf(w) != nullptr));
 		}
-		// Janis: the money comes in while it walks. Only the last 10 s before it can dig keep the price in the bank.
+		// Hold the price only for the last stretch.
 		if (early && wingDist(*w->getPosition(), m_forwardSpot) <= sqr(410.0f))
 			for (Object *o = TheGameLogic->getFirstObject(); o && !m_tunnelHold; o = o->getNextObject())
 				if (o->getControllingPlayer() == m_player && !o->isEffectivelyDead() && o->isKindOf(KINDOF_FS_BARRACKS) &&
@@ -337,7 +334,7 @@ void AIPlayer::digForwardTunnel(UnsignedInt now)
 
 	if (early)
 	{
-		// A tunnel of ours on the way already serves (one dug for the Sneak Attack's raid, at oil or beside an ally).
+		// Any tunnel of ours on the way serves.
 		Int workers = 0;
 		for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
 		{
@@ -352,9 +349,14 @@ void AIPlayer::digForwardTunnel(UnsignedInt now)
 		}
 		Object *digger = workers >= 3 ? findDozer(&m_baseCenter) : nullptr;
 		Coord3D at;
-		if (!digger || !digger->getAI() || !earlyForwardSpot(digger, &at))
+		if (!digger || !digger->getAI())
 			return;
-		// Its price: the tunnel cannot be bought before the Barracks stands, so it is looked up without that.
+		if (!earlyForwardSpot(digger, &at))
+		{
+			m_forwardNext = now + 30u * second;
+			return;
+		}
+		// Looked up without the Barracks it still needs.
 		m_forwardPrice = 0;
 		const CommandSet *set = TheControlBar->findCommandSet(digger->getCommandSetString());
 		for (Int i = 0; set && i < MAX_COMMANDS_PER_SET && !m_forwardPrice; ++i)
@@ -368,12 +370,11 @@ void AIPlayer::digForwardTunnel(UnsignedInt now)
 			return;
 		m_forwardSpot = at;
 		m_forwardWorker = digger->getID();
-		// The scripts' worker teams took it on its way and called it back to their gathering point.
-		m_forwardDigger = digger->getID();
+		// Script teams would call it back.
+		m_unrecruitableDigger = digger->getID();
 		digger->getAI()->setIsRecruitable(FALSE);
 		m_forwardGiveUp = now + 150u * second;
-		// A move ordered by the AI to a unit that is not idle lasts 20 s, then the unit goes back to what it did before: fresh
-		// from the Command Center it walked back to finish leaving that.
+		// Idle first: a move given to a busy unit ends after 20 s.
 		digger->getAI()->aiIdle(CMD_FROM_AI);
 		routeMove(digger, at);
 		if (TheGlobalData->m_aiTrace)

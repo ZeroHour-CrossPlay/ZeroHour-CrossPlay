@@ -153,8 +153,7 @@ void AIPlayer::manEmptyVehicles()
 				crew = o;
 			}
 		}
-		// From AI_RULES_DOZER_AMBUSH a Dozer, Overlord or Emperor no soldier of ours is near: the rebels of the Rebel
-		// Ambush come down beside it and climb in.
+		// No soldier near: the Rebel Ambush crews it.
 		if (!claimed && (!crew || nearest > sqr(350.0f)) && TheGameLogic->followsAIRules(AI_RULES_DOZER_AMBUSH) && isMaverickAI() &&
 		    !TheGameLogic->isInSinglePlayerGame() && (v->isKindOf(KINDOF_DOZER) || strstr(v->getTemplate()->getName().str(), "Overlord") ||
 		    strstr(v->getTemplate()->getName().str(), "Emperor")))
@@ -164,7 +163,8 @@ void AIPlayer::manEmptyVehicles()
 				if (o->getControllingPlayer() == m_player && !o->isEffectivelyDead())
 				{
 					SpecialPowerModuleInterface *mod = o->findSpecialPowerModuleInterface(SPECIAL_AMBUSH);
-					if (mod && mod->isReady())
+					const ScienceType science = mod ? mod->getRequiredScience() : SCIENCE_INVALID;
+					if (mod && mod->isReady() && (science == SCIENCE_INVALID || m_player->hasScience(science)))
 						ambush = mod;
 				}
 			if (ambush)
@@ -446,8 +446,7 @@ void AIPlayer::bringStolenDozersHome()
 	for (Object *d = TheGameLogic->getFirstObject(); d; d = d->getNextObject())
 	{
 		AIUpdateInterface *ai = d->getAI();
-		// From AI_RULES_DOZER_SITES_AT_ONCE the sites go down the moment the Dozer is ours, wherever it is and whatever
-		// it is doing; layHomeSites counts the sites laid out already.
+		// The sites go down at once, wherever the Dozer is.
 		if (atOnce && ai && d->getControllingPlayer() == m_player && !d->isEffectivelyDead() && d->isKindOf(KINDOF_DOZER) &&
 		    !d->isDisabled() && isForeign(d->getTemplate()) && layHomeSites(d))
 			continue;
@@ -551,15 +550,13 @@ void AIPlayer::trainHijacker()
 	// GeneralsX @feature ClaudeCode 20/12/2026 Janis: America and China start with vehicle dozers, so against one of them
 	// alone a hijacker is trained early and waits outside its base. Tested: in 1v1 it cost the AI far fewer command centers;
 	// in team games the early 400 rarely found a dozer, so there it still waits until one has been seen.
-	const Bool hunt = earlyDozerHunt();
+	const Bool hunt = facesDozerArmy() && now < (stealthDozerRaid() ? 360u : 300u) * second;
 	const Bool early = soleEnemyHasDozers() || hunt;
 	if (useWalkingHijack() && now<180u*second) return; // the dedicated opening owns this order
-	// Two for the early hunt at most, until minute 5 (Janis): 41 trained by minute 10 in 60 games lost 23 and took no
-	// more Dozers, and by minute 10 the enemy has defenses. After it one goes again only for a Dozer seen, as before.
-	if (hunt && now < (stealthDozerRaid() ? 360u : 300u) * second && m_earlyHijackers >= 2)
+	// Two at most for the early hunt.
+	if (hunt && m_earlyHijackers >= 2)
 		return;
-	// From AI_RULES_STEALTH_HIJACKERS the Stealth General, whose Hijackers walk unseen without a promotion, has one for
-	// each enemy vehicle we know of that no detector covers, three at most.
+	// One per exposed enemy vehicle, three at most.
 	const Bool stealth = TheGameLogic->followsAIRules(AI_RULES_STEALTH_HIJACKERS) && isMaverickAI() && !TheGameLogic->isInSinglePlayerGame() &&
 	    m_player->getSide() == "GLAStealthGeneral" && now >= 240u * second;
 	const Int wantedThieves = stealth ? min(3, exposedHijackTargets()) : 1;
@@ -581,15 +578,15 @@ void AIPlayer::trainHijacker()
 	}
 	Int queued = 0;
 	const ThingTemplate *hijacker = dozerKnown ? buildableUnit("Hijacker", &queued) : nullptr;
-	if (hijacker && !queued && queueMaverickDefaultTeamUnit(hijacker, FALSE))
+	if (hijacker && !queued && !waitsForFactory(hijacker, FALSE) && queueMaverickDefaultTeamUnit(hijacker, FALSE))
 	{
-		m_earlyHijackers += hunt && now < (stealthDozerRaid() ? 360u : 300u) * second;
+		m_earlyHijackers += hunt;
 		if (TheGlobalData->m_aiTrace)
 			printf("GX_HIJACK_TRAIN %u %d\n", now, me);
 	}
 }
 
-// From AI_RULES_DOZER_AMBUSH the Rebel Ambush waits while our Jarmen Kell is out hunting, for the vehicle he empties.
+// The Rebel Ambush waits while our Jarmen Kell is out hunting, for the vehicle he empties.
 Bool AIPlayer::keepsAmbushForKell() const
 {
 	if (!TheGameLogic->followsAIRules(AI_RULES_DOZER_AMBUSH) || !isMaverickAI() || !m_baseCenterSet)
@@ -616,33 +613,28 @@ Int AIPlayer::stolenPlantPrice(const Object *dozer) const
 	return 0;
 }
 
-// GeneralsX @feature ClaudeCode 29/12/2026 Janis: the Stealth General's dozer thefts should come more often and earlier.
-// In 60 games against Hard its early Hijackers waited at the enemy's next supply pile and took no Dozer before minute 8:
-// Hard's Dozers worked inside its base, which an unseen Hijacker treated as guarded. For the first 6 minutes, before
-// detectors are about, it waits beside the enemy's Command Center and takes a Dozer anywhere no known detector covers.
+// The Stealth General's early Hijackers search the enemy base for Dozers until minute 6.
 Bool AIPlayer::stealthDozerRaid() const
 {
 	return TheGameLogic->followsAIRules(AI_RULES_STEALTH_HIJACKERS) && isMaverickAI() && !TheGameLogic->isInSinglePlayerGame() &&
-	    m_player->getSide() == "GLAStealthGeneral" && TheGameLogic->getFrame() < 360u * LOGICFRAMES_PER_SECOND && earlyDozerHunt();
+	    m_player->getSide() == "GLAStealthGeneral" && TheGameLogic->getFrame() < 360u * LOGICFRAMES_PER_SECOND && facesDozerArmy();
 }
 
-// Janis: the Dozers work somewhere in the base, so the Hijacker looks for them rather than waiting at one spot. It walks
-// from one enemy building it knows to the next, around their start position while it knows none, and goes first where
-// it has not looked for the longest; a spot where it would be shot is left out. A Dozer it sees is then its target.
+// The known enemy building not looked at for longest, leaving out spots where the Hijacker would be shot.
 Bool AIPlayer::dozerSearchSpot(const Object *thief, Coord3D *spot)
 {
 	Coord3D base;
-	if (!thief || !dozerPileSpot(&base, TRUE))
+	if (!thief || !nearestDozerEnemyStart(&base))
 		return FALSE;
 	const UnsignedInt now = TheGameLogic->getFrame();
 	const Coord3D &at = *thief->getPosition();
-	for (LookedAt &l : m_dozerLooks)
+	for (SearchedSpot &l : m_searchedSpots)
 		if (wingDist(l.pos, at) < sqr(150.0f))
 			l.frame = now;
 	auto lookedAt = [&](const Coord3D &p) -> UnsignedInt
 	{
 		UnsignedInt last = 0;
-		for (const LookedAt &l : m_dozerLooks)
+		for (const SearchedSpot &l : m_searchedSpots)
 			if (wingDist(l.pos, p) < sqr(200.0f) && l.frame > last)
 				last = l.frame;
 		return last;
@@ -666,7 +658,7 @@ Bool AIPlayer::dozerSearchSpot(const Object *thief, Coord3D *spot)
 	Int here = 0, danger = 0, recent = 0;
 	for (const Coord3D &p : spots)
 	{
-		if (wingDist(p, at) < sqr(150.0f) ? ++here : raidDanger(thief, p) ? ++danger : 0)
+		if (wingDist(p, at) < sqr(150.0f) ? ++here : hijackerWouldBeShotAt(thief, p) ? ++danger : 0)
 			continue;
 		const UnsignedInt last = lookedAt(p);
 		if (last && now - last < 20u * LOGICFRAMES_PER_SECOND && ++recent)
@@ -687,16 +679,20 @@ Bool AIPlayer::dozerSearchSpot(const Object *thief, Coord3D *spot)
 		return FALSE;
 	}
 	*spot = *best;
-	if (lookedAt(*best) == 0 && m_dozerLooks.size() < 40)
-		m_dozerLooks.push_back({*best, 0u});
+	Bool known = FALSE;
+	for (SearchedSpot &l : m_searchedSpots)
+		if (wingDist(l.pos, *best) < sqr(200.0f))
+		{
+			l.frame = now;
+			known = TRUE;
+		}
+	if (!known && m_searchedSpots.size() < 40)
+		m_searchedSpots.push_back({*best, now});
 	return TRUE;
 }
 
-// Whether the early Hijacker would be shot at 'at' when it gets there. A base defense counts when it covers the spot and
-// stands, or will by then: in the first games of the search a Gattling Cannon shot the Hijacker just as it reached the
-// Dozer that had built it. Janis: Patriots are poor against infantry and only show it to others, so a detector counts
-// where an armed enemy reaches the spot too.
-Bool AIPlayer::raidDanger(const Object *thief, const Coord3D &at) const
+// Counts defenses that will stand by the time it arrives; Patriots are weak against infantry and do not count.
+Bool AIPlayer::hijackerWouldBeShotAt(const Object *thief, const Coord3D &at) const
 {
 	const Int me = m_player->getPlayerIndex();
 	const Real speed = thief->getAI() ? thief->getAI()->getCurLocomotorSpeed() : 0.0f;
@@ -719,8 +715,7 @@ Bool AIPlayer::raidDanger(const Object *thief, const Coord3D &at) const
 	return FALSE;
 }
 
-// From AI_RULES_EARLY_DOZER_HIJACK: GLA against any USA or China enemy, which start with vehicle Dozers.
-Bool AIPlayer::earlyDozerHunt() const
+Bool AIPlayer::facesDozerArmy() const
 {
 	if (!TheGameLogic->followsAIRules(AI_RULES_EARLY_DOZER_HIJACK) || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame() ||
 	    !m_player->getSide().startsWith("GLA"))
@@ -735,12 +730,8 @@ Bool AIPlayer::earlyDozerHunt() const
 	return FALSE;
 }
 
-// Where the early Dozer hunter waits: beside the pile nearest the nearest USA or China base, outside it, with no known
-// supply building of theirs on it yet, on our side of it.
-Bool AIPlayer::dozerPileSpot(Coord3D *spot, Bool atBase) const
+Bool AIPlayer::nearestDozerEnemyStart(Coord3D *base) const
 {
-	const Int me = m_player->getPlayerIndex();
-	Coord3D base;
 	Bool haveBase = FALSE;
 	Real nearestBase = 0.0f;
 	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
@@ -755,15 +746,18 @@ Bool AIPlayer::dozerPileSpot(Coord3D *spot, Bool atBase) const
 			continue;
 		haveBase = TRUE;
 		nearestBase = d;
-		base = start;
+		*base = start;
 	}
-	if (!haveBase)
+	return haveBase;
+}
+
+// The enemy's nearest free supply pile outside its base, on our side of it.
+Bool AIPlayer::dozerPileSpot(Coord3D *spot) const
+{
+	const Int me = m_player->getPlayerIndex();
+	Coord3D base;
+	if (!nearestDozerEnemyStart(&base))
 		return FALSE;
-	if (atBase)
-	{
-		*spot = base;
-		return TRUE;
-	}
 	static const NameKeyType warehouseKey = NAMEKEY("SupplyWarehouseDockUpdate");
 	const Object *best = nullptr;
 	Real bestDist = 0.0f;

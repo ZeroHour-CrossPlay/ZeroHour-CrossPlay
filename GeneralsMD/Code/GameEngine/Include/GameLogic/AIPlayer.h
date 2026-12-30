@@ -36,6 +36,7 @@ enum { INVALID_SKILLSET_SELECTION = -1 };
 
 #include <map>
 
+struct AICommandParms;
 class BuildListInfo;
 class SpecialPowerModuleInterface;
 class ThingTemplate;
@@ -208,7 +209,8 @@ public:
 	Bool spareSentryDrone(const ThingTemplate *unit) const;
 	// AI_RULES_OPENING_SUPPLIES applies: a Maverick AI, the Rush AI too from AI_RULES_RUSH_SECOND_SUPPLY.
 	Bool opensWithNearPile() const;
-	void pullBack(Object *unit, const Coord3D &to);	///< a move that stays a move (AI_RULES_PLAIN_RETREATS)
+	void pullBack(Object *unit, const Coord3D &to);
+	std::map<ObjectID, Coord3D> m_pulledBack;	///< where to, until their next command
 	Bool workerCapReached(const ThingTemplate *worker) const;	///< opening worker limit (AI_RULES_WORKER_CAP)
 	Bool teamBreaksWorkerCap(const TeamPrototype *proto) const;
 	Bool holdForFirstFactory(const ThingTemplate *plan) const;	///< opening order with capped builders (AI_RULES_WORKER_CAP)
@@ -341,13 +343,14 @@ protected:
 	void trainHijacker();
 	Bool soleEnemyHasDozers() const;
 	Bool hijackerLurkSpot(Coord3D *spot) const;
-	Bool earlyDozerHunt() const;	///< AI_RULES_EARLY_DOZER_HIJACK
-	Bool dozerPileSpot(Coord3D *spot, Bool atBase = FALSE) const;	///< AI_RULES_EARLY_DOZER_HIJACK; atBase: the enemy's start position
+	Bool facesDozerArmy() const;	///< AI_RULES_EARLY_DOZER_HIJACK
+	Bool nearestDozerEnemyStart(Coord3D *base) const;	///< USA and China start with vehicle Dozers
+	Bool dozerPileSpot(Coord3D *spot) const;	///< where the early Hijacker waits
 	Bool stealthDozerRaid() const;	///< AI_RULES_STEALTH_HIJACKERS: the early unseen Hijacker goes into the enemy base
 	Bool dozerSearchSpot(const Object *thief, Coord3D *spot);	///< AI_RULES_STEALTH_HIJACKERS: where it looks for a Dozer next
-	Bool raidDanger(const Object *thief, const Coord3D &at) const;	///< AI_RULES_STEALTH_HIJACKERS: it would be shot there
-	struct LookedAt { Coord3D pos; UnsignedInt frame; };
-	std::vector<LookedAt> m_dozerLooks;	///< not saved: spots the raid looked at for Dozers
+	Bool hijackerWouldBeShotAt(const Object *thief, const Coord3D &at) const;	///< AI_RULES_STEALTH_HIJACKERS: it would be shot there
+	struct SearchedSpot { Coord3D pos; UnsignedInt frame; };
+	std::vector<SearchedSpot> m_searchedSpots;	///< not saved: spots the raid looked at for Dozers
 	Bool hijackerAmbushSpot(Coord3D *spot) const;
 	Bool openGround(const Coord3D &at) const;
 	Bool ownGround(const Coord3D &at) const;
@@ -397,30 +400,30 @@ public:
 	Bool isTeammatesOil(const Object *derrick) const;
 protected:
 	Bool isHomeOil(const Object *derrick) const;
-	Bool sendsRebelsForOil() const;
-	Bool isOilInfantry(const ThingTemplate *unit) const;	///< the kind trained for the derricks
+	Bool sendsCapturersForOil() const;
+	Bool isOilCapturerType(const ThingTemplate *unit) const;	///< the kind trained for the derricks
 	Bool isTakingOil(const Object *unit) const;
-	Int oilRebelsMissing() const;
-	Bool waitsForOilRebels() const;
+	Int oilCapturersMissing() const;
+	Bool researchWaitsForOilCapturers() const;
 	UnsignedInt oilOpeningEnd() const;
 	Bool wantsOilBarracks() const;
 	Bool opensWithBarracks() const;	///< Rush AI: the Barracks before the War Factory (AI_RULES_RUSH_BARRACKS_FIRST)
 	Bool factoryComesNext() const;	///< and that War Factory is still to be put down
 	Bool secondSupplyWaits() const;	///< for that War Factory, where the base has one supply
-	void countHomeSupplies() const;
+	void surveyHomeResources() const;
 	void captureOil();
 	Bool isOilCapturer(ObjectID id) const;
 	void digOilTunnels();
 	static constexpr Int maxOilCapturers = 4;
 	ObjectID m_oilCapturers[maxOilCapturers] = {};
 	UnsignedInt m_oilRecruited = 0;
-	Bool m_oilRebelsFirst = FALSE;	///< not saved: the Barracks takes no other infantry yet (AI_RULES_REBELS_FOR_OIL)
-	Bool m_oilOpen = FALSE;	///< not saved: a derrick on our side is still to be taken
-	const ThingTemplate *m_oilInfantry = nullptr;	///< not saved: the cheapest infantry that captures (AI_RULES_OIL_EVERY_ARMY)
-	Bool m_oilAtHome = FALSE;	///< not saved: one of them at our base
+	Bool m_oilCapturersFirst = FALSE;	///< not saved: the Barracks takes no other infantry yet (AI_RULES_REBELS_FOR_OIL)
+	Bool m_oilLeftToTake = FALSE;	///< not saved: a derrick on our side is still to be taken
+	const ThingTemplate *m_oilCapturerType = nullptr;	///< the cheapest infantry that captures (AI_RULES_OIL_EVERY_ARMY)
+	Bool m_homeOilLeftToTake = FALSE;	///< not saved: one of them at our base
 	UnsignedInt m_oilBarracksAt = 0;	///< not saved: when our first Barracks stood (AI_RULES_OIL_EVERY_ARMY)
-	Bool m_oilBatch = FALSE;	///< not saved: both Rebels go into the queue at once
-	Int m_oilHold = 0;	///< not saved: price of the capture research, kept until it is ordered (AI_RULES_REBELS_FOR_OIL)
+	Bool m_queuesOilCapturersTogether = FALSE;	///< not saved: both Rebels go into the queue at once
+	Int m_captureResearchHold = 0;	///< not saved: price of the capture research, kept until it is ordered (AI_RULES_REBELS_FOR_OIL)
 	Coord3D m_sneakFront{};
 	UnsignedInt m_sneakWave = 0;
 	UnsignedInt m_tunnelUseSeen = 0;
@@ -539,7 +542,8 @@ protected:
 public:
 	Bool airRaidHoldsBuilding(const ThingTemplate *plan) const;
 	void preWalkSecondSupply();	///< AI_RULES_SECOND_SUPPLY_FIRST
-	Bool openingHolds(const ThingTemplate *plan) const;	///< AI_RULES_RUSH_SECOND_SUPPLY, AI_RULES_SECOND_SUPPLY_FIRST
+	Bool openingHoldsBuilding(const ThingTemplate *plan) const;	///< AI_RULES_RUSH_SECOND_SUPPLY, AI_RULES_SECOND_SUPPLY_FIRST
+	Bool waitsForFactory(const ThingTemplate *unit, Bool isScout) const;
 	Bool queuesOneUnit() const;	///< a factory takes a unit only while it trains nothing (AI_RULES_ONE_UNIT_QUEUED)
 	Object *trainingFactory(const ThingTemplate *thing, Bool busyOK);	///< findFactory, within the queue limit
 	Bool airRaidRider(const Object *unit) const;
@@ -591,14 +595,13 @@ protected:
 	UnsignedInt m_supplyTunnelCheck = 0;
 	mutable Int m_homeSupplies = -1;	///< not saved: big supplies in our base; -1 before they were counted
 	mutable Int m_homeDerricks = 0;	///< not saved: oil derricks in our base, whoever owns them
-	ObjectID m_forwardDigger = INVALID_ID;	///< kept out of the script teams until its tunnel stands
+	ObjectID m_unrecruitableDigger = INVALID_ID;	///< kept out of the script teams until its tunnel stands
 	Bool wantsTunnelWaves() const;
 	void digForwardTunnel(UnsignedInt now);
 	Bool earlyForwardSpot(const Object *worker, Coord3D *spot) const;	///< AI_RULES_EARLY_FORWARD_TUNNEL
 	Bool walksToForwardTunnel(const Object *worker) const;	///< AI_RULES_EARLY_FORWARD_TUNNEL: takes no other work
-	Bool wantsEarlyArmsDealers() const;	///< AI_RULES_TUNNEL_BEFORE_FACTORY: Defcon
+	Bool buildsTwoArmsDealersEarly() const;	///< AI_RULES_TUNNEL_BEFORE_FACTORY: Defcon
 	Bool tunnelBeforeFactory() const;	///< AI_RULES_TUNNEL_BEFORE_FACTORY
-	Bool isOilBase() const;
 	void digSupplyTunnels(UnsignedInt now);	///< AI_RULES_SUPPLY_TUNNELS
 	Bool nearestEnemyStart(const Coord3D &from, Coord3D *start) const;
 	Bool sendThroughTunnel(Object *unit, const Coord3D &dest);
@@ -728,19 +731,22 @@ protected:
 	UnsignedInt m_expansionWalkSince = 0;
 	Int m_claimHold = 0;	///< not saved: price of a supply center due by the winners' schedule, kept in the bank
 	Int m_tunnelHold = 0;	///< not saved: price of the forward tunnel a worker is about to dig (AI_RULES_EARLY_FORWARD_TUNNEL)
-	Int m_stealHold = 0;	///< not saved: price of the Power Plant a Dozer our Hijacker is about to take lays out (AI_RULES_DOZER_SITES_AT_ONCE)
+	Int m_stolenPlantHold = 0;	///< not saved: price of the Power Plant a Dozer our Hijacker is about to take lays out (AI_RULES_DOZER_SITES_AT_ONCE)
 	Int m_traceTeamPoor = 0, m_traceTeamPoorCost = 0;	///< not saved: teams refused for money since the last idle trace
 	Int stolenPlantPrice(const Object *dozer) const;	///< price of the Power Plant a Dozer of another army can lay out
 public:
-	void noteFactoryFree(const Object *factory);	///< AI_RULES_IDLE_FACTORY_UNITS: an event left this factory with nothing to train
+	Bool isPulledBack(ObjectID unit) const;	///< its move stays a move (AI_RULES_PLAIN_RETREATS)
+	void endPullBack(ObjectID unit, const AICommandParms &command);
+	void noteIdleFactory(const Object *factory);	///< AI_RULES_IDLE_FACTORY_UNITS: an event left this factory with nothing to train
 protected:
-	void fillIdleFactories();	///< AI_RULES_IDLE_FACTORY_UNITS
-	Bool trainsInIdleFactories() const;
-	Bool fillFactory(Object *factory);
+	void expandWithRichBank(Int idleWar, Int idleBarracks);
+	void trainInIdleFactories();	///< AI_RULES_IDLE_FACTORY_UNITS
+	Bool keepsFactoriesBusy() const;
+	Bool trainInIdleFactory(Object *factory);
 	std::vector<ObjectID> m_idleFactories;	///< not saved: factories with nothing to train, waiting for money
-	UnsignedInt m_idleFactoriesMoney = 0;	///< not saved: the free money at the last try
-	Bool m_idleFactoriesNew = FALSE;	///< not saved: a factory was added since the last try
-	Int m_earlyHijackers = 0;	///< not saved: Hijackers trained for the early Dozer hunt
+	UnsignedInt m_idleFactoriesLastFreeMoney = 0;	///< not saved: the free money at the last try
+	Bool m_idleFactoryAdded = FALSE;	///< not saved: a factory was added since the last try
+	Int m_earlyHijackers = 0;	///< Hijackers trained for the early Dozer hunt
 	void hijackWith(Object *thief, Bool walking);	///< one Hijacker's hunt (doHijack)
 	Int exposedHijackTargets();	///< AI_RULES_STEALTH_HIJACKERS
 	Bool keepsAmbushForKell() const;	///< AI_RULES_DOZER_AMBUSH
@@ -763,10 +769,10 @@ protected:
 	void protectWorkers();
 	void garrisonInfantry();
 	void crewTransports();
-	void hopOutOfGarrisons();
-	enum { HOP_MEMORY = 24 };
-	struct Hop { ObjectID unit = INVALID_ID; UnsignedInt since = 0; };
-	Hop m_hops[HOP_MEMORY];	///< not saved: script garrison infantry inside a civilian building, and since when
+	void leaveCivilianBuildings();
+	enum { MAX_GARRISON_STAYS = 24 };
+	struct GarrisonStay { ObjectID unit = INVALID_ID; UnsignedInt since = 0; };
+	GarrisonStay m_garrisonStays[MAX_GARRISON_STAYS];	///< not saved: script garrison infantry inside a civilian building, and since when
 	UnsignedInt m_garrisonerOrdered = 0;	///< not saved: last rocket soldier trained for an empty building
 	const ThingTemplate *m_garrisonTraineeType = nullptr;	///< not saved: rocket soldier trained for a seat, on its way
 	ObjectID m_garrisonTraineeFloor = INVALID_ID;	///< not saved: it has this id or a higher one
@@ -873,7 +879,7 @@ protected:
 
 	enum { MAX_AI_SCOUTS = 2 };
 	ObjectID	m_scoutID[MAX_AI_SCOUTS];
-	UnsignedInt m_scoutJoinedRush = 0;	///< not saved: the scouts went with the first Rush wave (AI_RULES_RUSH_WHOLE_ARMY)
+	UnsignedInt m_scoutsJoinedRushAt = 0;	///< the scouts went with the first Rush wave (AI_RULES_RUSH_WHOLE_ARMY)
 	Int				m_scoutTargetFor[MAX_AI_SCOUTS];
 	Int				m_scoutTimer;
 	UnsignedInt m_scoutSeenFrame[MAX_PLAYER_COUNT];

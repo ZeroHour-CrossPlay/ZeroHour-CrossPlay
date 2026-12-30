@@ -211,16 +211,29 @@ Bool AIPlayer::fallbackPoint(const Object *unit, const Coord3D &home, Coord3D *o
 	return best >= 0;
 }
 
-void gxSetPlainMove(ObjectID id, const Coord3D &to);	// AIUpdate.cpp
-
-// GeneralsX @feature ClaudeCode 28/12/2026 Janis: see AI_RULES_PLAIN_RETREATS. A computer unit in an alert or aggressive
-// mood turns every plain move into an attack-move (AIMoveToState::update), so a unit sent home to repair stopped for
-// each enemy on the way.
+// A move that the unit's mood does not turn into an attack-move.
 void AIPlayer::pullBack(Object *unit, const Coord3D &to)
 {
 	unit->getAI()->aiMoveToPosition(&to, CMD_FROM_AI);
-	if (TheGameLogic->followsAIRules(AI_RULES_PLAIN_RETREATS) && isMaverickAI() && !isRushAI() && !TheGameLogic->isInSinglePlayerGame())
-		gxSetPlainMove(unit->getID(), to);
+	if (!TheGameLogic->followsAIRules(AI_RULES_PLAIN_RETREATS) || !isMaverickAI() || isRushAI() || TheGameLogic->isInSinglePlayerGame())
+		return;
+	for (auto it = m_pulledBack.begin(); it != m_pulledBack.end();)
+		it = TheGameLogic->findObjectByID(it->first) ? std::next(it) : m_pulledBack.erase(it);
+	m_pulledBack[unit->getID()] = to;
+}
+
+Bool AIPlayer::isPulledBack(ObjectID unit) const
+{
+	return m_pulledBack.count(unit) != 0;
+}
+
+// The same move given again, as a pending command is, does not end it.
+void AIPlayer::endPullBack(ObjectID unit, const AICommandParms &command)
+{
+	const auto it = m_pulledBack.find(unit);
+	if (it != m_pulledBack.end() && (command.m_cmd != AICMD_MOVE_TO_POSITION || fabsf(command.m_pos.x - it->second.x) > 1.0f ||
+	    fabsf(command.m_pos.y - it->second.y) > 1.0f))
+		m_pulledBack.erase(it);
 }
 
 // A move that goes round the known guns when there is a much quieter way; the plain move otherwise.

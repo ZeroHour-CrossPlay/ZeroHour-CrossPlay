@@ -159,7 +159,7 @@ AIPlayer::~AIPlayer()
 // ------------------------------------------------------------------------------------------------
 void AIPlayer::onStructureProduced( Object *factory, Object *bldg )
 {
-	noteFactoryFree(bldg);	// AI_RULES_IDLE_FACTORY_UNITS: a new factory trains at once
+	noteIdleFactory(bldg);
 	m_teamDelay = 0; // Cause the update queues & selection to happen immediately.
 	m_buildDelay = 0; // Cause
 	/* Find the info building this. */
@@ -1301,7 +1301,7 @@ void AIPlayer::onUnitProduced( Object *factory, Object *unit )
 		return;
 	}
 	noteArmySpending(unit);
-	noteFactoryFree(factory);	// AI_RULES_IDLE_FACTORY_UNITS: its next unit, on the next frame
+	noteIdleFactory(factory);
 	if (TheGlobalData->m_aiTrace && unit->isKindOf(KINDOF_DOZER) && TheGameLogic->followsAIRules(AI_RULES_STEADY_ECONOMY))
 		printf("GX_DOZER_READY %u %d %d %s\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), int(unit->getID()),
 		       factory->getTemplate()->getName().str());
@@ -1888,7 +1888,7 @@ Bool AIPlayer::isPossibleToBuildTeam( TeamPrototype *proto, Bool requireIdleFact
 		}
 	}
 	cost *= TheAI->getAiData()->m_teamResourcesToBuild;
-	if (m_player->getMoney()->countMoney() < cost || ((m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stealHold > 0 || m_tunnelHold > 0 || m_oilHold > 0) && spendableCash() < cost))	{
+	if (m_player->getMoney()->countMoney() < cost || ((m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stolenPlantHold > 0 || m_tunnelHold > 0 || m_captureResearchHold > 0) && spendableCash() < cost))	{
 		notEnoughMoney = true;
 		++m_traceTeamPoor;
 		if (m_traceTeamPoorCost == 0 || Int(cost) < m_traceTeamPoorCost)
@@ -2364,7 +2364,7 @@ Bool AIPlayer::buildUpgrade(const AsciiString &upgrade)
 		TheScriptEngine->AppendDebugMessage( msg, false);
 		return FALSE;
 	}
-	if (upgrade == "Upgrade_InfantryCaptureBuilding" && waitsForOilRebels())
+	if (upgrade == "Upgrade_InfantryCaptureBuilding" && researchWaitsForOilCapturers())
 		return FALSE;
 	// See if it is in progress.
 	if (m_player->hasUpgradeInProduction(curUpgrade)) {
@@ -2460,13 +2460,10 @@ void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName, Bo
 	const Bool isOpening = isSkirmishAI() && !TheGameLogic->isInSinglePlayerGame() && TheGameLogic->getFrame() < 60u*LOGICFRAMES_PER_SECOND;
 	if (isOpening && tTemplate->isKindOf(KINDOF_FS_SUPPLY_CENTER)) {
 		const Int supplyCenters = m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_SUPPLY_CENTER), KINDOFMASK_NONE);
-		// From AI_RULES_RUSH_SECOND_SUPPLY the Rush AI's second does not wait for a Barracks: with USA and China that comes
-		// after the War Factory, and the second waited until second 60.
-		// From AI_RULES_SECOND_SUPPLY_FIRST no Maverick AI's second waits for one.
-		const Bool rushSecond = (isRushAI() && TheGameLogic->followsAIRules(AI_RULES_RUSH_SECOND_SUPPLY)) ||
+		const Bool secondNeedsNoBarracks = (isRushAI() && TheGameLogic->followsAIRules(AI_RULES_RUSH_SECOND_SUPPLY)) ||
 		    (isMaverickAI() && TheGameLogic->followsAIRules(AI_RULES_SECOND_SUPPLY_FIRST));
 		if (hasPlannedSupplyCenter() || supplyCenters > 1 ||
-			(supplyCenters == 1 && !(TheGameLogic->usesWingRoutes() && isWingPocket()) && !rushSecond && m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_BARRACKS), KINDOFMASK_NONE) == 0)) {
+			(supplyCenters == 1 && !(TheGameLogic->usesWingRoutes() && isWingPocket()) && !secondNeedsNoBarracks && m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_BARRACKS), KINDOFMASK_NONE) == 0)) {
 			return;
 		}
 		// GeneralsX @feature ClaudeCode 26/12/2026 From AI_RULES_OPENING_SUPPLIES the second may go to a near pile on our
@@ -3728,8 +3725,7 @@ void AIPlayer::update()
 			       o->getTeam() ? o->getTeam()->getName().str() : "-", m_strategy ? m_strategy : "-");
 		}
 	}
-	// Every 5 seconds: units waiting in a factory's queue behind the one in training, paid for already (Janis: money
-	// locked in queues is money not spent where it is needed).
+	// Every 5 seconds: units paid for but waiting in a queue.
 	if (TheGlobalData->m_aiTrace && TheGameLogic->getFrame() % (5 * LOGICFRAMES_PER_SECOND) == 0)
 	{
 		Int idleFactories = 0;
@@ -3740,7 +3736,6 @@ void AIPlayer::update()
 			const ProductionUpdateInterface *pu = o->getProductionUpdateInterface();
 			if (!pu || o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
 				continue;
-			// Factories training nothing while the money is there: the cost of queueing less.
 			if (pu->getProductionCount() == 0 && (o->isKindOf(KINDOF_FS_BARRACKS) || o->isKindOf(KINDOF_FS_WARFACTORY) ||
 			    o->isKindOf(KINDOF_FS_AIRFIELD) || o->isKindOf(KINDOF_COMMANDCENTER)))
 			{
@@ -3761,8 +3756,7 @@ void AIPlayer::update()
 				printf("GX_QUEUE %u %d %s %d %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), o->getTemplate()->getName().str(),
 				       waiting, waitingCost);
 		}
-		// Why factories stand idle with money in the bank: what is held back, the team timer, the orders waiting and the
-		// teams refused for money (their cheapest price) in the last 5 seconds.
+		// Why factories stand idle with money in the bank.
 		if (idleFactories && m_player->getMoney()->countMoney() >= 1000)
 		{
 			Int teams = 0, waitingOrders = 0;
@@ -3773,21 +3767,20 @@ void AIPlayer::update()
 					if (w->isWaitingToBuild())
 					{
 						++waitingOrders;
-						// What a waiting order lacks: a factory free for it, any factory for it, or the money.
 						if (w->m_thing && TheGameLogic->getFrame() % (15 * LOGICFRAMES_PER_SECOND) == 0)
-							printf("GX_WAIT_ORDER %u %d %s %d %d %d %d %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(),
-							       w->m_thing->getName().str(), w->m_thing->calcCostToBuild(m_player), int(findFactory(w->m_thing, FALSE) != nullptr),
-							       int(findFactory(w->m_thing, TRUE) != nullptr), int(it.cur()->m_priorityBuild), int(trainsBesideIncomeHold(w->m_thing)));
+							printf("GX_WAIT_ORDER %u %d %s %d %d %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(),
+							       w->m_thing->getName().str(), w->m_thing->calcCostToBuild(m_player), int(it.cur()->m_priorityBuild),
+							       int(trainsBesideIncomeHold(w->m_thing)));
 					}
 			}
 			printf("GX_IDLE_WHY %u %d %d %u %u %d %d %d %d %d %d %d %d %d %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), idleFactories,
-			       m_player->getMoney()->countMoney(), spendableCash(), m_winnersIncomeHold, m_claimHold, m_stealHold, m_incomeHold,
+			       m_player->getMoney()->countMoney(), spendableCash(), m_winnersIncomeHold, m_claimHold, m_stolenPlantHold, m_incomeHold,
 			       int(m_readyToBuildTeam), m_teamTimer / LOGICFRAMES_PER_SECOND, teams, waitingOrders, m_traceTeamPoor, m_traceTeamPoorCost);
 		}
 		m_traceTeamPoor = 0;
 		m_traceTeamPoorCost = 0;
 	}
-	// Every second of the opening: builders with nothing to do.
+	// Idle builders in the opening.
 	if (TheGlobalData->m_aiTrace && TheGameLogic->getFrame() < 180u * LOGICFRAMES_PER_SECOND && TheGameLogic->getFrame() % LOGICFRAMES_PER_SECOND == 0)
 		for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
 			if (o->getControllingPlayer() == m_player && o->isKindOf(KINDOF_DOZER) && !o->isEffectivelyDead() && o->getAI() && o->getAI()->isIdle() &&
@@ -3989,7 +3982,7 @@ void AIPlayer::update()
 		doTechnicalSafety();
 		doAirStrikes();
 		buyUpgradesThatPay();
-		fillIdleFactories();
+		trainInIdleFactories();
 		if (m_player->getSide().startsWith("GLA"))
 		{
 			doScudTunnels();
@@ -4314,7 +4307,7 @@ void AIPlayer::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 23;
+	XferVersion currentVersion = 24;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -4710,6 +4703,40 @@ void AIPlayer::xfer( Xfer *xfer )
 			xfer->xferUnsignedInt(&strike.deadline);
 		}
 		xfer->xferUnsignedInt(&m_onlineLayoutFrame);
+	}
+	if (version >= 24)
+	{
+		xfer->xferObjectID(&m_forwardTunnel);
+		xfer->xferObjectID(&m_forwardWorker);
+		xfer->xferObjectID(&m_unrecruitableDigger);
+		xfer->xferCoord3D(&m_forwardSpot);
+		xfer->xferUnsignedInt(&m_forwardGiveUp);
+		xfer->xferUnsignedInt(&m_forwardNext);
+		xfer->xferInt(&m_forwardPrice);
+		xfer->xferInt(&m_earlyHijackers);
+		xfer->xferUnsignedInt(&m_scoutsJoinedRushAt);
+		AsciiString oilCapturer = m_oilCapturerType ? m_oilCapturerType->getName() : AsciiString::TheEmptyString;
+		xfer->xferAsciiString(&oilCapturer);
+		if (xfer->getXferMode() == XFER_LOAD)
+			m_oilCapturerType = oilCapturer.isEmpty() ? nullptr : TheThingFactory->findTemplate(oilCapturer);
+		UnsignedShort pulledBack = UnsignedShort(m_pulledBack.size());
+		xfer->xferUnsignedShort(&pulledBack);
+		if (xfer->getXferMode() == XFER_LOAD)
+			for (UnsignedShort i = 0; i < pulledBack; ++i)
+			{
+				ObjectID unit = INVALID_ID;
+				Coord3D to{};
+				xfer->xferObjectID(&unit);
+				xfer->xferCoord3D(&to);
+				m_pulledBack[unit] = to;
+			}
+		else
+			for (auto &move : m_pulledBack)
+			{
+				ObjectID unit = move.first;
+				xfer->xferObjectID(&unit);
+				xfer->xferCoord3D(&move.second);
+			}
 	}
 }
 

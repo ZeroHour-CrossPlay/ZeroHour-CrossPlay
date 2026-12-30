@@ -611,7 +611,7 @@ Bool AIPlayer::rearSpot(Real behind, Real side, Coord3D *spot) const
 	return TRUE;
 }
 
-// No armed enemy at the base; for USA's Rush AI from AI_RULES_RUSH_STRATEGY_CENTER, none stronger than our units there.
+// No armed enemy at the base; for USA's Rush AI none stronger than our units there.
 Bool AIPlayer::baseQuietToSave() const
 {
 	const Real range = max(300.0f, 1.5f * m_baseRadius);
@@ -632,8 +632,7 @@ Bool AIPlayer::investInSecondaryIncome(Int *hold)
 		(armyCoversKnownEnemies() || (defendsAgainstComputers() && TheGameLogic->getFrame() >= 120u * LOGICFRAMES_PER_SECOND &&
 		                              !defenseBelowShare()));
 	m_winnersIncomeHold = 0;
-	// From AI_RULES_RUSH_TECH_BUILDING the Rush AI saves for its tech building whatever the armies: against Hard its
-	// army was behind in most games, and it never saved.
+	// The Rush AI saves for its tech building even when its army is behind.
 	const Bool rushTech = TheGameLogic->followsAIRules(AI_RULES_RUSH_TECH_BUILDING) && isRushAI();
 	m_winnersHeldBuilding = TheGameLogic->followsAIRules(AI_RULES_INCOME_LIKE_WINNERS) && m_baseCenterSet &&
 		!TheGameLogic->isInSinglePlayerGame() &&
@@ -694,8 +693,7 @@ Bool AIPlayer::investInSecondaryIncome(Int *hold)
 		m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_SUPPLY_DROPZONE), KINDOFMASK_NONE);
 	const UnsignedInt cash = m_player->getMoney()->countMoney();
 	const Int elapsed = static_cast<Int>(minute - firstIncomeMinute);
-	// From AI_RULES_IDLE_FACTORY_UNITS a bank of $12k or more sets no limit (Janis: more money is more units): one more
-	// income building, and two more hackers, per $4k.
+	// A rich bank lifts the limit: one more income building per $4k.
 	const Bool uncapped = TheGameLogic->followsAIRules(AI_RULES_IDLE_FACTORY_UNITS) && isMaverickAI() && cash >= 12000;
 	const Int surplus = uncapped ? Int(cash / 4000) : (cash >= 12000 ? 3 : (cash >= 6500 ? 1 : 0));
 	Int target = adaptive ? min(uncapped ? 1000 : 14, 1 + elapsed / 2 + surplus + (TheGameLogic->isNoRushActive() ? elapsed / 3 : 0))
@@ -712,7 +710,7 @@ Bool AIPlayer::investInSecondaryIncome(Int *hold)
 	const Bool runningLow = steady && left < 10000;
 	if (runningLow)
 	{
-		target = min(14, target + (left == 0 ? 2 : 1));
+		target = min(uncapped ? 1000 : 14, target + (left == 0 ? 2 : 1));
 		reserve = 0;
 	}
 	const ThingTemplate *savingFor = nullptr;

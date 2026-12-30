@@ -46,17 +46,17 @@ const Real SUPPLY_GAP_USA = 30.0f;
 const Real SUPPLY_GAP_GLA_CLOSER = 15.0f;	// AI_RULES_GLA_STASH_CLOSER
 }
 
-// GeneralsX @feature ClaudeCode 26/12/2026 Janis: see AI_RULES_CLAIM_SUPPLIES. People who beat EA's Hard AI put
-// their second supply center down at minute 1.9 (most of them, at the nearest pile just outside the base), a third at
-// 3.3 to 3.5 and a fourth at 5.5 to 6.5, on every side (medians of 544 winners). Only a center with supplies left
-// counts, so a drained one is replaced. While one is due, a pile is free and a builder stands, its price stays in the
-// bank for a minute at most, and not while the enemy is in the base. Every three seconds, beside the tactics.
 Bool AIPlayer::opensWithNearPile() const
 {
 	return TheGameLogic->followsAIRules(AI_RULES_OPENING_SUPPLIES) && isMaverickAI() &&
 	    (!isRushAI() || TheGameLogic->followsAIRules(AI_RULES_RUSH_SECOND_SUPPLY));
 }
 
+// GeneralsX @feature ClaudeCode 26/12/2026 Janis: see AI_RULES_CLAIM_SUPPLIES. People who beat EA's Hard AI put
+// their second supply center down at minute 1.9 (most of them, at the nearest pile just outside the base), a third at
+// 3.3 to 3.5 and a fourth at 5.5 to 6.5, on every side (medians of 544 winners). Only a center with supplies left
+// counts, so a drained one is replaced. While one is due, a pile is free and a builder stands, its price stays in the
+// bank for a minute at most, and not while the enemy is in the base. Every three seconds, beside the tactics.
 void AIPlayer::claimSupplies(UnsignedInt cash)
 {
 	const UnsignedInt now = TheGameLogic->getFrame();
@@ -64,26 +64,23 @@ void AIPlayer::claimSupplies(UnsignedInt cash)
 	if (!TheGameLogic->followsAIRules(AI_RULES_CLAIM_SUPPLIES) || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame() ||
 	    m_wingRole == WingPocket || TheGameLogic->isNoRushEconomyPhase() || !m_baseCenterSet || secondSupplyWaits())
 		return;
-	// From AI_RULES_RUSH_SECOND_SUPPLY the Rush AI keeps a pile's price in the bank only once the center is planned,
-	// until a dozer puts it down (Janis: the starting money pays for it), and a pile up to 1200 from the base counts as
-	// near: at 1000 one at 1002 waited until minute 3.
-	const Bool keepsPrice = !isRushAI() || !TheGameLogic->followsAIRules(AI_RULES_RUSH_SECOND_SUPPLY);
-	const Real nearRange = keepsPrice ? 1000.0f : 1200.0f;
+	// The Rush AI holds the price only once the center is planned.
+	const Bool savesBeforePlanning = !isRushAI() || !TheGameLogic->followsAIRules(AI_RULES_RUSH_SECOND_SUPPLY);
+	const Real nearRange = savesBeforePlanning ? 1000.0f : 1200.0f;
 	const UnsignedInt second = now / LOGICFRAMES_PER_SECOND;
 	Int wanted = second >= 360 ? 4 : (second >= 210 ? 3 : (second >= 114 ? 2 : 1));
-	// From AI_RULES_RUSH_TECH_BUILDING China's Rush AI puts its third down at minute 5, as top players' China rushes did
-	// (5.4; USA and GLA at 3.9).
+	// China's top rushers take their third at minute 5.
 	if (wanted == 3 && second < 300 && isRushAI() && TheGameLogic->followsAIRules(AI_RULES_RUSH_TECH_BUILDING) &&
 	    m_player->getSide().startsWith("China"))
 		wanted = 2;
-	// From AI_RULES_RUSH_STRATEGY_CENTER USA's Rush AI puts its third down after the Strategy Center.
-	if (wanted > 2 && TheGameLogic->followsAIRules(AI_RULES_RUSH_STRATEGY_CENTER) && m_player->getSide().startsWith("America") &&
+	// USA's Rush AI puts its third down after the Strategy Center.
+	if (wanted > 2 && isRushAI() && TheGameLogic->followsAIRules(AI_RULES_RUSH_STRATEGY_CENTER) && m_player->getSide().startsWith("America") &&
 	    second < 420)
 	{
-		Bool standing = FALSE;
-		for (Object *o = TheGameLogic->getFirstObject(); o && !standing; o = o->getNextObject())
-			standing = o->getControllingPlayer() == m_player && !o->isEffectivelyDead() && o->isKindOf(KINDOF_FS_STRATEGY_CENTER);
-		if (!standing)
+		Bool hasStrategyCenter = FALSE;
+		for (Object *o = TheGameLogic->getFirstObject(); o && !hasStrategyCenter; o = o->getNextObject())
+			hasStrategyCenter = o->getControllingPlayer() == m_player && !o->isEffectivelyDead() && o->isKindOf(KINDOF_FS_STRATEGY_CENTER);
+		if (!hasStrategyCenter)
 			wanted = 2;
 	}
 	// From AI_RULES_OPENING_SUPPLIES a near pile on our own half is claimed from second 30, so its price is in the bank
@@ -96,10 +93,9 @@ void AIPlayer::claimSupplies(UnsignedInt cash)
 		    shareTowardEnemy(*nearPile->getPosition()) <= 0.4f;
 		if (nearOwnPile)
 			wanted = 2;
-		if (!keepsPrice && !hasPlannedSupplyCenter() && m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_SUPPLY_CENTER), KINDOFMASK_NONE) > 0)
+		if (!savesBeforePlanning && !hasPlannedSupplyCenter() && m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_SUPPLY_CENTER), KINDOFMASK_NONE) > 0)
 			m_rushNearPile = nearOwnPile ? 1 : 0;
-		// From AI_RULES_RUSH_SECOND_SUPPLY the Rush AI's opening has often planned the second already: its price is kept
-		// too, or the USA Rush AI spent it on units within the minute and the center came at minute 3.
+		// A second center planned by the opening keeps its price too.
 		if (isRushAI() && hasPlannedSupplyCenter() && TheGameLogic->followsAIRules(AI_RULES_RUSH_SECOND_SUPPLY))
 			wanted = 2;
 	}
@@ -162,7 +158,7 @@ void AIPlayer::claimSupplies(UnsignedInt cash)
 	// From AI_RULES_OPENING_SUPPLIES a planned center keeps its price in the bank until it stands: the money otherwise
 	// went into units while the builder waited at home for it, and the center never came.
 	Bool keepForPlanned = planned && opensWithNearPile();
-	// From AI_RULES_HELD_MONEY_BUILDS only a site the builders would go to holds money.
+	// Only a site the builders would go to holds money.
 	if (keepForPlanned && TheGameLogic->followsAIRules(AI_RULES_HELD_MONEY_BUILDS))
 	{
 		Bool buildable = FALSE;
@@ -208,7 +204,7 @@ void AIPlayer::claimSupplies(UnsignedInt cash)
 		m_claimDueLevel = wanted;
 		m_claimDueSince = now;
 	}
-	if (keepForPlanned || (keepsPrice && now < m_claimDueSince + 60u * LOGICFRAMES_PER_SECOND))
+	if (keepForPlanned || (savesBeforePlanning && now < m_claimDueSince + 60u * LOGICFRAMES_PER_SECOND))
 	{
 		m_claimHold = Int(cost);
 		if (TheGlobalData->m_aiTrace && (now / (LOGICFRAMES_PER_SECOND / 2)) % 30 == 1)
@@ -260,7 +256,7 @@ Bool AIPlayer::holdExtraFactory(const ThingTemplate *plan)
 	    !isMaverickAI() || isRushAI() || TheGameLogic->isInSinglePlayerGame() || m_wingRole == WingPocket ||
 	    TheGameLogic->getFrame() >= 360u * LOGICFRAMES_PER_SECOND || m_player->getMoney()->countMoney() >= 15000)
 		return FALSE;
-	if (wantsEarlyArmsDealers())
+	if (buildsTwoArmsDealersEarly())
 		return FALSE;
 	Int factories = 0, centers = 0;
 	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())

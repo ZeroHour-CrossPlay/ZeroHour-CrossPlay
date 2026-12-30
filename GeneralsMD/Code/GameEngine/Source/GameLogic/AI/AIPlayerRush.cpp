@@ -113,17 +113,7 @@ Bool AIPlayer::airRaidHoldsBuilding(const ThingTemplate *plan) const
 	return TRUE;
 }
 
-// From AI_RULES_RUSH_SECOND_SUPPLY the USA and China Rush AI open as top players do: power, two supply buildings, the
-// War Factory, then the Barracks. The first War Factory waits (until second 75 at most) for the second supply building
-// to be put down, or planned with its price kept, where a near pile was found: put down right after the power plant,
-// it left too little for the second, which came at minute 1.8 to 3.3. The first Barracks waits (until minute 3 at most)
-// for the War Factory and any planned supply building: from an earlier Barracks, infantry spent the factory's price
-// while both dozers built supply buildings, and the USA factory came at minute 3.
-// From AI_RULES_SECOND_SUPPLY_FIRST (Janis): while the first builder puts up the Power Plant, the second drives to the pile
-// of the second supply building, so it builds there the moment the power is up instead of walking then; the first
-// builder takes the first supply building after the Power Plant. The piles are the ones the opening picks: the best,
-// then the scripts' choice for the second (the best holding $10,000, within 1600) or the best in our base. With one
-// pile only the second builder waits at that one.
+// The second builder drives to the second supply pile while the Power Plant goes up.
 void AIPlayer::preWalkSecondSupply()
 {
 	if (!TheGameLogic->followsAIRules(AI_RULES_SECOND_SUPPLY_FIRST) || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame() ||
@@ -135,7 +125,7 @@ void AIPlayer::preWalkSecondSupply()
 		if (o->getControllingPlayer() == m_player && !o->isEffectivelyDead() && o->isKindOf(KINDOF_FS_POWER) && o->isKindOf(KINDOF_STRUCTURE))
 		{
 			if (!o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
-				return;	// the power is up: the build list takes over
+				return;
 			powerBuilding = TRUE;
 		}
 	if (!powerBuilding)
@@ -149,12 +139,12 @@ void AIPlayer::preWalkSecondSupply()
 	if (!idle)
 		return;
 	const Object *first = findSupplyCenter(1000, FALSE);
-	// The scripts put the second supply building at the best pile holding $10,000 or more.
-	const Bool alone = secondSupplyWaits();	// the second comes behind the War Factory
-	const Object *second = first && !alone ? findSupplyCenter(10000, FALSE, first) : nullptr;
+	// The scripts' choice for the second: the best pile holding $10,000.
+	const Bool secondWaits = secondSupplyWaits();
+	const Object *second = first && !secondWaits ? findSupplyCenter(10000, FALSE, first) : nullptr;
 	if (second && wingDist(*second->getPosition(), m_baseCenter) > sqr(1600.0f))
 		second = nullptr;
-	if (first && !second && !alone)
+	if (first && !second && !secondWaits)
 		second = findSupplyCenter(1000, TRUE, first);
 	const Object *pile = second ? second : first;
 	if (!pile)
@@ -178,7 +168,7 @@ Bool AIPlayer::opensWithBarracks() const
 		return FALSE;
 	if (side.startsWith("America") || side == "ChinaInfantryGeneral")
 		return TRUE;
-	countHomeSupplies();
+	surveyHomeResources();
 	return m_homeDerricks > 0 && (side != "ChinaTankGeneral" || m_homeSupplies <= 1);
 }
 
@@ -193,11 +183,11 @@ Bool AIPlayer::secondSupplyWaits() const
 {
 	if (!factoryComesNext())
 		return FALSE;
-	countHomeSupplies();
+	surveyHomeResources();
 	return m_homeSupplies >= 0 && m_homeSupplies <= 1;
 }
 
-Bool AIPlayer::openingHolds(const ThingTemplate *plan) const
+Bool AIPlayer::openingHoldsBuilding(const ThingTemplate *plan) const
 {
 	const UnsignedInt now = TheGameLogic->getFrame();
 	if (!plan || !isRushAI() || m_airRaidOpening || !TheGameLogic->followsAIRules(AI_RULES_RUSH_SECOND_SUPPLY) ||
@@ -364,7 +354,6 @@ void AIPlayer::doRushOpening()
 	if (!airMirror && (!helixOpening || airfields > 0 || now >= 80u*second))
 		queueRushStructure(KINDOF_FS_WARFACTORY, rushWarFactoryLimit());
 	// The Nuke tank rush pays for its second War Factory with a second Supply Center by the first.
-	// From AI_RULES_RUSH_SECOND_SUPPLY it goes to a near pile of our own instead (claimSupplies).
 	if (nuclearTankRush() && supplies == 1 && !hasPlannedSupplyCenter() && !TheGameLogic->followsAIRules(AI_RULES_RUSH_SECOND_SUPPLY) &&
 	    m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_WARFACTORY), KINDOFMASK_NONE) > 0 &&
 	    m_player->getMoney()->countMoney() >= 1500)

@@ -344,7 +344,6 @@ const ThingTemplate *AIPlayer::winnersBuildingDue()
 	// The opening (Barracks, supplies, the War Factory) is left as it is.
 	if (!TheGameLogic->followsAIRules(AI_RULES_INCOME_LIKE_WINNERS) || TheGameLogic->getFrame() < 120u * LOGICFRAMES_PER_SECOND)
 		return nullptr;
-	// From AI_RULES_RUSH_TECH_BUILDING the Rush AI's Strategy Center, Propaganda Center or Palace from minute 6.75.
 	if (isRushAI())
 		return rushTechBuildingDue();
 	// Only against computers, as the money kept for income.
@@ -383,15 +382,14 @@ const ThingTemplate *AIPlayer::winnersBuildingDue()
 	return first;
 }
 
-// GeneralsX @feature ClaudeCode 29/12/2026 See AI_RULES_RUSH_TECH_BUILDING: the Rush AI's tech building from minute
-// 6.75, so it stands at about 7.5 as the top players' did, while none stands and a builder of ours can put it down.
+// The Rush AI's tech building, while none stands and a builder can put it down.
 const ThingTemplate *AIPlayer::rushTechBuildingDue()
 {
 	if (!TheGameLogic->followsAIRules(AI_RULES_RUSH_TECH_BUILDING) || !isRushAI() || TheGameLogic->isInSinglePlayerGame() ||
 	    TheGameLogic->getFrame() < 240u * LOGICFRAMES_PER_SECOND)
 		return nullptr;
 	const AsciiString &side = m_player->getSide();
-	// See AI_RULES_RUSH_STRATEGY_CENTER: USA's from minute 4 with 3 Humvees out and no supply center being saved for.
+	// See AI_RULES_RUSH_STRATEGY_CENTER.
 	UnsignedInt since = 405;
 	if (side.startsWith("America") && TheGameLogic->followsAIRules(AI_RULES_RUSH_STRATEGY_CENTER))
 	{
