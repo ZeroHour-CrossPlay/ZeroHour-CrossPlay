@@ -183,6 +183,11 @@ python scripts/qa/release_check.py --exe <folder of the new build>/GeneralsXZH.e
 ```
 It checks No Rush, the bases at the start, that a match plays the same twice, saving and continuing a network match, and old replays (`scripts/qa/bench/recorded` must always match). A new feature of the match belongs there.
 
+A version tag builds a draft release. Scan its Windows zip with Microsoft Defender on a PC, as README promises, and only publish a clean one:
+```bash
+gh release edit <version> --draft=false --latest
+```
+
 ### Smoke test
 ```bash
 ./scripts/qa/smoke/docker-smoke-test-zh.sh linux64-deploy

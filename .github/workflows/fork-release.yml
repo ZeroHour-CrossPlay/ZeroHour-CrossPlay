@@ -82,7 +82,7 @@ jobs:
           path: dist
           skip-decompress: true
 
-      - name: Verify and publish release
+      - name: Verify and draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -125,12 +125,7 @@ jobs:
               --title "ZeroHour CrossPlay ${release_tag%%-*}" --notes-file .github/fork-release-notes.md
           fi
           gh release upload "$release_tag" "$macos" "$windows" "$linux" "$android" --clobber
-          prerelease=false
-          [[ $release_tag == *-preview* || $release_tag == *-rc* ]] && prerelease=true
-          newest=$({ gh release list --exclude-drafts --exclude-pre-releases --limit 100 --json tagName --jq '.[].tagName'; echo "$release_tag"; } | sort -V | tail -1)
-          latest=false
-          [[ $prerelease == false && $newest == "$release_tag" ]] && latest=true
-          gh release edit "$release_tag" --draft=false --prerelease=$prerelease --latest=$latest
+          echo "The draft is ready: scan the Windows download, then publish it (AGENTS.md)." >> "$GITHUB_STEP_SUMMARY"
 
   # Without the libraries from an earlier build the iPhone app takes much longer than the others, so it follows later.
   ios-release:
