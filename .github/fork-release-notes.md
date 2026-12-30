@@ -6,6 +6,12 @@ Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/
 
 - No Rush also stops Hijackers, Saboteurs and car bombs. Before, a Hijacker could steal vehicles in a protected base.
 - AI soldiers on their way to an oil derrick no longer turn back again and again to attack occupied buildings.
+- The Maverick and Rush AI learned more from the best online players:
+  - With every army, they take the oil derricks at their base in the first minutes, and leave the ones at a teammate's base to them.
+  - Their factories no longer stand idle while there is money in the bank, and the second supply building comes earlier.
+  - With GLA, a worker walks ahead early and digs a tunnel on the way to the enemy, and another one protects their own supplies.
+  - Their Hijackers hunt enemy Dozers early. A stolen Dozer builds a Power Plant right away.
+  - The Rush AI opens faster, attacks with its whole army and builds a Strategy Center, Propaganda Center or Palace.
 - Online: after changing the map, a start position selected before could leave you without a Command Center.
 - Switching to a smaller map removes the AI players that no longer fit. Human players stay.
 - Online: adding or switching AI players no longer shows the previous selection again for a moment.
