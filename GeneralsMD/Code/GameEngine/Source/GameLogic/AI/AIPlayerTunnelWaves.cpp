@@ -444,7 +444,8 @@ Bool AIPlayer::sendThroughTunnel(Object *unit, const Coord3D &dest)
 		return FALSE;
 	Object *forward = TheGameLogic->findObjectByID(m_forwardTunnel);
 	TunnelTracker *network = m_player->getTunnelSystem();
-	if (!usableTunnel(forward, m_player) || !network || !network->isValidContainerFor(unit, TRUE) || unit->isKindOf(KINDOF_DOZER))
+	if (!usableTunnel(forward, m_player) || !network || !network->isValidContainerFor(unit, TRUE) || unit->isKindOf(KINDOF_DOZER) ||
+	    isTakingOil(unit))
 		return FALSE;
 	const Coord3D &pos = *unit->getPosition();
 	if (wingDist(pos, dest) < sqr(sqrtf(wingDist(*forward->getPosition(), dest)) + 1200.0f))

@@ -304,7 +304,7 @@ protected:
 	void computeCenterAndRadiusOfBase(Coord3D *center, Real *radius);
 	Object *findFactory(const ThingTemplate *thing, Bool busyOK); ///< Find a factory to build a unit.  If force is true, may return a busy factory.
 	Object *findMaverickUnitFactory(const ThingTemplate *thing);
-	const ThingTemplate *cheapestCapturerTemplate();
+	const ThingTemplate *cheapestCapturerTemplate(Bool evenIfBusy = FALSE);
 	Bool queueMaverickDefaultTeamUnit(const ThingTemplate *tmpl, Bool isScout = TRUE, Int count = 1, Bool extendRaidBatch = FALSE);
 	void queueUnits();						///< Check the team build list, & queue up units at any idle factories.
 	void checkForSupplyCenter( BuildListInfo *info, Object *bldg);
@@ -393,12 +393,24 @@ protected:
 	void raidFromTunnel(const Object *front, const ThingTemplate *tunnelType);
 	Bool playsOil() const;
 	Bool isOnOwnSide(const Coord3D &pos) const;
+public:
+	Bool isTeammatesOil(const Object *derrick) const;
+protected:
+	Bool isHomeOil(const Object *derrick) const;
+	Bool sendsRebelsForOil() const;
+	Bool isTakingOil(const Object *unit) const;
+	Int oilRebelsMissing() const;
+	Bool waitsForOilRebels() const;
 	void captureOil();
 	Bool isOilCapturer(ObjectID id) const;
 	void digOilTunnels();
 	static constexpr Int maxOilCapturers = 4;
 	ObjectID m_oilCapturers[maxOilCapturers] = {};
 	UnsignedInt m_oilRecruited = 0;
+	Bool m_oilRebelsFirst = FALSE;	///< not saved: the Barracks takes no other infantry yet (AI_RULES_REBELS_FOR_OIL)
+	Bool m_oilOpen = FALSE;	///< not saved: a derrick on our side is still to be taken
+	Bool m_oilBatch = FALSE;	///< not saved: both Rebels go into the queue at once
+	Int m_oilHold = 0;	///< not saved: price of the capture research, kept until it is ordered (AI_RULES_REBELS_FOR_OIL)
 	Coord3D m_sneakFront{};
 	UnsignedInt m_sneakWave = 0;
 	UnsignedInt m_tunnelUseSeen = 0;

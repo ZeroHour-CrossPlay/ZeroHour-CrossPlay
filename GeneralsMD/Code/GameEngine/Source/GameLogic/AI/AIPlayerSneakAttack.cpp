@@ -316,7 +316,7 @@ void AIPlayer::prepareSneakAttack()
 				hasWorker |= o->isKindOf(KINDOF_DOZER);
 				continue;
 			}
-			if (!o->getAI()->isIdle() || !isInOwnBase(o->getPosition()) || !tunnels->isValidContainerFor(o, FALSE) ||
+			if (!o->getAI()->isIdle() || !isInOwnBase(o->getPosition()) || !tunnels->isValidContainerFor(o, FALSE) || isTakingOil(o) ||
 			    (TheGameLogic->followsAIRules(AI_RULES_BOUND_UNITS) && maverickIsBound(o)))
 				continue;
 			if (o->isKindOf(KINDOF_DOZER))

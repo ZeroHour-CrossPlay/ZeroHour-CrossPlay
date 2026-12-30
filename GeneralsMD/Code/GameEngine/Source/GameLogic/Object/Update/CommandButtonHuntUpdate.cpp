@@ -323,6 +323,10 @@ Object* CommandButtonHuntUpdate::scanClosestTarget()
 				if (me->getRelationship(other) == ALLIES) {
 					continue; // It's not polite to capture allies buildings.
 				}
+				// GeneralsX @feature ClaudeCode 29/12/2026 Nor the derricks at a teammate's base.
+				if (me->getControllingPlayer() && me->getControllingPlayer()->leavesToTeammate(other)) {
+					continue;
+				}
 			}
 			if( TheActionManager->canDoSpecialPowerAtObject( me, other, CMD_FROM_AI, spTemplate, 0 ) )
 			{

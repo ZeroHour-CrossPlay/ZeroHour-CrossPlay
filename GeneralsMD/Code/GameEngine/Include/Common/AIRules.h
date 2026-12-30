@@ -612,5 +612,16 @@ enum AIRules
 	// enemies show up. The AI now digs one there once it has the money, from the Barracks on, and a second one at another
 	// stash from minute 3.
 	AI_RULES_SUPPLY_TUNNELS,
-	AI_RULES_CURRENT = AI_RULES_SUPPLY_TUNNELS
+	// GeneralsX @feature ClaudeCode 29/12/2026 Janis: derricks at a teammate's base are theirs. Our capturers went for any free
+	// derrick on our side of the map: on Defcon teammates took 70 of the 124 derricks at our GLA players' bases, which
+	// is $1000 at once and $1000 a minute each for a player with one supply pile. Until minute 5 they are left alone, then
+	// taken if still free. Online, 32 of 33 GLA players sent someone to their own first one, half of them by minute 2.6.
+	AI_RULES_TEAMMATES_OIL,
+	// GeneralsX @feature ClaudeCode 29/12/2026 Janis: GLA's Barracks trains a Rebel for each of the two derricks at its base,
+	// then researches capturing while they walk, then trains rocket soldiers. The research came first: it kept the Barracks
+	// busy for 30 s, then rocket soldiers went first, and the first Rebel came at minute 1.9, the second at 2.6
+	// (online on Defcon: 1.1 and 1.6). The scripts sent Rebels to a refinery far out, and our own tunnels and the base's
+	// defense called others away while they were capturing; now they stay, in every army.
+	AI_RULES_REBELS_FOR_OIL,
+	AI_RULES_CURRENT = AI_RULES_REBELS_FOR_OIL
 };

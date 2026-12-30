@@ -106,7 +106,7 @@ Bool AIPlayer::queueMaverickDefaultTeamUnit( const ThingTemplate *tmpl, Bool isS
 		return FALSE;
 	Object *factory = findMaverickUnitFactory( tmpl );
 	const Int wanted = max(count, 1);
-	if (queuesOneUnit())
+	if (queuesOneUnit() && !m_oilBatch)
 		count = min(count, 1);
 	if (!factory && extendRaidBatch && count>0)
 	{

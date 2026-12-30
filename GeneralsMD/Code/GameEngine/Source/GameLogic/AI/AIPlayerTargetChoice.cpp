@@ -277,7 +277,7 @@ void AIPlayer::defendBuildings()
 			    !unit->isAbleToAttack() || maverickIsBound(unit) || !unit->getAI())
 				continue;
 			const ObjectID id = unit->getID();
-			if (id == m_capturerID || id == m_hijackerID || id == m_scoutID[0] || id == m_scoutID[1] || isIncomeRaider(id))
+			if (id == m_capturerID || id == m_hijackerID || id == m_scoutID[0] || id == m_scoutID[1] || isIncomeRaider(id) || isTakingOil(unit))
 				continue;
 			const BodyModuleInterface *body = unit->getBodyModule();
 			const Real worth = Real(max(100, unit->getTemplate()->friend_getBuildCost())) *

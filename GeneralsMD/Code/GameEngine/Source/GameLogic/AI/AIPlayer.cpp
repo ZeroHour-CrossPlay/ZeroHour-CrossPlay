@@ -1888,7 +1888,7 @@ Bool AIPlayer::isPossibleToBuildTeam( TeamPrototype *proto, Bool requireIdleFact
 		}
 	}
 	cost *= TheAI->getAiData()->m_teamResourcesToBuild;
-	if (m_player->getMoney()->countMoney() < cost || ((m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stealHold > 0 || m_tunnelHold > 0) && spendableCash() < cost))	{
+	if (m_player->getMoney()->countMoney() < cost || ((m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stealHold > 0 || m_tunnelHold > 0 || m_oilHold > 0) && spendableCash() < cost))	{
 		notEnoughMoney = true;
 		++m_traceTeamPoor;
 		if (m_traceTeamPoorCost == 0 || Int(cost) < m_traceTeamPoorCost)
@@ -2364,6 +2364,8 @@ Bool AIPlayer::buildUpgrade(const AsciiString &upgrade)
 		TheScriptEngine->AppendDebugMessage( msg, false);
 		return FALSE;
 	}
+	if (upgrade == "Upgrade_InfantryCaptureBuilding" && waitsForOilRebels())
+		return FALSE;
 	// See if it is in progress.
 	if (m_player->hasUpgradeInProduction(curUpgrade)) {
 		AsciiString msg = TheNameKeyGenerator->keyToName(m_player->getPlayerNameKey());

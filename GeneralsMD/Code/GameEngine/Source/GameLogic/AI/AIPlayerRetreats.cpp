@@ -286,7 +286,7 @@ void AIPlayer::doRetreats()
 	}
 }
 
-const ThingTemplate *AIPlayer::cheapestCapturerTemplate()
+const ThingTemplate *AIPlayer::cheapestCapturerTemplate(Bool evenIfBusy)
 {
 	if( TheControlBar == nullptr )
 		return nullptr;
@@ -316,7 +316,7 @@ const ThingTemplate *AIPlayer::cheapestCapturerTemplate()
 				break;
 			}
 		}
-		if( canCapture && findMaverickUnitFactory( t ) != nullptr )
+		if( canCapture && (findMaverickUnitFactory( t ) != nullptr || (evenIfBusy && findFactory( t, TRUE ) != nullptr)) )
 		{
 			best = t;
 			bestCost = cost;

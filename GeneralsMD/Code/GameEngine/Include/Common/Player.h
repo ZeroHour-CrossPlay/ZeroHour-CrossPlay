@@ -457,6 +457,7 @@ public:
 
 	/// Is this player a cooperative Maverick Army AI player?
 	Bool isMaverickAIPlayer() const;
+	Bool leavesToTeammate(const Object *derrick) const;	///< an oil derrick at a teammate's base
 
 	/// May this player's AI use the original AI's cheats (script bonus money, building where units stand)?
 	Bool allowsAICheats() const;

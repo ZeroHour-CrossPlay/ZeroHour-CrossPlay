@@ -5847,6 +5847,19 @@ void ScriptActions::doTeamUseCommandButtonOnNearestKindof( const AsciiString& te
 	theGroup->groupDoCommandButtonAtObject(commandButton, obj, CMD_FROM_SCRIPT);
 }
 
+// GeneralsX @feature ClaudeCode 29/12/2026 A Maverick player's scripts leave the derricks at a teammate's base to them.
+class PartitionFilterNotTeammatesOil : public PartitionFilter
+{
+public:
+	PartitionFilterNotTeammatesOil(const Player *player) : m_player(player) {}
+	virtual Bool allow(Object *other) override { return !m_player || !m_player->leavesToTeammate(other); }
+#if defined(RTS_DEBUG)
+	virtual const char *debugGetName() override { return "PartitionFilterNotTeammatesOil"; }
+#endif
+private:
+	const Player *m_player;
+};
+
 //-------------------------------------------------------------------------------------------------
 /** doTeamUseCommandButtonOnNearestBuilding */
 //-------------------------------------------------------------------------------------------------
@@ -5884,6 +5897,7 @@ void ScriptActions::doTeamUseCommandButtonOnNearestBuilding( const AsciiString& 
 	PartitionFilterAcceptByKindOf f2(MAKE_KINDOF_MASK(KINDOF_STRUCTURE), KINDOFMASK_NONE);
 	PartitionFilterValidCommandButtonTarget f3(srcObj, commandButton, true, CMD_FROM_SCRIPT);
 	PartitionFilterSameMapStatus filterMapStatus(srcObj);
+	PartitionFilterNotTeammatesOil notTeammatesOil(team->getControllingPlayer());
 
 	Coord3D pos;
 	theGroup->getCenter(&pos);
@@ -5893,6 +5907,7 @@ void ScriptActions::doTeamUseCommandButtonOnNearestBuilding( const AsciiString& 
 		&f2,
 		&f3,
 		&filterMapStatus,
+		&notTeammatesOil,
 		nullptr
 	};
 	Object *obj = ThePartitionManager->getClosestObject(&pos, REALLY_FAR, FROM_CENTER_2D, filters);
@@ -5942,6 +5957,7 @@ void ScriptActions::doTeamUseCommandButtonOnNearestBuildingClass( const AsciiStr
 	PartitionFilterAcceptByKindOf f3(MAKE_KINDOF_MASK(kindofBit), KINDOFMASK_NONE);
 	PartitionFilterValidCommandButtonTarget f4(srcObj, commandButton, true, CMD_FROM_SCRIPT);
 	PartitionFilterSameMapStatus filterMapStatus(srcObj);
+	PartitionFilterNotTeammatesOil notTeammatesOil(team->getControllingPlayer());
 
 	Coord3D pos;
 	theGroup->getCenter(&pos);
@@ -5952,6 +5968,7 @@ void ScriptActions::doTeamUseCommandButtonOnNearestBuildingClass( const AsciiStr
 		&f3,
 		&f4,
 		&filterMapStatus,
+		&notTeammatesOil,
 		nullptr
 	};
 	Object *obj = ThePartitionManager->getClosestObject(&pos, REALLY_FAR, FROM_CENTER_2D, filters);
@@ -6006,11 +6023,13 @@ void ScriptActions::doTeamUseCommandButtonOnNearestObjectType( const AsciiString
 		PartitionFilterThing f2(thingTemplate, true);
 		PartitionFilterValidCommandButtonTarget f3(srcObj, commandButton, true, CMD_FROM_SCRIPT);
 		PartitionFilterSameMapStatus filterMapStatus(srcObj);
+		PartitionFilterNotTeammatesOil notTeammatesOil(team->getControllingPlayer());
 		PartitionFilter *filters[] = {
 			&f1,
 			&f2,
 			&f3,
 			&filterMapStatus,
+			&notTeammatesOil,
 			nullptr
 		};
 
@@ -6031,6 +6050,7 @@ void ScriptActions::doTeamUseCommandButtonOnNearestObjectType( const AsciiString
 			PartitionFilterPlayerAffiliation f1(team->getControllingPlayer(), ALLOW_ENEMIES | ALLOW_NEUTRAL, true);
 			PartitionFilterValidCommandButtonTarget f3(srcObj, commandButton, true, CMD_FROM_SCRIPT);
 			PartitionFilterSameMapStatus f4(srcObj);
+			PartitionFilterNotTeammatesOil notTeammatesOil(team->getControllingPlayer());
 
 			Coord3D pos;
 			theGroup->getCenter(&pos);
@@ -6049,6 +6069,7 @@ void ScriptActions::doTeamUseCommandButtonOnNearestObjectType( const AsciiString
 						&f2,
 						&f3,
 						&f4,
+						&notTeammatesOil,
 						nullptr
 					};
 

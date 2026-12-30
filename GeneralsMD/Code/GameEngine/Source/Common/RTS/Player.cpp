@@ -1184,6 +1184,11 @@ Bool Player::isSkirmishAIPlayer()
 	return m_ai ? m_ai->isSkirmishAI() : false;
 }
 
+Bool Player::leavesToTeammate(const Object *derrick) const
+{
+	return m_ai && m_ai->isMaverickAI() && m_ai->isTeammatesOil(derrick);
+}
+
 Bool Player::isMaverickAIPlayer() const
 {
 	return m_ai ? m_ai->isMaverickAI() : false;

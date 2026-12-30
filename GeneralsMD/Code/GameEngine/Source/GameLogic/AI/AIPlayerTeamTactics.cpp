@@ -245,7 +245,7 @@ void AIPlayer::commandTeams(const TacticsScan &scan)
 							    o->isKindOf(KINDOF_IMMUNE_TO_CAPTURE) || m_player->getRelationship(o->getTeam()) == ALLIES ||
 							    !maverickKnowsAbout(o, me) || TheGameLogic->isNoRushProtected(o, m_player)) continue;
 							const Real d = wingDist(*pos, *o->getPosition());
-							if (d >= nearest) continue;
+							if (d >= nearest || isTeammatesOil(o)) continue;
 							if (!captureTargetClaimed(o, unit, m_player)) { tech = o; nearest = d; }
 						}
 						if (tech) victim = tech;
