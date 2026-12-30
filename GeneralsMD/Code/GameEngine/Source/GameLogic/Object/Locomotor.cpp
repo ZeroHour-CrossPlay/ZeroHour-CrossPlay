@@ -1402,8 +1402,10 @@ void Locomotor::moveTowardsPositionWheels(Object* obj, PhysicsBehavior *physics,
 
 	Real actualSpeed = physics->getForwardSpeed2D();
 	Bool do3pointTurn = false;
+	const Bool steersInReverse = m_template->m_canMoveBackward && obj->getAI() && obj->getAI()->isReversing();
 #if 1
-	if (actualSpeed==0.0f) {
+	// Braking hardly ever ends at exactly 0.
+	if (actualSpeed==0.0f || (steersInReverse && actualSpeed < 0.1f*maxSpeed)) {
 		setFlag(MOVING_BACKWARDS, false);
 		if (m_template->m_canMoveBackward && WWMath::Fabs(relAngle) > PI/2) {
 			setFlag(MOVING_BACKWARDS, true );
@@ -1418,6 +1420,8 @@ void Locomotor::moveTowardsPositionWheels(Object* obj, PhysicsBehavior *physics,
 		} else {
 			moveBackwards = true;
 			setFlag(DOING_THREE_POINT_TURN, onPathDistToGoal>5*obj->getGeometryInfo().getMajorRadius());
+			if (steersInReverse)
+				setFlag(DOING_THREE_POINT_TURN, false);
 			do3pointTurn = getFlag(DOING_THREE_POINT_TURN);
 			if (!do3pointTurn) {
 				desiredAngle = stdAngleDiff(desiredAngle, PI);
@@ -1437,6 +1441,8 @@ void Locomotor::moveTowardsPositionWheels(Object* obj, PhysicsBehavior *physics,
 	}
 
 	Real goalSpeed = desiredSpeed;
+	if (steersInReverse && !moveBackwards && WWMath::Fabs(relAngle) > PI/2)
+		goalSpeed = 0.0f;	// it can only reverse from a standstill
 	if (moveBackwards) {
 		actualSpeed = -actualSpeed;
 	}

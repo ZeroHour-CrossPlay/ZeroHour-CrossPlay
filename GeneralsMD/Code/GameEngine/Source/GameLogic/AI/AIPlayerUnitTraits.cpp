@@ -335,20 +335,36 @@ Bool MaverickAI::maverickIsMobileHealer( const Object *obj )
 	return d != nullptr && d->m_radius > 0.0f;
 }
 
+static std::vector<const AutoHealBehavior *> autoHealModules( const Object *obj )
+{
+	static const NameKeyType key_AutoHealBehavior = NAMEKEY( "AutoHealBehavior" );
+	std::vector<const AutoHealBehavior *> found;
+	for( BehaviorModule **m = obj->getBehaviorModules(); *m; ++m )
+		if( (*m)->getModuleNameKey() == key_AutoHealBehavior )
+			found.push_back( (const AutoHealBehavior *)*m );
+	return found;
+}
+
+static Bool healsKindOf( const AutoHealBehaviorModuleData *d, const Object *unit )
+{
+	return unit->isAnyKindOf( d->m_kindOf ) && !unit->isAnyKindOf( d->m_forbiddenKindOf );
+}
+
 Bool MaverickAI::maverickCanAutoHealUnit( const Object *healer, const Object *unit )
 {
 	if( healer == nullptr || unit == nullptr )
 		return FALSE;
-	static const NameKeyType key_AutoHealBehavior = NAMEKEY( "AutoHealBehavior" );
-	const AutoHealBehavior *ahb = (const AutoHealBehavior *)healer->findUpdateModule( key_AutoHealBehavior );
-	if( ahb == nullptr || !ahb->isHealActive() )
-		return FALSE;
-	const AutoHealBehaviorModuleData *d = ahb->getHealModuleData();
-	if( d == nullptr || d->m_radius <= 0.0f )
-		return FALSE;
-	if( d->m_skipSelfForHealing && healer == unit )
-		return FALSE;
-	return unit->isAnyKindOf( d->m_kindOf ) && !unit->isAnyKindOf( d->m_forbiddenKindOf );
+	// @bugfix TigerWare 30/12/2026 An ambulance heals infantry with its first module and vehicles with its second.
+	const Bool everyModule = TheGameLogic->followsAIRules( AI_RULES_FIELD_REPAIRS );
+	for( const AutoHealBehavior *heal : autoHealModules( healer ) )
+	{
+		const AutoHealBehaviorModuleData *d = heal->getHealModuleData();
+		if( heal->isHealActive() && d->m_radius > 0.0f && !(d->m_skipSelfForHealing && healer == unit) && healsKindOf( d, unit ) )
+			return TRUE;
+		if( !everyModule )
+			break;
+	}
+	return FALSE;
 }
 
 Bool MaverickAI::maverickTemplateHasPropagandaBehavior( const ThingTemplate *tmpl )

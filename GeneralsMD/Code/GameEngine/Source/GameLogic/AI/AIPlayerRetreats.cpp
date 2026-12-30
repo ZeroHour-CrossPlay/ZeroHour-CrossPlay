@@ -203,6 +203,8 @@ void AIPlayer::doRetreats()
 					}
 					if( nearSafeHealer )
 					{
+						if( dockForRepairs( unit ) )
+							continue;
 						if( ai->isMoving() )
 							ai->aiIdle( CMD_FROM_AI );
 						continue;
@@ -237,6 +239,9 @@ void AIPlayer::doRetreats()
 							continue;
 
 						const Real d = sqr( hub->getPosition()->x - pos->x ) + sqr( hub->getPosition()->y - pos->y );
+						// An ambulance farther off drives on with the Humvees at the front.
+						if( TheGameLogic->followsAIRules( AI_RULES_FIELD_REPAIRS ) && unit->isKindOf( KINDOF_VEHICLE ) && maverickIsMobileHealer( hub ) && d > sqr( 400.0f ) )
+							continue;
 						if( mine && hub->isKindOf( KINDOF_STRUCTURE ) && hub->getContain() && hub->getContain()->isTunnelContain() &&
 							hub->getContain()->isValidContainerFor( unit, TRUE ) )
 						{
@@ -284,6 +289,23 @@ void AIPlayer::doRetreats()
 			}
 		}
 	}
+}
+
+// Parked beside the War Factory nothing is repaired: a vehicle has to dock.
+Bool AIPlayer::dockForRepairs(Object *unit) const
+{
+	if (!TheGameLogic->followsAIRules(AI_RULES_FIELD_REPAIRS) || TheGameLogic->isInSinglePlayerGame() || !unit->isKindOf(KINDOF_VEHICLE))
+		return FALSE;
+	AIUpdateInterface *ai = unit->getAI();
+	if (ai->isSteered() || ai->getAIStateType() == AI_DOCK)
+		return TRUE;
+	Object *depot = repairDepotNear(unit, 200.0f);
+	if (!depot)
+		return FALSE;
+	ai->aiGetRepaired(depot, CMD_FROM_AI);
+	if (TheGlobalData->m_aiTrace)
+		printf("GX_REPAIR_DOCK %u %d %d %s\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), int(unit->getID()), unit->getTemplate()->getName().str());
+	return TRUE;
 }
 
 const ThingTemplate *AIPlayer::cheapestCapturerTemplate(Bool evenIfBusy)

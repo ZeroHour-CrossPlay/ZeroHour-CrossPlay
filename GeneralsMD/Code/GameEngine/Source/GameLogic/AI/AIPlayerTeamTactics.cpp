@@ -546,7 +546,7 @@ void AIPlayer::commandTeams(const TacticsScan &scan)
 					m_strategy = "Assembling attack";
 					continue;
 				}
-				if (isRushAI() && isCombatTransport && rushKiteTransport(unit, m_player, m_influence))
+				if (isRushAI() && isCombatTransport && !TheGameLogic->followsAIRules(AI_RULES_COMBAT_TRANSPORTS) && rushKiteTransport(unit, m_player, m_influence))
 					continue;
 
 				const Real range = maverickAttackRange( unit );

@@ -31,6 +31,7 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/Xfer.h"
+#include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/RepairDockUpdate.h"
@@ -108,7 +109,8 @@ Bool RepairDockUpdate::action( Object *docker, Object *drone )
 	// to this docked object each frame so that it is fully healed after the correct amount
 	// of time has passed
 	//
-	if( m_lastRepair == 0 )
+	// The previous vehicle may have left half repaired.
+	if( m_lastRepair == 0 || (m_lastRepair != docker->getID() && TheGameLogic->followsAIRules( AI_RULES_FIELD_REPAIRS )) )
 	{
 
 		// save ID of this docker as the last docker

@@ -3968,6 +3968,7 @@ void AIPlayer::update()
 		doUnitAbilities();
 		doLotusMissions();
 		doHitAndRun();
+		doCombatTransports();
 		manEmptyVehicles();
 		doForeignTech();
 		trainHijacker();

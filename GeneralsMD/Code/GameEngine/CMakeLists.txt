@@ -860,6 +860,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/AIPlayerTeamTactics.cpp
     Source/GameLogic/AI/AIPlayerTunnelNetwork.cpp
     Source/GameLogic/AI/AIPlayerUnitAbilities.cpp
+    Source/GameLogic/AI/AIPlayerCombatTransports.cpp
     Source/GameLogic/AI/AIPlayerHitAndRun.cpp
     Source/GameLogic/AI/AIPlayerSafeRoutes.cpp
     Source/GameLogic/AI/AIPlayerTechnicalRaids.cpp

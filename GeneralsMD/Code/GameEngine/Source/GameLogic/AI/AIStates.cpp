@@ -2109,7 +2109,7 @@ StateReturnType AIMoveToState::update()
 	UnsignedInt adjustment = ai->getMoodMatrixActionAdjustment(MM_Action_Move);
 	const Player *owner = getMachineOwner()->getControllingPlayer();
 	const Bool pulledBack = owner && owner->getComputerController() && owner->getComputerController()->isPulledBack(getMachineOwner()->getID());
-	if (m_isMoveTo && (adjustment & MAA_Action_To_AttackMove) && !pulledBack)
+	if (m_isMoveTo && (adjustment & MAA_Action_To_AttackMove) && !pulledBack && !ai->isSteered())
 		ai->aiAttackMoveToPosition(&m_goalPosition, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
 
 	// if we have a goal object, move to it, as it may have moved

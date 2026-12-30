@@ -511,5 +511,9 @@ enum AIRules
 	AI_RULES_RUSH_BARRACKS_FIRST,
 	// @feature TigerWare 30/12/2026 The USA Rush AI saves for the Strategy Center from minute 4 with 3 Humvees, before its third supply center.
 	AI_RULES_RUSH_STRATEGY_CENTER,
-	AI_RULES_CURRENT = AI_RULES_RUSH_STRATEGY_CENTER
+	// @feature TigerWare 30/12/2026 Humvees stay out of the reach of slower enemies while their passengers fire: they back off in reverse.
+	AI_RULES_COMBAT_TRANSPORTS,
+	// @feature TigerWare 30/12/2026 Ambulances drive with the Humvees and heal them there; hurt vehicles without one dock at the War Factory.
+	AI_RULES_FIELD_REPAIRS,
+	AI_RULES_CURRENT = AI_RULES_FIELD_REPAIRS
 };

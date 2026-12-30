@@ -12,6 +12,7 @@ Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/
   - With GLA, a worker walks ahead early and digs a tunnel on the way to the enemy, and another one protects their own supplies.
   - Their Hijackers hunt enemy Dozers early. A stolen Dozer builds a Power Plant right away.
   - The Rush AI opens faster, attacks with its whole army and builds a Strategy Center, Propaganda Center or Palace.
+  - Humvees stay out of range of slower enemies while the soldiers inside keep firing. Ambulances drive along and heal them, so they go home for repairs less often.
 - Replays recorded with 1.6.22 or 1.6.23 play back as they were played again. Since 1.6.24, their AI players did other things than in the match.
 - Online: after changing the map, a start position selected before could leave you without a Command Center.
 - Switching to a smaller map removes the AI players that no longer fit. Human players stay.

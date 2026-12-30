@@ -525,7 +525,10 @@ void AIUpdateInterface::requestPath( Coord3D *destination, Bool isFinalGoal )
 	m_requestedVictimID = INVALID_ID;
 	m_isApproachPath = FALSE;
 	m_isSafePath = FALSE;
-	if (canComputeQuickPath()) {
+	const Bool steersStraight = m_steersStraight && isSteered() && getStateMachine()->getCurrentStateID() == AI_MOVE_TO;
+	if (steersStraight)
+		m_waitingForPath = FALSE;
+	if (canComputeQuickPath() || steersStraight) {
 		computeQuickPath(destination);
 		return;
 	}
@@ -2715,6 +2718,29 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 
 	if (!isAllowedToRespondToAiCommands(parms))
 		return;
+	if (isSteered() && parms->m_cmdSource != CMD_FROM_PLAYER)
+		switch (parms->m_cmd)
+		{
+			case AICMD_MOVE_TO_POSITION:
+			case AICMD_MOVE_TO_OBJECT:
+			case AICMD_TIGHTEN_TO_POSITION:
+			case AICMD_GUARD_POSITION:
+			case AICMD_IDLE:
+			case AICMD_FOLLOW_WAYPOINT_PATH:
+			case AICMD_FOLLOW_WAYPOINT_PATH_AS_TEAM:
+			case AICMD_ATTACK_OBJECT:
+			case AICMD_FORCE_ATTACK_OBJECT:
+			case AICMD_ATTACK_TEAM:
+			case AICMD_ATTACK_POSITION:
+			case AICMD_ATTACKMOVE_TO_POSITION:
+			case AICMD_ATTACKFOLLOW_WAYPOINT_PATH:
+			case AICMD_ATTACKFOLLOW_WAYPOINT_PATH_AS_TEAM:
+			case AICMD_HUNT:
+			case AICMD_GUARD_RETALIATE:
+				return;
+			default:
+				break;
+		}
 	if (Player *owner = getObject()->getControllingPlayer())
 		if (AIPlayer *computer = owner->getComputerController())
 			computer->endPullBack(getObject()->getID(), *parms);
@@ -2982,6 +3008,60 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 	}
 }
 
+
+//-------------------------------------------------------------------------------------------------
+Bool AIUpdateInterface::isSteered() const
+{
+	if (TheGameLogic->getFrame() >= m_steeredUntil)
+		return FALSE;
+	const Object *obj = getObject();	// may have been captured or lost its driver meanwhile
+	return obj->getControllingPlayer() && obj->getControllingPlayer()->getPlayerIndex() == m_steeredBy && !obj->isDisabledByType(DISABLED_UNMANNED);
+}
+
+void AIUpdateInterface::steer(UnsignedInt until)
+{
+	m_steeredUntil = until;
+	m_steeredBy = getObject()->getControllingPlayer()->getPlayerIndex();
+	m_steersInReverse = FALSE;
+	m_steersStraight = FALSE;
+}
+
+// Ends what the unit was doing: a move given on top of an attack is only a detour from it.
+void AIUpdateInterface::steerTo(const Coord3D &to, Bool reverses, Bool straight, UnsignedInt until)
+{
+	const Coord3D *goal = getGoalPosition();
+	const Bool sameWay = isSteered() && m_steersStraight == straight && m_steersInReverse == reverses && getStateMachine()->getCurrentStateID() == AI_MOVE_TO && goal &&
+	    sqr(goal->x - to.x) + sqr(goal->y - to.y) < sqr(30.0f);
+	steer(until);
+	m_steersInReverse = reverses;
+	m_steersStraight = straight;
+	if (sameWay || !getObject()->isMobile())
+		return;
+	getStateMachine()->clear();
+	setGoalPositionClipped(&to, CMD_FROM_AI);
+	m_blockedFrames = 0;
+	m_isBlocked = FALSE;
+	m_isBlockedAndStuck = FALSE;
+	setLastCommandSource(CMD_FROM_AI);
+	getStateMachine()->setState(AI_MOVE_TO);
+}
+
+void AIUpdateInterface::steerToRepairs(Object *depot, UnsignedInt until)
+{
+	steer(until);
+	if (getStateMachine()->getCurrentStateID() != AI_DOCK)
+		aiGetRepaired(depot, CMD_FROM_AI);
+}
+
+void AIUpdateInterface::steerStop(UnsignedInt until)
+{
+	steer(until);
+	if (getStateMachine()->getCurrentStateID() == AI_IDLE)
+		return;
+	getStateMachine()->clear();
+	getStateMachine()->setState(AI_IDLE);
+	setLastCommandSource(CMD_FROM_AI);
+}
 
 //-------------------------------------------------------------------------------------------------
 // AI Command Interface implementation for AIUpdateInterface

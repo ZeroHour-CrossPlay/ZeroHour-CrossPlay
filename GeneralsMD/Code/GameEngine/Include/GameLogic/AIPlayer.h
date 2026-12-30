@@ -37,6 +37,7 @@ enum { INVALID_SKILLSET_SELECTION = -1 };
 #include <map>
 
 struct AICommandParms;
+struct NearbyEnemy;
 class BuildListInfo;
 class SpecialPowerModuleInterface;
 class ThingTemplate;
@@ -209,6 +210,7 @@ public:
 	Bool spareSentryDrone(const ThingTemplate *unit) const;
 	// AI_RULES_OPENING_SUPPLIES applies: a Maverick AI, the Rush AI too from AI_RULES_RUSH_SECOND_SUPPLY.
 	Bool opensWithNearPile() const;
+	Bool dockForRepairs(Object *unit) const;
 	void pullBack(Object *unit, const Coord3D &to);
 	std::map<ObjectID, Coord3D> m_pulledBack;	///< where to, until their next command
 	Bool workerCapReached(const ThingTemplate *worker) const;	///< opening worker limit (AI_RULES_WORKER_CAP)
@@ -334,6 +336,11 @@ protected:
 	const ThingTemplate *tunnelTemplateOf(const Object *worker) const;
 	void digAllyTunnels();
 	void doHitAndRun();
+	void doCombatTransports();
+	void steerCombatTransport(Object *transport, const std::vector<NearbyEnemy> &seenEnemies, const std::vector<Object *> &ambulances, UnsignedInt until);
+	Object *repairDepotNear(const Object *vehicle, Real distance) const;
+	void steerAmbulances(const std::vector<Object *> &transports, const std::vector<Object *> &ambulances, const std::vector<NearbyEnemy> &enemies, UnsignedInt until);
+	void trainAmbulance(size_t transports, size_t ambulances);
 	void doScudTunnels();
 	void digScudTunnel();
 	void walkScudWorker();

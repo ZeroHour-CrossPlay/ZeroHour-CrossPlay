@@ -427,6 +427,12 @@ public:
 	Bool isAircraftThatAdjustsDestination() const;  ///< True if is aircraft that doesn't stack destinations (missles for example do stack destinations.)
 	Real getCurLocomotorSpeed() const;
 	Real getLocomotorDistanceToGoal();
+	// @feature TigerWare 30/12/2026 A computer player drives this unit by hand until the given frame; other computer move and attack orders are ignored.
+	void steerTo(const Coord3D &to, Bool reverses, Bool straight, UnsignedInt until);
+	void steerStop(UnsignedInt until);
+	void steerToRepairs(Object *depot, UnsignedInt until);
+	Bool isSteered() const;
+	Bool isReversing() const { return m_steersInReverse && isSteered(); }
 	const Locomotor *getCurLocomotor() const {return m_curLocomotor;}
 	Locomotor *getCurLocomotor() { return m_curLocomotor; }
 	LocomotorSetType getCurLocomotorSetType() const { return m_curLocomotorSet; }
@@ -793,6 +799,11 @@ private:
 	Bool				m_movementComplete;					///< True if we finished an AIInternalMoveToState.
 	Bool				m_isMoving;									///< True if we are in an AIInternalMoveToState.
 	Bool				m_isBlocked;
+	void				steer(UnsignedInt until);
+	Bool				m_steersInReverse = FALSE;
+	Bool				m_steersStraight = FALSE;
+	UnsignedInt	m_steeredUntil = 0;	///< not saved: a few frames at most
+	Int					m_steeredBy = -1;		///< player index
 	Bool				m_isBlockedAndStuck;				///< True if we are stuck & need to recompute path.
 	Bool				m_upgradedLocomotors;
 	Bool				m_canPathThroughUnits;			///< Can path through units.
