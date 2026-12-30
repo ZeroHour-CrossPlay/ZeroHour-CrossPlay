@@ -84,6 +84,14 @@ RepairDockUpdate::~RepairDockUpdate()
 
 }
 
+void RepairDockUpdate::onDockReached( Object *docker )
+{
+	DockUpdate::onDockReached( docker );
+	// The previous repair may have been broken off.
+	if( TheGameLogic->followsAIRules( AI_RULES_FIELD_REPAIRS ) )
+		m_lastRepair = INVALID_ID;
+}
+
 // ------------------------------------------------------------------------------------------------
 /** Do the action while docked
 	* Return TRUE to continue the docking process
@@ -109,8 +117,7 @@ Bool RepairDockUpdate::action( Object *docker, Object *drone )
 	// to this docked object each frame so that it is fully healed after the correct amount
 	// of time has passed
 	//
-	// The previous vehicle may have left half repaired.
-	if( m_lastRepair == 0 || (m_lastRepair != docker->getID() && TheGameLogic->followsAIRules( AI_RULES_FIELD_REPAIRS )) )
+	if( m_lastRepair == 0 )
 	{
 
 		// save ID of this docker as the last docker

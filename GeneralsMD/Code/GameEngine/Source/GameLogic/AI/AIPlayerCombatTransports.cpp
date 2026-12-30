@@ -101,7 +101,7 @@ Bool mayDriveTo(const Object *vehicle, const Coord3D &to)
 }
 
 // Until it is outside, another order would leave it standing in the building.
-Bool leavesBuilding(const Object *vehicle)
+Bool isExitingOrDocking(const Object *vehicle)
 {
 	const auto state = vehicle->getAI()->getAIStateType();
 	return state == AI_FOLLOW_EXITPRODUCTION_PATH || state == AI_DOCK;
@@ -325,7 +325,7 @@ void AIPlayer::steerAmbulances(const std::vector<Object *> &transports, const st
 		Object *depot = healthShare(ambulance) < AMBULANCE_REPAIR_HEALTH || ai->getAIStateType() == AI_DOCK ? repairDepotNear(ambulance, DEPOT_SEARCH) : nullptr;
 		if (depot)
 			ai->steerToRepairs(depot, until);
-		if (depot || leavesBuilding(ambulance))
+		if (depot || isExitingOrDocking(ambulance))
 			continue;
 		const Object *escorted = nullptr;
 		Real mostNeed = 0.0f;
@@ -409,13 +409,13 @@ void AIPlayer::steerCombatTransport(Object *transport, const std::vector<NearbyE
 	const Bool hurt = fieldRepairs && health < HURT_HEALTH;
 	const Coord3D *ambulancePos = nullptr;
 	for (const Object *a : ambulances)
-		if (fieldRepairs && health < REPAIRED_HEALTH && maverickCanAutoHealUnit(a, transport) && wingDist(*a->getPosition(), pos) < (ambulancePos ? wingDist(*ambulancePos, pos) : sqr(AMBULANCE_SEARCH)))
+		if (fieldRepairs && health < REPAIRED_HEALTH && !isExitingOrDocking(transport) && maverickCanAutoHealUnit(a, transport) && wingDist(*a->getPosition(), pos) < (ambulancePos ? wingDist(*ambulancePos, pos) : sqr(AMBULANCE_SEARCH)))
 			ambulancePos = a->getPosition();
 	// Below the damaged mark it loses half its speed. Without an ambulance it goes to be repaired until it is whole.
 	Object *depot = nullptr;
 	if (fieldRepairs && !ambulancePos && (health < TheGlobalData->m_unitDamagedThresh || (health < REPAIRED_HEALTH && ai->getAIStateType() == AI_DOCK)))
 		depot = repairDepotNear(transport, DEPOT_SEARCH);
-	if (fieldRepairs && !depot && !ambulancePos && leavesBuilding(transport))
+	if (fieldRepairs && !depot && isExitingOrDocking(transport))
 		return;
 
 	std::vector<NearbyEnemy> enemies;
@@ -436,7 +436,7 @@ void AIPlayer::steerCombatTransport(Object *transport, const std::vector<NearbyE
 	if (deepestInReach < -CALM_GAP)
 	{
 		// A lightly hurt one does not break off a fight for the ambulance.
-		if (!hurt && (deepestInAnyReach >= -CALM_GAP || recentlyHit(transport)))
+		if (!hurt && !depot && (deepestInAnyReach >= -CALM_GAP || recentlyHit(transport)))
 			return;
 		if (depot)
 			ai->steerToRepairs(depot, until);
@@ -462,6 +462,11 @@ void AIPlayer::steerCombatTransport(Object *transport, const std::vector<NearbyE
 	}
 
 	const Real standing = planner.maneuverCost(FALSE, FALSE, 0.0f);
+	if (depot && planner.danger <= 0.0f && wingDist(pos, *repairSpot) < sqr(150.0f))
+	{
+		ai->steerToRepairs(depot, until);
+		return;
+	}
 	Real bestCost = standing + planner.corneredPenalty(pos);
 	Coord3D goal = pos;
 	Bool drives = FALSE, reverses = FALSE;
