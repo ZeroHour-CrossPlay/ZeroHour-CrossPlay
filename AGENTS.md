@@ -181,7 +181,7 @@ The original game files are not on GitHub, so play the rest on a PC that has the
 ```bash
 python scripts/qa/release_check.py --exe <folder of the new build>/GeneralsXZH.exe --released-exe <folder of the last release>/GeneralsXZH.exe --asset-path <Zero Hour folder> --out <empty folder>
 ```
-It checks No Rush, the bases at the start, that a match plays the same twice, saving and continuing a network match, and old replays. A new feature of the match belongs there.
+It checks No Rush, the bases at the start, that a match plays the same twice, saving and continuing a network match, and old replays (`scripts/qa/bench/recorded` must always match). A new feature of the match belongs there.
 
 ### Smoke test
 ```bash

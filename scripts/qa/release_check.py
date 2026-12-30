@@ -8,6 +8,7 @@ bases     Both players get their base, even if one selected a start spot that th
 repeat    The same match of six computers, played twice, goes the same way.
 save      Two players on a LAN save their match. The host continues it with a guest who doesn't have the save,
           and both PCs compute the same.
+recorded  The matches in bench/recorded play back as recorded, whatever the last release did with them.
 replays   The newest recorded match of each version plays back as recorded. Some old ones don't in the last release
           either: with --released-exe only a match that got worse fails.
 
@@ -28,6 +29,7 @@ from run_ai_suite import run_case, synthetic
 from run_ai_1v1 import completion, expected_frame
 
 HERE = Path(__file__).resolve().parent
+RECORDED = HERE / "bench/recorded"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 SAVE = "releasecheck.sav"
 MAP = "maps/tournament desert/tournament desert.map"
@@ -172,6 +174,15 @@ class Check:
         problem = self.lan_match("continue", SAVE, 1200, "new-guest")
         return f"continued match: {problem}" if problem else None
 
+    def recorded(self):
+        replays = sorted(RECORDED.glob("*.rep"))
+        if not replays:
+            return f"no matches in {RECORDED}"
+        differ = [replay.stem for replay in replays
+                  if not run_case(self.exe, self.assets, replay, self.out / f"recorded-{replay.stem}", False, self.timeout,
+                                  True, self.env("user"))["complete"]]
+        return f"{', '.join(differ)} differ from the recording" if differ else None
+
     def replays(self):
         names = newest_per_version(path.name for path in self.replay_dir.glob("*.rep")) if self.replay_dir else []
         if not names:
@@ -192,7 +203,8 @@ class Check:
         return f"{len(worse)} of {len(names)} differ from the recording" if worse else None
 
 
-CHECKS = {"no-rush": Check.no_rush, "bases": Check.bases, "repeat": Check.repeat, "save": Check.save, "replays": Check.replays}
+CHECKS = {"no-rush": Check.no_rush, "bases": Check.bases, "repeat": Check.repeat, "save": Check.save,
+          "recorded": Check.recorded, "replays": Check.replays}
 
 
 def main():
