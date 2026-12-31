@@ -341,6 +341,14 @@ protected:
 	void digAllyTunnels();
 	void doHitAndRun();
 	void doCombatTransports();
+	// @feature TigerWare 31/12/2026 Orders a player could give, see AI_RULES_HUMVEES_PLAYER_ORDERS.
+	struct TransportOrder { Object *vehicle; Coord3D way; Bool moves; Object *target; Object *depot; Int clicks; };
+	void giveTransportOrders();
+	std::vector<TransportOrder> m_transportOrders;	///< not saved: wanted now, most urgent first
+	void orderTransport(Object *vehicle, const Coord3D *to, Object *target, UnsignedInt until);
+	void orderTransportRepairs(Object *vehicle, Object *depot, UnsignedInt until);
+	std::map<ObjectID, UnsignedInt> m_transportOrdered;	///< not saved: when each was given its last order
+	Int m_transportOrdersLeft = 0;	///< not saved
 	void steerCombatTransport(Object *transport, const std::vector<NearbyEnemy> &seenEnemies, const std::vector<Object *> &ambulances, UnsignedInt until);
 	Object *repairDepotNear(const Object *vehicle, Real distance) const;
 	void steerAmbulances(const std::vector<Object *> &transports, const std::vector<Object *> &ambulances, const std::vector<NearbyEnemy> &enemies, UnsignedInt until);
@@ -849,6 +857,13 @@ protected:
 	void protectWorkers();
 	void garrisonInfantry();
 	void crewTransports();
+	Int finishedBarracks() const;
+	Int crewStyle() const;
+	Bool wantsSecondBarracks() const;
+	void fetchCrew(Object *car);
+	const Object *factoryPartner(const ThingTemplate *plan) const;
+	void placeBesidePartner(const ThingTemplate *plan, const Object *dozer, Coord3D *pos, Real *angle);
+	void rallyAtBarracks();
 	void leaveCivilianBuildings();
 	enum { MAX_GARRISON_STAYS = 24 };
 	struct GarrisonStay { ObjectID unit = INVALID_ID; UnsignedInt since = 0; };
@@ -867,6 +882,8 @@ protected:
 	Int m_garrisonRefusedNext = 0;
 	Coord3D m_scoutLookout[MAX_PLAYER_COUNT] = {};	///< not saved: where a scout turned back from an enemy start's defenses
 	Bool m_scoutLookoutSet[MAX_PLAYER_COUNT] = {};
+	std::map<ObjectID, UnsignedInt> m_crewWaits;	///< not saved: Humvees at home and since when they wait for rocket soldiers
+	Int m_crewlessRides = 0;	///< not saved: Humvees at home with fewer than two rocket soldiers
 	UnsignedInt m_crewOrdered = 0;	///< not saved: when the last Humvee passenger was ordered
 	const ThingTemplate *m_crewTraineeType = nullptr;	///< not saved: what was ordered for a Humvee
 	ObjectID m_crewTraineeFloor = INVALID_ID;	///< not saved: units from this id on can be that trainee

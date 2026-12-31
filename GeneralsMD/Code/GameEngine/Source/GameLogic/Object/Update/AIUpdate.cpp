@@ -3077,6 +3077,12 @@ void AIUpdateInterface::steerToRepairs(Object *depot, UnsignedInt until)
 		aiGetRepaired(depot, CMD_FROM_AI);
 }
 
+void AIUpdateInterface::keepForPlayerOrders(UnsignedInt until)
+{
+	AIRecord::Act act(AIRecord::DID_KEEP_FOR_PLAYER_ORDERS, getObject(), until);
+	steer(isSteered() && m_steeredUntil > until ? m_steeredUntil : until);
+}
+
 void AIUpdateInterface::steerStop(UnsignedInt until)
 {
 	AIRecord::Act act(AIRecord::DID_STEER_STOP, getObject(), until);

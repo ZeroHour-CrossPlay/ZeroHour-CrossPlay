@@ -23,16 +23,23 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 #include "MaverickAI.h"
+#include "GameLogic/Module/BattlePlanUpdate.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/ContainModule.h"
 
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Scripts.h"
+#include "GameNetwork/NetworkInterface.h"
 
 using namespace MaverickAI;
 
 namespace
 {
+const UnsignedInt CREW_WAIT = 45 * LOGICFRAMES_PER_SECOND;
+
+// The second Barracks comes with Search and Destroy, or only after the first Supply Drop Zone, and brings four rocket soldiers.
+enum CrewStyle { CREW_TWO_ROCKETS, CREW_THREE_ROCKETS, CREW_SECOND_BARRACKS, CREW_SECOND_BARRACKS_LATER, CREW_STYLE_COUNT };
+
 // Rocket soldiers: infantry with a missile against vehicles (Missile Defender, Tank Hunter, RPG trooper). The
 // PreferredAgainst field is rarely filled in for them.
 Bool isRocketInfantry(const ThingTemplate *t)
@@ -397,7 +404,82 @@ void AIPlayer::garrisonInfantry()
 	}
 }
 
-// From AI_RULES_HUMVEE_CREWS: small transports the passengers fire from (Humvee) take two rocket soldiers while they
+Bool MaverickAI::ridesInHumvees(const ThingTemplate *infantry)
+{
+	return isRocketInfantry(infantry) || isSniperInfantry(infantry);
+}
+
+// It waits for its crew, and picks it up: by the nearest soldier walking to it, or where the next one is trained.
+void AIPlayer::fetchCrew(Object *car)
+{
+	const UnsignedInt now = TheGameLogic->getFrame();
+	AIUpdateInterface *ai = car->getAI();
+	ai->keepForPlayerOrders(now + 2 * LOGICFRAMES_PER_SECOND + 1);
+	const auto lastOrder = m_transportOrdered.find(car->getID());
+	if (lastOrder != m_transportOrdered.end() && now - lastOrder->second < 3u * LOGICFRAMES_PER_SECOND)
+		return;	// it is in a fight
+	const Coord3D pos = *car->getPosition();
+	const Object *soldier = nullptr;
+	for (Object *unit = TheGameLogic->getFirstObject(); unit; unit = unit->getNextObject())
+		if (unit->getControllingPlayer() == m_player && unit->isKindOf(KINDOF_INFANTRY) && !unit->isContained() && !unit->isEffectivelyDead() &&
+		    unit->getAI() && unit->getAI()->getAIStateType() == AI_ENTER && unit->getAI()->getEnterTarget() == car &&
+		    (!soldier || wingDist(*unit->getPosition(), pos) < wingDist(*soldier->getPosition(), pos)))
+			soldier = unit;
+	const Object *meet = soldier ? soldier : m_crewTraineeType ? findFactory(m_crewTraineeType, true) : nullptr;
+	if (!meet)
+		return;
+	const Real way = sqrtf(wingDist(*meet->getPosition(), pos)), beside = soldier ? 30.0f : 100.0f;
+	if (way < beside + 60.0f || TheGameLogic->keepsOutOfNoRushBase(car, *meet->getPosition()))
+		return;
+	Coord3D to = *meet->getPosition();
+	to.x += (pos.x - to.x) * beside / way;
+	to.y += (pos.y - to.y) * beside / way;
+	to.z = TheTerrainLogic->getGroundHeight(to.x, to.y);
+	ai->aiMoveToPosition(&to, CMD_FROM_PLAYER);
+	if (TheGlobalData->m_aiTrace)
+		printf("GX_CREW_FETCH %u %d %d %d %.0f\n", now, m_player->getPlayerIndex(), int(car->getID()), int(meet->getID()), way);
+}
+
+Int AIPlayer::finishedBarracks() const
+{
+	Int count = 0;
+	for (const Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+		if (o->getControllingPlayer() == m_player && o->isKindOf(KINDOF_FS_BARRACKS) && !o->isEffectivelyDead() &&
+		    !o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) && !o->testStatus(OBJECT_STATUS_SOLD))
+			++count;
+	return count;
+}
+
+// Good players crew their Humvees differently, and these tested about equally well. The same for the whole game.
+Int AIPlayer::crewStyle() const
+{
+	if (!TheGameLogic->followsAIRules(AI_RULES_CREW_STYLES))
+		return CREW_TWO_ROCKETS;
+	if (TheGlobalData->m_aiTrace && !TheNetwork)
+	{
+		static const char *forced = getenv("GX_QA_CREW_STYLE");
+		if (forced)
+			return atoi(forced);
+	}
+	return drawForMatch(0xC2E3u, CREW_STYLE_COUNT);
+}
+
+// The range of Search and Destroy makes full Humvees worth their price.
+Bool AIPlayer::wantsSecondBarracks() const
+{
+	const Int style = crewStyle();
+	if ((style != CREW_SECOND_BARRACKS && style != CREW_SECOND_BARRACKS_LATER) || !m_player->getBattlePlansActiveSpecific(PLANSTATUS_SEARCHANDDESTROY))
+		return FALSE;
+	if (style == CREW_SECOND_BARRACKS)
+		return TRUE;
+	for (const Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+		if (o->getControllingPlayer() == m_player && strstr(o->getTemplate()->getName().str(), "SupplyDropZone") && !o->isEffectivelyDead() &&
+		    !o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+			return TRUE;
+	return FALSE;
+}
+
+// From AI_RULES_HUMVEE_CREWS: small transports the passengers fire from (Humvee) take rocket soldiers (see CrewStyle) while they
 // wait at home, and every second one a sniper once one can be trained (Janis).
 void AIPlayer::crewTransports()
 {
@@ -405,6 +487,10 @@ void AIPlayer::crewTransports()
 		return;
 	const UnsignedInt now = TheGameLogic->getFrame();
 	const Int me = m_player->getPlayerIndex();
+	const Bool waitForCrew = TheGameLogic->followsAIRules(AI_RULES_HUMVEES_WAIT_FOR_CREW);
+	const Bool secondBarracks = wantsSecondBarracks();
+	const Int barracks = secondBarracks ? finishedBarracks() : 1;
+	const Int rocketsPerCar = barracks >= 2 ? 4 : crewStyle() == CREW_THREE_ROCKETS ? 3 : 2;
 	const Team *gathering[64];
 	Int numGathering = 0;
 	for (DLINK_ITERATOR<TeamInQueue> q = iterate_TeamBuildQueue(); !q.done() && numGathering < 64; q.advance())
@@ -414,7 +500,18 @@ void AIPlayer::crewTransports()
 		if (!q.cur()->m_reinforcement)
 			gathering[numGathering++] = q.cur()->m_team;
 
-	struct Ride { Object *car; Int rockets; Bool sniper; Int room; };
+	struct Boarding { Int rockets = 0; Int snipers = 0; };
+	std::map<ObjectID, Boarding> boarding;	// on their way to each car
+	for (Object *unit = waitForCrew ? TheGameLogic->getFirstObject() : nullptr; unit; unit = unit->getNextObject())
+		if (unit->getControllingPlayer() == m_player && unit->isKindOf(KINDOF_INFANTRY) && !unit->isContained() && !unit->isEffectivelyDead() &&
+		    unit->getAI() && unit->getAI()->getAIStateType() == AI_ENTER && unit->getAI()->getEnterTarget())
+		{
+			Boarding &riders = boarding[unit->getAI()->getEnterTarget()->getID()];
+			riders.rockets += isRocketInfantry(unit->getTemplate()) ? 1 : 0;
+			riders.snipers += isSniperInfantry(unit->getTemplate()) ? 1 : 0;
+		}
+
+	struct Ride { Object *car; Int rockets; Bool sniper; Int room; Int aboard; Int wanted; };
 	Ride rides[16];
 	Int numRides = 0, cars = 0, sniperCars = 0;
 	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
@@ -435,14 +532,29 @@ void AIPlayer::crewTransports()
 		}
 		sniperCars += sniper ? 1 : 0;
 		// Only while it waits at home: idle or with a team still gathering, near the base.
-		const Bool waiting = o->getAI() && (o->getAI()->isIdle() || maverickInTeamArray(o->getTeam(), gathering, numGathering));
-		const Int room = contain->getContainMax() - Int(contain->getContainCount());
-		if (waiting && room > 0 && numRides < 16 && wingDist(*o->getPosition(), m_baseCenter) <= sqr(m_baseRadius * 1.5f + 300.0f))
+		const auto waits = m_crewWaits.find(o->getID());
+		const Bool drivesToCrew = waitForCrew && waits != m_crewWaits.end() && now - waits->second < CREW_WAIT && o->getAI() && o->getAI()->isSteered();
+		const Bool waiting = o->getAI() && (drivesToCrew || o->getAI()->isIdle() || maverickInTeamArray(o->getTeam(), gathering, numGathering));
+		Int room = contain->getContainMax() - Int(contain->getContainCount());
+		const Int aboard = rockets;
+		const auto riders = boarding.find(o->getID());
+		if (riders != boarding.end())
 		{
-			const Ride ride = { o, rockets, sniper, room };
+			rockets += riders->second.rockets;
+			sniper = sniper || riders->second.snipers > 0;
+			room -= riders->second.rockets + riders->second.snipers;
+		}
+		if (waiting && (room > 0 || (waitForCrew && aboard < 2)) && numRides < 16 && wingDist(*o->getPosition(), m_baseCenter) <= sqr(m_baseRadius * 1.5f + 300.0f))
+		{
+			const Ride ride = { o, rockets, sniper, room, aboard, waitForCrew ? max(2, min(rocketsPerCar, contain->getContainMax() - 1)) : 2 };
 			rides[numRides++] = ride;
 		}
 	}
+	m_crewlessRides = 0;
+	for (Int r = 0; r < numRides; ++r)
+		m_crewlessRides += rides[r].rockets < 2 ? 1 : 0;
+	if (secondBarracks && cars >= 3)
+		queueRushStructure(KINDOF_FS_BARRACKS, 2);
 	if (!numRides)
 		return;
 
@@ -458,6 +570,9 @@ void AIPlayer::crewTransports()
 		    (!fresh && maverickInTeamArray(unit->getTeam(), gathering, numGathering)) ||
 		    !(isRocketInfantry(unit->getTemplate()) || isSniperInfantry(unit->getTemplate())))
 			continue;
+		// The same order again makes one start over, and one still in the Barracks can't walk yet.
+		if (waitForCrew && (unit->getAI()->getAIStateType() == AI_ENTER || unit->getAI()->getAIStateType() == AI_FOLLOW_EXITPRODUCTION_PATH))
+			continue;
 		const ObjectID id = unit->getID();
 		if (id == m_capturerID || id == m_hijackerID || id == m_scoutID[0] || id == m_scoutID[1] || isIncomeRaider(id) ||
 		    isOilCapturer(id) || activeCaptureTarget(unit) != INVALID_ID)
@@ -467,6 +582,7 @@ void AIPlayer::crewTransports()
 
 	const Bool snipersWanted = 2 * sniperCars < cars;
 	Int missing = 0;	// 1: a sniper, 2: a rocket soldier
+	Int missingRockets = 0;
 	for (Int r = 0; r < numRides; ++r)
 	{
 		Ride &ride = rides[r];
@@ -474,7 +590,7 @@ void AIPlayer::crewTransports()
 		for (Int pass = 0; pass < 2 && ride.room > 0; ++pass)
 		{
 			const Bool wantSniper = pass == 1;
-			if ((!wantSniper && ride.rockets >= 2) || (wantSniper && (ride.sniper || ride.rockets < 2 || !snipersWanted)))
+			if ((!wantSniper && ride.rockets >= ride.wanted) || (wantSniper && (ride.sniper || ride.rockets < ride.wanted || !snipersWanted)))
 				continue;
 			Int best = -1;
 			Real bestDist = sqr(900.0f);
@@ -494,6 +610,7 @@ void AIPlayer::crewTransports()
 			{
 				if (!missing)
 					missing = wantSniper ? 1 : 2;
+				missingRockets += wantSniper ? 0 : min(ride.room, ride.wanted - ride.rockets);
 				continue;
 			}
 			Object *unit = infantry[best];
@@ -506,18 +623,30 @@ void AIPlayer::crewTransports()
 				ride.sniper = TRUE;
 			else
 				++ride.rockets;
-			if (m_crewTraineeType && unit->getTemplate() == m_crewTraineeType && unit->getID() >= m_crewTraineeFloor)
+			if (!waitForCrew && m_crewTraineeType && unit->getTemplate() == m_crewTraineeType && unit->getID() >= m_crewTraineeFloor)
 				m_crewTraineeType = nullptr;
 			if (TheGlobalData->m_aiTrace)
 				printf("GX_CREW_ENTER %u %d %d %s %d %s\n", now, me, int(unit->getID()), unit->getTemplate()->getName().str(),
 				       int(ride.car->getID()), ride.car->getTemplate()->getName().str());
-			if (!wantSniper && ride.rockets < 2)
-				--pass;	// the second rocket soldier
+			if (!wantSniper && ride.rockets < ride.wanted)
+				--pass;	// the next rocket soldier
 		}
 	}
 
-	// Nobody idle to ride along: train the cheapest of the kind missing, one at a time.
-	if (!missing || trainee || now < m_crewOrdered + 20u * LOGICFRAMES_PER_SECOND || m_player->getMoney()->countMoney() < 800)
+	// A player sends no empty Humvee: it waits up to 45 seconds while soldiers are trained or walk to it.
+	for (auto it = m_crewWaits.begin(); it != m_crewWaits.end();)
+		it = TheGameLogic->findObjectByID(it->first) ? std::next(it) : m_crewWaits.erase(it);
+	for (Int r = 0; waitForCrew && r < numRides; ++r)
+	{
+		const Ride &ride = rides[r];
+		const UnsignedInt since = m_crewWaits.emplace(ride.car->getID(), now).first->second;
+		if (ride.aboard < 2 && (ride.rockets > ride.aboard || (m_crewTraineeType && now < m_crewOrdered + 30u * LOGICFRAMES_PER_SECOND)) && now - since < CREW_WAIT)
+			fetchCrew(ride.car);
+	}
+
+	// Nobody idle to ride along: train the cheapest of the kind missing, one at a time or until the seats are taken.
+	if (!missing || (waitForCrew ? now < m_crewOrdered + 3u * LOGICFRAMES_PER_SECOND : trainee || now < m_crewOrdered + 20u * LOGICFRAMES_PER_SECOND) ||
+	    m_player->getMoney()->countMoney() < (waitForCrew ? 600 : 800))
 		return;
 	const Bool sniperMissing = missing == 1;
 	const ThingTemplate *cheapest = nullptr;
@@ -527,11 +656,22 @@ void AIPlayer::crewTransports()
 		    (!cheapest || t->calcCostToBuild(m_player) < cheapest->calcCostToBuild(m_player)))
 			cheapest = t;
 	const ObjectID floor = TheGameLogic->getObjectIDCounter();
-	if (cheapest && queueMaverickDefaultTeamUnit(cheapest))
+	Int count = 1;
+	if (waitForCrew && cheapest)
 	{
+		Int queued = 0;
+		for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+			if (const ProductionUpdateInterface *production = o->getControllingPlayer() == m_player ? o->getProductionUpdateInterface() : nullptr)
+				queued += production->countUnitTypeInQueue(cheapest);
+		const Int affordable = Int(m_player->getMoney()->countMoney()) / max(1, cheapest->calcCostToBuild(m_player));
+		count = min(affordable, (sniperMissing ? 1 : min(missingRockets, 3 * max(1, barracks))) - queued);
+	}
+	if (cheapest && count > 0 && queueMaverickDefaultTeamUnit(cheapest, FALSE, count))
+	{
+		if (!waitForCrew || !trainee || m_crewTraineeType != cheapest)
+			m_crewTraineeFloor = floor;
 		m_crewOrdered = now;
 		m_crewTraineeType = cheapest;
-		m_crewTraineeFloor = floor;
 		if (TheGlobalData->m_aiTrace)
 			printf("GX_CREW_TRAIN %u %d %s %d %d\n", now, me, cheapest->getName().str(), cars, numRides);
 	}

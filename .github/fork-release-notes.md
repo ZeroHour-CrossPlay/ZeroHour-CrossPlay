@@ -14,6 +14,8 @@ Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/
   - Maverick's Auroras can destroy all air defenses of a place at once.
   - Maverick saves for Overlords and Emperors and equips them, and its Infantry General fights from Listening Outposts.
   - Units that are told to retreat no longer drive at the enemy first, and Humvees no longer drive backwards.
+  - They drive Humvees and ambulances with the same orders a player gives, at most five a second, and send them in groups.
+  - With USA, they put two to four rocket soldiers into each Humvee, whatever army they play. New Humvees wait in front of the Barracks for them, and the War Factory stands beside it. How many soldiers, and whether a second Barracks follows later, differs from match to match.
   - GLA uses the scan of the Radar Van against invisible attackers.
 
 ## Good to know

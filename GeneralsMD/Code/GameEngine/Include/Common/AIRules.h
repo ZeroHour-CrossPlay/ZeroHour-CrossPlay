@@ -577,5 +577,13 @@ enum AIRules
 	AI_RULES_DRONES_IGNORE_MINES,
 	// @bugfix TigerWare 31/12/2026 The building an army style saves for starts once its price is there, not twice the price, and a Radar Van is still trained.
 	AI_RULES_STYLE_BUILDS_AT_PRICE,
-	AI_RULES_CURRENT = AI_RULES_STYLE_BUILDS_AT_PRICE
+	// @feature TigerWare 31/12/2026 Humvees and ambulances get the move, attack and repair orders of a player, at most five group orders a second.
+	AI_RULES_HUMVEES_PLAYER_ORDERS,
+	// @feature TigerWare 31/12/2026 Humvees wait at home for rocket soldiers, whatever the army.
+	AI_RULES_HUMVEES_WAIT_FOR_CREW,
+	// @feature TigerWare 31/12/2026 Who can train Humvees builds War Factory and Barracks around one open ground, where new Humvees gather.
+	AI_RULES_FACTORY_BESIDE_BARRACKS,
+	// @feature TigerWare 31/12/2026 Each AI draws how it crews Humvees: two or three rocket soldiers, or later four with a second Barracks.
+	AI_RULES_CREW_STYLES,
+	AI_RULES_CURRENT = AI_RULES_CREW_STYLES
 };

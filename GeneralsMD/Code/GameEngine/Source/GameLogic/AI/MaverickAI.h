@@ -129,6 +129,8 @@ struct TacticsScan
 
 Real wingDist(const Coord3D &a, const Coord3D &b);
 Bool gunReachesWing(const Coord3D &gun, Real range, const Coord3D &rally, const Coord3D &target);
+Bool isHumvee(const ThingTemplate *vehicle);	// any general's
+Bool ridesInHumvees(const ThingTemplate *infantry);	// rocket soldiers and snipers
 Bool wingAA(const Object *unit);
 Bool wingFinished(const Object *obj);
 Int openingStyle(const Player *player);

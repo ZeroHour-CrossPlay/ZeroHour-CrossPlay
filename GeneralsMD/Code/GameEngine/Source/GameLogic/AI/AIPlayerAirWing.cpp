@@ -58,6 +58,9 @@ Bool AIPlayer::unwantedUnit(const ThingTemplate *unit) const
 		return FALSE;
 	if (overArmyMix(unit))
 		return TRUE;
+	// No more Humvees than get a crew.
+	if (TheGameLogic->followsAIRules(AI_RULES_HUMVEES_WAIT_FOR_CREW) && m_crewlessRides >= 3 && isHumvee(unit))
+		return TRUE;
 	const Bool smartRules = TheGameLogic->followsAIRules(AI_RULES_SMART_SORTIES);
 	const Bool technical = strstr(unit->getName().str(), "Technical") != nullptr;
 	const Bool terrorist = strstr(unit->getName().str(), "Terrorist") != nullptr;

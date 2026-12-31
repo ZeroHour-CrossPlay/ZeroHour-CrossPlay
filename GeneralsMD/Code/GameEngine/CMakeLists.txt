@@ -879,6 +879,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/AIPlayerTunnelWaves.cpp
     Source/GameLogic/AI/AIPlayerFocusedScenario.cpp
     Source/GameLogic/AI/AIPlayerBattlePlans.cpp
+    Source/GameLogic/AI/AIPlayerFactoryLayout.cpp
     Source/GameLogic/AI/AIPlayerForeignTech.cpp
     Source/GameLogic/AI/AIPlayerUnitTraits.cpp
     Source/GameLogic/AI/AISkirmishMapData.cpp

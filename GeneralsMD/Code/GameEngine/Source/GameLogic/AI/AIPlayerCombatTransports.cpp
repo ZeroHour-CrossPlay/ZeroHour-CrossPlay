@@ -51,6 +51,10 @@ const Real HURT_HEALTH = 0.85f;
 const Real REPAIRED_HEALTH = 0.95f;
 const Real AMBULANCE_REPAIR_HEALTH = 0.5f;
 const UnsignedInt LOOK_INTERVAL = 5;	// frames
+const UnsignedInt ORDER_INTERVAL = 6;	// frames: one more group order each time, 5 a second as top players manage
+const Int MAX_SAVED_ORDERS = 10;
+const UnsignedInt SAME_VEHICLE_INTERVAL = 15;	// frames
+const Real SELECTION_RADIUS = 200.0f;
 const Int DIRECTIONS = 16;
 const Int LOOK_AHEAD_STEPS = 6;
 const Real STEP_SECONDS = 0.2f;
@@ -254,7 +258,7 @@ struct ManeuverPlanner
 };
 
 // Beside the group and in nobody's reach.
-void steerAmbulance(Object *ambulance, const Coord3D &group, const std::vector<NearbyEnemy> &enemies, UnsignedInt until)
+Coord3D besideGroup(const Object *ambulance, const Coord3D &group, const std::vector<NearbyEnemy> &enemies)
 {
 	const Coord3D pos = *ambulance->getPosition();
 	Coord3D best = pos;
@@ -272,21 +276,106 @@ void steerAmbulance(Object *ambulance, const Coord3D &group, const std::vector<N
 		best = at;
 		bestCost = cost;
 	}
-	if (wingDist(best, pos) < sqr(15.0f))
-		ambulance->getAI()->steerStop(until);
-	else
-		ambulance->getAI()->steerTo(best, FALSE, FALSE, until);
+	return best;
 }
+}
+
+// Attack first, then drive on: the passengers keep firing at the target meanwhile. Without a place to go it stays where it is.
+void AIPlayer::orderTransport(Object *vehicle, const Coord3D *to, Object *target, UnsignedInt until)
+{
+	AIUpdateInterface *ai = vehicle->getAI();
+	ai->keepForPlayerOrders(until);
+	const Coord3D pos = *vehicle->getPosition();
+	const Coord3D *goal = ai->getGoalPosition();
+	const Bool driving = ai->isMoving();
+	const Coord3D way = {to ? to->x - pos.x : 0.0f, to ? to->y - pos.y : 0.0f, 0.0f};
+	Bool onItsWay = !driving;
+	if (to)
+	{
+		// About the same way, and not there soon: no new order.
+		const Coord3D ahead = {goal ? goal->x - pos.x : 0.0f, goal ? goal->y - pos.y : 0.0f, 0.0f};
+		const Real left = sqrtf(sqr(ahead.x) + sqr(ahead.y));
+		onItsWay = driving && ai->getAIStateType() == AI_MOVE_TO && goal &&
+		    (wingDist(*goal, *to) < sqr(30.0f) || (left > 45.0f && ahead.x * way.x + ahead.y * way.y > 0.9f * left * sqrtf(sqr(way.x) + sqr(way.y))));
+	}
+	const Weapon *own = vehicle->getCurrentWeapon();
+	const Bool staysToFire = !to && target && own && own->isWithinAttackRange(vehicle, target);
+	const Bool moves = target ? !staysToFire : !onItsWay;
+	if (target || moves)
+		m_transportOrders.push_back({vehicle, way, moves, target, nullptr, (target ? 1 : 0) + (moves ? 1 : 0)});
+}
+
+void AIPlayer::orderTransportRepairs(Object *vehicle, Object *depot, UnsignedInt until)
+{
+	vehicle->getAI()->keepForPlayerOrders(until);
+	if (vehicle->getAI()->getAIStateType() != AI_DOCK)
+		m_transportOrders.push_back({vehicle, {}, FALSE, nullptr, depot, 1});
+}
+
+// As a player does: select one vehicle and those beside it that shall do the same, then give the order once.
+void AIPlayer::giveTransportOrders()
+{
+	const UnsignedInt now = TheGameLogic->getFrame();
+	std::vector<Bool> given(m_transportOrders.size(), FALSE);
+	for (size_t i = 0; i < m_transportOrders.size(); ++i)
+	{
+		const TransportOrder order = m_transportOrders[i];
+		auto justOrdered = [&](const Object *vehicle) {
+			const auto last = m_transportOrdered.find(vehicle->getID());
+			return last != m_transportOrdered.end() && now - last->second < SAME_VEHICLE_INTERVAL;
+		};
+		if (given[i] || order.clicks > m_transportOrdersLeft || justOrdered(order.vehicle))
+			continue;
+		m_transportOrdersLeft -= order.clicks;
+		const Real length = sqrtf(sqr(order.way.x) + sqr(order.way.y));
+		Int selected = 0;
+		for (size_t j = i; j < m_transportOrders.size(); ++j)
+		{
+			const TransportOrder &other = m_transportOrders[j];
+			const Real otherLength = sqrtf(sqr(other.way.x) + sqr(other.way.y));
+			const Real along = other.way.x * order.way.x + other.way.y * order.way.y;
+			if (given[j] || justOrdered(other.vehicle) || other.moves != order.moves || other.target != order.target || other.depot != order.depot ||
+			    (length > 0.0f) != (otherLength > 0.0f) || along < 0.7f * length * otherLength ||
+			    wingDist(*other.vehicle->getPosition(), *order.vehicle->getPosition()) > sqr(SELECTION_RADIUS))
+				continue;
+			given[j] = TRUE;
+			++selected;
+			m_transportOrdered[other.vehicle->getID()] = now;
+			AIUpdateInterface *ai = other.vehicle->getAI();
+			Coord3D to = *other.vehicle->getPosition();
+			to.x += order.way.x;
+			to.y += order.way.y;
+			to.z = TheTerrainLogic->getGroundHeight(to.x, to.y);
+			if (order.depot)
+				ai->aiGetRepaired(order.depot, CMD_FROM_PLAYER);
+			if (order.target)
+				ai->aiAttackObject(order.target, NO_MAX_SHOTS_LIMIT, CMD_FROM_PLAYER);
+			if (order.moves && (j == i || mayDriveTo(other.vehicle, to)))
+				ai->aiMoveToPosition(&to, CMD_FROM_PLAYER);
+		}
+		if (TheGlobalData->m_aiTrace)
+			printf("GX_TRANSPORT_ORDER %u %d %d %d %s%s\n", now, m_player->getPlayerIndex(), int(order.vehicle->getID()), selected,
+			       order.depot ? "repair" : order.target ? "attack" : "", !order.moves ? "" : length > 0.0f ? "+move" : "+stay");
+	}
+	m_transportOrders.clear();
 }
 
 // See AI_RULES_COMBAT_TRANSPORTS and AI_RULES_FIELD_REPAIRS.
 void AIPlayer::doCombatTransports()
 {
+	const Bool playerOrders = TheGameLogic->followsAIRules(AI_RULES_HUMVEES_PLAYER_ORDERS);
+	const UnsignedInt interval = playerOrders ? ORDER_INTERVAL : LOOK_INTERVAL;
 	if (!TheGameLogic->followsAIRules(AI_RULES_COMBAT_TRANSPORTS) || !m_baseCenterSet || TheGameLogic->isInSinglePlayerGame() ||
-	    (TheGameLogic->getFrame() + m_player->getPlayerIndex()) % LOOK_INTERVAL != 0)
+	    (TheGameLogic->getFrame() + m_player->getPlayerIndex()) % interval != 0)
 		return;
+	if (playerOrders)
+	{
+		m_transportOrdersLeft = min(m_transportOrdersLeft + 1, MAX_SAVED_ORDERS);
+		for (auto it = m_transportOrdered.begin(); it != m_transportOrdered.end();)
+			it = TheGameLogic->findObjectByID(it->first) ? std::next(it) : m_transportOrdered.erase(it);
+	}
 	const Bool fieldRepairs = TheGameLogic->followsAIRules(AI_RULES_FIELD_REPAIRS);
-	const UnsignedInt until = TheGameLogic->getFrame() + LOOK_INTERVAL + 1;
+	const UnsignedInt until = TheGameLogic->getFrame() + interval + 1;
 	std::vector<Object *> transports, ambulances;
 	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
 	{
@@ -311,22 +400,42 @@ void AIPlayer::doCombatTransports()
 		if (std::any_of(transports.begin(), transports.end(), nearEnemy) || std::any_of(ambulances.begin(), ambulances.end(), nearEnemy))
 			enemies.push_back({o, at, hullOf(o), o->isDisabled() ? 0.0f : maverickThreatReach(o, at), speedPerSecond(o), FALSE});
 	}
+	if (playerOrders)
+	{
+		// The one deepest in an enemy's reach first.
+		std::vector<std::pair<Real, Object *>> byDanger;
+		for (Object *transport : transports)
+		{
+			Real deepest = -1.0e9f;
+			for (const NearbyEnemy &e : enemies)
+				if (e.reach > 0.0f)
+					deepest = max(deepest, e.reach + e.hull - distance(e.pos, *transport->getPosition()));
+			byDanger.emplace_back(-deepest, transport);
+		}
+		std::stable_sort(byDanger.begin(), byDanger.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+		for (size_t i = 0; i < transports.size(); ++i)
+			transports[i] = byDanger[i].second;
+	}
 	for (Object *transport : transports)
 		steerCombatTransport(transport, enemies, ambulances, until);
 
 	if (fieldRepairs)
 		steerAmbulances(transports, ambulances, enemies, until);
+	giveTransportOrders();
 }
 
 // Each ambulance drives with the group that needs it most and has none yet.
 void AIPlayer::steerAmbulances(const std::vector<Object *> &transports, const std::vector<Object *> &ambulances, const std::vector<NearbyEnemy> &enemies, UnsignedInt until)
 {
+	const Bool playerOrders = TheGameLogic->followsAIRules(AI_RULES_HUMVEES_PLAYER_ORDERS);
 	std::vector<Coord3D> escortedGroups;
 	for (Object *ambulance : ambulances)
 	{
 		AIUpdateInterface *ai = ambulance->getAI();
 		Object *depot = healthShare(ambulance) < AMBULANCE_REPAIR_HEALTH || ai->getAIStateType() == AI_DOCK ? repairDepotNear(ambulance, DEPOT_SEARCH) : nullptr;
-		if (depot)
+		if (depot && playerOrders)
+			orderTransportRepairs(ambulance, depot, until);
+		else if (depot)
 			ai->steerToRepairs(depot, until);
 		if (depot || isExitingOrDocking(ambulance))
 			continue;
@@ -351,14 +460,21 @@ void AIPlayer::steerAmbulances(const std::vector<Object *> &transports, const st
 			}
 		}
 		escortedGroups.push_back(*escorted->getPosition());
-		steerAmbulance(ambulance, *escorted->getPosition(), enemies, until);
+		const Coord3D beside = besideGroup(ambulance, *escorted->getPosition(), enemies);
+		const Bool there = wingDist(beside, *ambulance->getPosition()) < sqr(15.0f);
+		if (playerOrders)
+			orderTransport(ambulance, there ? nullptr : &beside, nullptr, until);
+		else if (there)
+			ai->steerStop(until);
+		else
+			ai->steerTo(beside, FALSE, FALSE, until);
 		if (TheGlobalData->m_aiTrace && TheGameLogic->getFrame() % (LOOK_INTERVAL * 30) < LOOK_INTERVAL)
 		{
-			Int beside = 0;
+			Int escorts = 0;
 			for (const Object *transport : transports)
-				beside += wingDist(*transport->getPosition(), *ambulance->getPosition()) < sqr(120.0f);
+				escorts += wingDist(*transport->getPosition(), *ambulance->getPosition()) < sqr(120.0f);
 			printf("GX_AMBULANCE_AT %u %d %d beside=%d of=%d home=%.0f\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), int(ambulance->getID()),
-			       beside, int(transports.size()), distance(*ambulance->getPosition(), m_baseCenter));
+			       escorts, int(transports.size()), distance(*ambulance->getPosition(), m_baseCenter));
 		}
 	}
 }
@@ -407,6 +523,7 @@ void AIPlayer::steerCombatTransport(Object *transport, const std::vector<NearbyE
 	if (range <= 0.0f || speed <= 0.0f)
 		return;
 
+	const Bool playerOrders = TheGameLogic->followsAIRules(AI_RULES_HUMVEES_PLAYER_ORDERS);
 	const Bool fieldRepairs = TheGameLogic->followsAIRules(AI_RULES_FIELD_REPAIRS);
 	const Real health = healthShare(transport);
 	const Bool hurt = fieldRepairs && health < HURT_HEALTH;
@@ -441,8 +558,12 @@ void AIPlayer::steerCombatTransport(Object *transport, const std::vector<NearbyE
 		// A lightly hurt one does not break off a fight for the ambulance.
 		if (!hurt && !depot && (deepestInAnyReach >= -CALM_GAP || recentlyHit(transport)))
 			return;
-		if (depot)
+		if (depot && playerOrders)
+			orderTransportRepairs(transport, depot, until);
+		else if (depot)
 			ai->steerToRepairs(depot, until);
+		else if (ambulancePos && playerOrders)
+			orderTransport(transport, wingDist(pos, *ambulancePos) > sqr(GROUP_GAP) ? ambulancePos : nullptr, nullptr, until);
 		else if (ambulancePos && wingDist(pos, *ambulancePos) > sqr(GROUP_GAP))
 			ai->steerTo(*ambulancePos, FALSE, FALSE, until);
 		else if (ambulancePos)
@@ -467,13 +588,19 @@ void AIPlayer::steerCombatTransport(Object *transport, const std::vector<NearbyE
 	const Real standing = planner.maneuverCost(FALSE, FALSE, 0.0f);
 	if (depot && planner.danger <= 0.0f && wingDist(pos, *repairSpot) < sqr(150.0f))
 	{
-		ai->steerToRepairs(depot, until);
+		if (playerOrders)
+			orderTransportRepairs(transport, depot, until);
+		else
+			ai->steerToRepairs(depot, until);
 		return;
 	}
-	Real bestCost = standing + planner.corneredPenalty(pos);
+	// Each change costs an order: it drives on unless standing is clearly better.
+	const Bool onOwnWay = playerOrders && ai->isSteered() && ai->isMoving();
+	Real bestCost = standing + planner.corneredPenalty(pos) + (onOwnWay ? 0.5f : 0.0f);
 	Coord3D goal = pos;
 	Bool drives = FALSE, reverses = FALSE;
 	const Bool mayReverse = !TheGameLogic->followsAIRules(AI_RULES_HUMVEES_DRIVE_FORWARD);
+	const Real length = playerOrders ? 1.6f * MANEUVER_LENGTH : MANEUVER_LENGTH;	// told less often, it must not arrive before
 	const Coord3D *current = ai->isSteered() && ai->isMoving() ? ai->getGoalPosition() : nullptr;
 	const Real currentDirection = current ? WWMath::Atan2(current->y - pos.y, current->x - pos.x) : 0.0f;
 	for (Int i = 0; bestCost > 0.0f && i < DIRECTIONS; ++i)
@@ -495,21 +622,30 @@ void AIPlayer::steerCombatTransport(Object *transport, const std::vector<NearbyE
 			if (cost >= bestCost)
 				continue;
 			bestCost = cost;
-			goal = to;
+			const Coord3D farther = onGround(pos, direction, length);
+			goal = playerOrders && planner.clearLine(to, farther) ? farther : to;
 			drives = TRUE;
 			reverses = reverse;
 		}
 	}
-	if (drives)
+	const Real targetDist = target ? distance(target->pos, pos) : 0.0f;
+	const Bool fires = target && targetDist - target->hull <= range;
+	if (playerOrders)
+	{
+		// The passengers pick targets themselves too: told only when they have none, or a player would want another.
+		const AIUpdateInterface *gunnerAI = gunner->getAI();
+		const Object *victim = gunner == transport ? target ? target->obj : nullptr : gunnerAI ? gunnerAI->getCurrentVictim() : nullptr;
+		const Bool newTarget = fires && (!victim || (victim != target->obj && distance(*victim->getPosition(), pos) - hullOf(victim) > range));
+		orderTransport(transport, drives ? &goal : deepestInReach > 0.0f ? &m_baseCenter : nullptr, newTarget ? target->obj : nullptr, until);
+	}
+	else if (drives)
 		ai->steerTo(goal, reverses, transport->getLayer() == LAYER_GROUND, until);
 	else if (deepestInReach > 0.0f)
 		ai->steerTo(m_baseCenter, FALSE, FALSE, until);	// no clear line out: the pathfinder's way
 	else
 		ai->steerStop(until);
 
-	const Real targetDist = target ? distance(target->pos, pos) : 0.0f;
-	const Bool fires = target && targetDist - target->hull <= range;
-	if (fires)
+	if (fires && !playerOrders)
 		fireFromTransport(transport, target->obj);
 	if (TheGlobalData->m_aiTrace)
 		printf("GX_RIDE %u %d %d %s %.0f %.0f %s crew=%d fires=%d speed=%.0f health=%.2f cost=%.1f/%.1f at=%.0f,%.0f\n", TheGameLogic->getFrame(),
