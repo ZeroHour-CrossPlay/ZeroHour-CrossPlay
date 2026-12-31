@@ -545,5 +545,7 @@ enum AIRules
 	AI_RULES_HUMVEES_DRIVE_FORWARD,
 	// @feature TigerWare 31/12/2026 The Raptor wing sends each air defense as many jets as it takes and picks the group worth most.
 	AI_RULES_RAPTOR_SPOT_STRIKES,
-	AI_RULES_CURRENT = AI_RULES_RAPTOR_SPOT_STRIKES
+	// @feature TigerWare 31/12/2026 The Infantry General's usual army fights from Listening Outposts.
+	AI_RULES_INFANTRY_OUTPOSTS,
+	AI_RULES_CURRENT = AI_RULES_INFANTRY_OUTPOSTS
 };

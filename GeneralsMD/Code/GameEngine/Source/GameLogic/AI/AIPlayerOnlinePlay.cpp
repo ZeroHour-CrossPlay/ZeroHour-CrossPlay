@@ -190,7 +190,7 @@ const GeneralShares kAllPlayersArmy[] =
 // more with either in tests.
 enum ArmyStyle { STYLE_USUAL, STYLE_HEAVY_TANKS, STYLE_MIGS, STYLE_NUKE_CANNONS, STYLE_INFERNOS, STYLE_LIGHT_TANKS,
 	STYLE_HUMVEES, STYLE_COMANCHES, STYLE_AURORAS, STYLE_TANKS, STYLE_BUGGIES, STYLE_QUADS,
-	STYLE_RAPTORS, STYLE_SCUDS, STYLE_MARAUDERS, STYLE_COUNT };
+	STYLE_RAPTORS, STYLE_SCUDS, STYLE_MARAUDERS, STYLE_OUTPOSTS, STYLE_COUNT };
 
 struct StyleShares
 {
@@ -229,6 +229,10 @@ const StyleShares kArmyStyles[] =
 		{"ChinaJetMIG", 12}, {"ChinaTankGattling", 12}, {"ChinaTankBattleMaster", 10}, {"ChinaInfantryTankHunter", 8} } } },
 	{ STYLE_INFERNOS, { "ChinaNukeGeneral", { {"ChinaTankOverlord", 21}, {"ChinaVehicleInfernoCannon", 18}, {"ChinaInfantryHacker", 13},
 		{"ChinaJetMIG", 12}, {"ChinaTankGattling", 12}, {"ChinaTankBattleMaster", 10}, {"ChinaInfantryTankHunter", 8} } } },
+
+	// The Infantry General's usual army: soldiers fighting from Listening Outposts.
+	{ STYLE_OUTPOSTS, { "ChinaInfantryGeneral", { {"ChinaVehicleListeningOutpost", 46}, {"ChinaInfantryTankHunter", 12}, {"ChinaVehicleTroopCrawler", 10},
+		{"ChinaVehicleInfernoCannon", 10}, {"ChinaInfantryHacker", 10}, {"ChinaInfantryMiniGunner", 5} } } },
 
 	// The same for USA and GLA, for each general the armies that general wins with online.
 	{ STYLE_HUMVEES, { "America", { {"AmericaVehicleHumvee", 48}, {"AmericaInfantryMissileDefender", 18}, {"AmericaTankAvenger", 8}, {"AmericaJetAurora", 8},
@@ -797,6 +801,9 @@ Int AIPlayer::armyStyle() const
 		vsGLA = vsGLA || p->getSide().startsWith("GLA");
 		vsLaser = vsLaser || p->getSide() == "AmericaLaserGeneral";
 	}
+	// No other army of the Infantry General came close to its Outposts in tests.
+	if (m_player->getSide() == "ChinaInfantryGeneral")
+		return TheGameLogic->followsAIRules(AI_RULES_INFANTRY_OUTPOSTS) ? STYLE_OUTPOSTS : STYLE_USUAL;
 	if (!vsHuman)
 		return STYLE_USUAL;
 	Int choices[STYLE_COUNT] = { STYLE_USUAL };
