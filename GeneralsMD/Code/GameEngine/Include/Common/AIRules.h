@@ -521,6 +521,8 @@ enum AIRules
 	AI_RULES_TANK_ADDONS,
 	// @feature TigerWare 31/12/2026 Flash-Bang Grenades only against much infantry before Pathfinders, or against garrisoned buildings.
 	AI_RULES_FLASH_BANGS_VS_INFANTRY,
+	// @feature TigerWare 31/12/2026 The Infantry General buys upgrades with a smaller army; Nationalism and Fanaticism count the units they help.
+	AI_RULES_INFANTRY_GENERAL_UPGRADES,
 	// @feature TigerWare 31/12/2026 Rangers stay on Flash-Bang Grenades against garrisoned buildings and infantry beyond rifle range.
 	AI_RULES_HOLD_FLASH_BANGS,
 	AI_RULES_CURRENT = AI_RULES_HOLD_FLASH_BANGS

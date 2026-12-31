@@ -24,6 +24,7 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 #include "MaverickAI.h"
 #include "Common/Upgrade.h"
+#include "GameLogic/Module/HordeUpdate.h"
 #include "GameLogic/Module/UpgradeModule.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/WeaponSet.h"
@@ -69,6 +70,19 @@ Bool modulesTriggeredBy(const ThingTemplate *tmpl, const UpgradeMaskType &mask)
 	return FALSE;
 }
 
+// The game reads these two by name; no module of the unit names them.
+Bool helpedByName(const ThingTemplate *tmpl, const UpgradeTemplate *upgrade)
+{
+	const char *name = upgrade->getUpgradeName().str();
+	if (!strstr(name, "Nationalism") && !strstr(name, "Fanaticism"))
+		return FALSE;
+	const ModuleInfo &info = tmpl->getBehaviorModuleInfo();
+	for (Int i = 0; i < info.getCount(); ++i)
+		if (info.getNthName(i) == "HordeUpdate" && static_cast<const HordeUpdateModuleData *>(info.getNthData(i))->m_allowedNationalism)
+			return TRUE;
+	return FALSE;
+}
+
 // Infantry, vehicles and aircraft that fight: not buildings, builders or supply gatherers.
 Bool isArmy(const ThingTemplate *tmpl)
 {
@@ -91,7 +105,8 @@ Bool AIPlayer::improvedBy(const ThingTemplate *unit, const UpgradeTemplate *upgr
 	if (known != m_improvedBy.end())
 		return known->second;
 	const UpgradeMaskType &mask = upgrade->getUpgradeMask();
-	Bool improved = modulesTriggeredBy(unit, mask);
+	Bool improved = modulesTriggeredBy(unit, mask) ||
+	    (TheGameLogic->followsAIRules(AI_RULES_INFANTRY_GENERAL_UPGRADES) && m_player->getSide() == "ChinaInfantryGeneral" && helpedByName(unit, upgrade));
 	const WeaponTemplateSetVector &sets = unit->getWeaponTemplateSets();
 	for (size_t s = 0; s < sets.size() && !improved; ++s)
 		for (Int slot = 0; slot < WEAPONSLOT_COUNT && !improved; ++slot)
@@ -172,6 +187,10 @@ void AIPlayer::buyUpgradesThatPay()
 
 	const UpgradeTemplate *best = nullptr;
 	Real bestMargin = 1.0f, bestImproved = 0.0f;
+	// The Infantry General's winners buy with an army of 3-5 times the price and few units that use it yet.
+	const Bool infantryGeneral = TheGameLogic->followsAIRules(AI_RULES_INFANTRY_GENERAL_UPGRADES) && m_player->getSide() == "ChinaInfantryGeneral";
+	const Real armyPerPrice = infantryGeneral ? 4.0f : kArmyPerPrice;
+	const Real improvedPerPrice = infantryGeneral ? 0.5f : kImprovedPerPrice;
 	for (Object *b = TheGameLogic->getFirstObject(); b; b = b->getNextObject())
 	{
 		if (b->getControllingPlayer() != m_player || b->isEffectivelyDead() || !b->isKindOf(KINDOF_STRUCTURE) ||
@@ -190,7 +209,7 @@ void AIPlayer::buyUpgradesThatPay()
 			for (size_t s = 0; s < button->getScienceVec().size() && sciences; ++s)
 				sciences = m_player->hasScience(button->getScienceVec()[s]);
 			const Real price = (Real)upgrade->calcCostToBuild(m_player);
-			if (!sciences || price <= 0.0f || cash < UnsignedInt(price) || army < kArmyPerPrice * price || rarelyBought(upgrade))
+			if (!sciences || price <= 0.0f || cash < UnsignedInt(price) || army < armyPerPrice * price || rarelyBought(upgrade))
 				continue;
 			Real improved = 0.0f, margin = army / (kArmyPerPriceNoUnit * price);
 			if (improvesArmy(upgrade))
@@ -198,7 +217,7 @@ void AIPlayer::buyUpgradesThatPay()
 				for (size_t u = 0; u < units.size(); ++u)
 					if (improvedBy(units[u].first, upgrade))
 						improved += units[u].second;
-				margin = improved / (kImprovedPerPrice * price);
+				margin = improved / (improvedPerPrice * price);
 			}
 			if (margin >= bestMargin)
 			{
@@ -217,6 +236,9 @@ void AIPlayer::buyUpgradesThatPay()
 
 Bool AIPlayer::rarelyBought(const UpgradeTemplate *upgrade) const
 {
+	// The AI cannot switch its Nuke Cannons to them.
+	if (TheGameLogic->followsAIRules(AI_RULES_INFANTRY_GENERAL_UPGRADES) && strstr(upgrade->getUpgradeName().str(), "ChinaNeutronShells"))
+		return TRUE;
 	return TheGameLogic->followsAIRules(AI_RULES_FLASH_BANGS_VS_INFANTRY) &&
 	    strstr(upgrade->getUpgradeName().str(), "AmericaRangerFlashBangGrenade") && !needsFlashBangs();
 }
