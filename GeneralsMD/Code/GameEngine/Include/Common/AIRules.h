@@ -543,5 +543,7 @@ enum AIRules
 	AI_RULES_RETREATS_DROP_TARGET,
 	// @feature TigerWare 31/12/2026 Humvees keep their distance driving forwards, sideways or away, no longer in reverse.
 	AI_RULES_HUMVEES_DRIVE_FORWARD,
-	AI_RULES_CURRENT = AI_RULES_HUMVEES_DRIVE_FORWARD
+	// @feature TigerWare 31/12/2026 The Raptor wing sends each air defense as many jets as it takes and picks the group worth most.
+	AI_RULES_RAPTOR_SPOT_STRIKES,
+	AI_RULES_CURRENT = AI_RULES_RAPTOR_SPOT_STRIKES
 };

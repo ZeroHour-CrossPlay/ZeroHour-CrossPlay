@@ -640,6 +640,7 @@ protected:
 	Int m_volleySize = 0;
 	UnsignedInt m_volleyEnd = 0;
 	Bool planRaptorVolley(Object **flight, Int ready, Object **aa, Int guns, const ObjectID *missions, Int missionCount);
+	Int pickRaptorSpots(const std::vector<Object *> &guns, const std::vector<Int> &pairs, Int available, Object **targets) const;
 	void launchDueRaptorPairs();
 	Bool waitsForVolley(ObjectID jet) const;
 	Bool isVolleyTarget(ObjectID target) const;

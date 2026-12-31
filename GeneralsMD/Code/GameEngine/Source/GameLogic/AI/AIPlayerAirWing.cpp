@@ -689,6 +689,69 @@ void AIPlayer::launchDueRaptorPairs()
 		m_volleySize = 0;
 }
 
+// The groups of air defenses worth most that 'available' pairs destroy whole, one entry in 'targets' per pair. A gun joins the
+// group when it could still shoot at the jets on their way to another gun of it; pairs is 0 for guns the wing cannot take.
+Int AIPlayer::pickRaptorSpots(const std::vector<Object *> &guns, const std::vector<Int> &pairs, Int available, Object **targets) const
+{
+	const Coord3D rally = wingRallyPoint();
+	const Int total = Int(guns.size());
+	const auto covers = [&](Int gun, Int target) {
+		return wingDist(*guns[target]->getPosition(), *guns[gun]->getPosition()) < sqr(430.0f) ||
+		    wingRouteUnsafe(rally, *guns[target]->getPosition(), *guns[gun]->getPosition(), TRUE);
+	};
+	std::vector<char> struck(total, 0);
+	Int used = 0;
+	for (;;)
+	{
+		std::vector<char> best;
+		Real bestScore = 0.0f;
+		for (Int seed = 0; seed < total; ++seed)
+		{
+			if (struck[seed] || !pairs[seed])
+				continue;
+			std::vector<char> group = struck;
+			std::vector<Int> open(1, seed);
+			group[seed] = 1;
+			Int need = 0;
+			Real worth = 0.0f;
+			Bool possible = TRUE;
+			while (!open.empty() && possible)
+			{
+				const Int gun = open.back();
+				open.pop_back();
+				need += pairs[gun];
+				worth += guns[gun]->getTemplate()->calcCostToBuild(m_player);
+				possible = pairs[gun] > 0;
+				for (Int other = 0; other < total && possible; ++other)
+					if (!group[other] && covers(other, gun))
+					{
+						group[other] = 1;
+						open.push_back(other);
+					}
+			}
+			if (!possible)
+				continue;
+			if (used + need > available)
+				continue;
+			const Real score = worth / (1.0f + WWMath::Sqrtf(wingDist(*guns[seed]->getPosition(), rally)) / 4000.0f);
+			if (score > bestScore)
+			{
+				best = group;
+				bestScore = score;
+			}
+		}
+		if (best.empty())
+			break;
+		for (Int gun = 0; gun < total; ++gun)
+			for (Int copy = 0; best[gun] && !struck[gun] && copy < pairs[gun]; ++copy)
+				targets[used++] = guns[gun];
+		struck = best;
+	}
+	if (TheGlobalData->m_aiTrace && used)
+		printf("GX_SPOT %u %d struck %d %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), used, available);
+	return used;
+}
+
 // Pairs strike separate air defenses at the same moment, so no gun survives to cover another.
 Bool AIPlayer::planRaptorVolley(Object **flight, Int ready, Object **aa, Int guns, const ObjectID *missions, Int missionCount)
 {
@@ -708,6 +771,9 @@ Bool AIPlayer::planRaptorVolley(Object **flight, Int ready, Object **aa, Int gun
 	Object *targets[fullGunList];
 	Int count = 0;
 	const Bool massed = TheGameLogic->followsAIRules(AI_RULES_MASSED_WING);
+	const Bool spots = TheGameLogic->followsAIRules(AI_RULES_RAPTOR_SPOT_STRIKES);
+	std::vector<Object *> known;
+	std::vector<Int> pairsFor;
 	for (Int i = 0; i < guns; ++i)
 	{
 		Object *gun = aa[i];
@@ -715,6 +781,15 @@ Bool AIPlayer::planRaptorVolley(Object **flight, Int ready, Object **aa, Int gun
 		for (Int j = 0; j < missionCount; ++j)
 			inbound |= missions[j] == gun->getID();
 		const Bool post = massed && gun->isKindOf(KINDOF_STRUCTURE);
+		if (spots)
+		{
+			// A gun already under attack still covers the others.
+			const Bool possible = !inbound && (gun->isKindOf(KINDOF_VEHICLE) || post) && !gun->isContained() && !TheGameLogic->isNoRushProtected(gun, m_player) &&
+			    jets[0]->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, gun, CMD_FROM_AI) >= ATTACKRESULT_POSSIBLE_AFTER_MOVING;
+			known.push_back(gun);
+			pairsFor.push_back(possible ? (wingJetsFor(jets[0], gun, 2, 1.05f) + 1) / 2 : 0);
+			continue;
+		}
 		if (inbound || (!gun->isKindOf(KINDOF_VEHICLE) && !post) || gun->isContained() || TheGameLogic->isNoRushProtected(gun, m_player) ||
 		    jets[0]->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, gun, CMD_FROM_AI) < ATTACKRESULT_POSSIBLE_AFTER_MOVING)
 			continue;
@@ -728,6 +803,8 @@ Bool AIPlayer::planRaptorVolley(Object **flight, Int ready, Object **aa, Int gun
 			targets[at] = gun;
 		}
 	}
+	if (spots)
+		count = pickRaptorSpots(known, pairsFor, min(assembled / 2, maxRaptorPairs), targets);
 	if (count > maxRaptorPairs)
 		count = maxRaptorPairs;
 
@@ -750,7 +827,7 @@ Bool AIPlayer::planRaptorVolley(Object **flight, Int ready, Object **aa, Int gun
 		}
 		return FALSE;
 	};
-	for (Bool changed = TRUE; changed && count >= 2;)
+	for (Bool changed = TRUE; !spots && changed && count >= 2;)
 	{
 		changed = FALSE;
 		for (Int i = 0; i < count && !changed; ++i)
