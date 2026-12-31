@@ -277,7 +277,7 @@ Object *AIPlayer::findScout()
 	for( DLINK_ITERATOR<Object> iter = team->iterate_TeamMemberList(); !iter.done(); iter.advance() )
 	{
 		Object *obj = iter.cur();
-		if( obj == nullptr || obj->isEffectivelyDead() )
+		if( obj == nullptr || obj->isEffectivelyDead() || !maverickTakesOrders( obj ) )
 			continue;
 		if( !obj->isKindOf( KINDOF_INFANTRY ) && !obj->isKindOf( KINDOF_VEHICLE ) )
 			continue;
@@ -628,7 +628,7 @@ void AIPlayer::doScouting()
 			}
 			if( hasReconTarget )
 			{
-				mod->doSpecialPowerAtLocation( &reconTarget, 0.0f, CMD_FROM_AI );
+				AIRecord::specialPowerAtLocation(mod, &reconTarget, 0.0f, CMD_FROM_AI );
 			}
 		}
 	}
@@ -858,7 +858,7 @@ void AIPlayer::scanInvisibleAttackers()
 		return;
 	if (van && now <= m_invisibleShotFrame + 4u * LOGICFRAMES_PER_SECOND)
 	{
-		van->findSpecialPowerModuleInterface(SPECIAL_RADAR_VAN_SCAN)->doSpecialPowerAtLocation(&m_invisibleShotFrom, 0.0f, CMD_FROM_AI);
+		AIRecord::specialPowerAtLocation(van->findSpecialPowerModuleInterface(SPECIAL_RADAR_VAN_SCAN), &m_invisibleShotFrom, 0.0f, CMD_FROM_AI);
 		m_invisibleScanFrame = now;
 		if (TheGlobalData->m_aiTrace)
 			printf("GX_STEALTH_SCAN %u %d %.0f %.0f %d\n", now, me, m_invisibleShotFrom.x, m_invisibleShotFrom.y, m_invisibleAttacks);
@@ -875,8 +875,8 @@ void AIPlayer::scanInvisibleAttackers()
 	for (Object *o = TheGameLogic->getFirstObject(); shown && o && sent < 6; o = o->getNextObject())
 	{
 		if (o->getControllingPlayer() != m_player || o->isEffectivelyDead() || o->isContained() || o->isKindOf(KINDOF_STRUCTURE) ||
-		    !o->isKindOf(KINDOF_CAN_ATTACK) || !o->getAI() || !o->getAI()->isIdle() || o->isKindOf(KINDOF_DOZER) || o->isKindOf(KINDOF_HARVESTER) ||
-		    wingDist(*o->getPosition(), *shown->getPosition()) > sqr(500.0f) ||
+		    !o->isKindOf(KINDOF_CAN_ATTACK) || !maverickTakesOrders(o) || !o->getAI() || !o->getAI()->isIdle() || o->isKindOf(KINDOF_DOZER) ||
+		    o->isKindOf(KINDOF_HARVESTER) || wingDist(*o->getPosition(), *shown->getPosition()) > sqr(500.0f) ||
 		    o->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, shown, CMD_FROM_AI) < ATTACKRESULT_POSSIBLE_AFTER_MOVING)
 			continue;
 		o->getAI()->aiAttackObject(shown, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);

@@ -92,7 +92,10 @@ void AIPlayer::protectWorkers()
 				m_workersAway.erase(away);
 				if (ai && ai->getSupplyTruckAIInterface())
 				{
-					ai->getSupplyTruckAIInterface()->setForceWantingState(TRUE);
+					{
+						AIRecord::Act act(AIRecord::DID_WANTING_STATE, worker, Bool(TRUE));
+						ai->getSupplyTruckAIInterface()->setForceWantingState(TRUE);
+					}
 					ai->aiIdle(CMD_FROM_AI);
 				}
 			}

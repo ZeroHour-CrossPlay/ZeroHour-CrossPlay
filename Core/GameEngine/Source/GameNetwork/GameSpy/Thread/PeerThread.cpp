@@ -575,6 +575,8 @@ void GameSpyPeerMessageQueue::startThread()
 
 void GameSpyPeerMessageQueue::endThread()
 {
+	if (m_thread)
+		m_thread->Stop();
 	delete m_thread;
 	m_thread = nullptr;
 }

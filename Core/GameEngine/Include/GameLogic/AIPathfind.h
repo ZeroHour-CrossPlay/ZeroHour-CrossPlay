@@ -189,6 +189,8 @@ public:
 
 	const ICoord2D *getExtent() const {return &m_extent.hi;}
 
+	Int getCellsAllocated() const { return m_cumulativeCellsAllocated; }	///< part of the checksum
+	void setCellsAllocated( Int cells ) { m_cumulativeCellsAllocated = cells; }
 	void setIgnoreObstacleID( ObjectID objID );					///< if non-zero, the pathfinder will ignore the given obstacle
 
 	Bool validMovementPosition( Bool isCrusher, LocomotorSurfaceTypeMask acceptableSurfaces, PathfindCell *toCell, PathfindCell *fromCell = nullptr );		///< Return true if given position is a valid movement location

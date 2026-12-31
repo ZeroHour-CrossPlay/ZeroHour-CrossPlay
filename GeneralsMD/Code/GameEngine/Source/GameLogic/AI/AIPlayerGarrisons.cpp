@@ -148,10 +148,14 @@ void AIPlayer::holdFlashBangs()
 			if (TheGlobalData->m_aiTrace && !o->isCurWeaponLocked())
 				printf("GX_FLASH_BANG %u %d %d %s\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), int(o->getID()),
 				       victim->getTemplate()->getName().str());
+			AIRecord::Act act(AIRecord::DID_WEAPON_LOCK, o, SECONDARY_WEAPON, LOCKED_PERMANENTLY);
 			o->setWeaponLock(SECONDARY_WEAPON, LOCKED_PERMANENTLY);
 		}
-		else
+		else if (o->isCurWeaponLocked())
+		{
+			AIRecord::Act act(AIRecord::DID_RELEASE_WEAPON_LOCK, o, LOCKED_PERMANENTLY);
 			o->releaseWeaponLock(LOCKED_PERMANENTLY);
+		}
 	}
 }
 
@@ -208,7 +212,7 @@ void AIPlayer::handleGarrisons()
 				threatening[g] = TRUE;
 			if (d < best) { best = d; nearest = g; }
 		}
-		if (nearest < 0)
+		if (nearest < 0 || (TheGameLogic->followsAIRules(AI_RULES_DRONES_IGNORE_MINES) && !maverickTakesOrders(o)))
 			continue;
 		Object *garrison = garrisons[nearest];
 		Int slot;
@@ -221,7 +225,10 @@ void AIPlayer::handleGarrisons()
 			    o->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, garrison, CMD_FROM_AI) < ATTACKRESULT_POSSIBLE_AFTER_MOVING)
 				continue;
 			if (slot > PRIMARY_WEAPON)
-				o->setWeaponLock((WeaponSlotType)slot, LOCKED_TEMPORARILY);
+				{
+					AIRecord::Act act(AIRecord::DID_WEAPON_LOCK, o, (WeaponSlotType)slot, LOCKED_TEMPORARILY);
+					o->setWeaponLock((WeaponSlotType)slot, LOCKED_TEMPORARILY);
+				}
 			ai->aiAttackObject(garrison, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
 			++clearing[nearest];
 			if (TheGlobalData->m_aiTrace)

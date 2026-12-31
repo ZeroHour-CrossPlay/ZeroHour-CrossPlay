@@ -1117,7 +1117,7 @@ Bool AIPlayer::strikeAirDefenses(Object **ready, Int *readyCount)
 		}
 		else if ((o->isKindOf(KINDOF_STRUCTURE) || (o->isKindOf(KINDOF_VEHICLE) && !(o->getAI() && o->getAI()->isMoving()))) &&
 		         !o->isKindOf(KINDOF_AIRCRAFT) && !o->isDisabled() && wingFinished(o) && m_player->getRelationship(o->getTeam()) == ENEMIES &&
-		         ((o->isKindOf(KINDOF_CAN_ATTACK) && maverickTemplateCanAttackAir(o->getTemplate())) || (stingerSites && isStingerSite(o)) || (allDefenses && isMannedDefense(o))) &&
+		         ((o->isKindOf(KINDOF_CAN_ATTACK) && maverickTemplateCanAttackAir(o->getTemplate())) || (stingerSites && isStingerSite(o)) || (allDefenses && isMannedDefense(o, m_player))) &&
 		         maverickKnowsAbout(o, me) && !TheGameLogic->isNoRushProtected(o, m_player))
 			guns.push_back(o);
 	}

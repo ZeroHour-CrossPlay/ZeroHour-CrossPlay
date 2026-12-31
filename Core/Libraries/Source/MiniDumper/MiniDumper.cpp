@@ -56,9 +56,12 @@ void MiniDumper::shutdownMiniDumper()
 {
 	if (TheMiniDumper)
 	{
-		TheMiniDumper->ShutDown();
-		TheMiniDumper->~MiniDumper();
-		::HeapFree(::GetProcessHeap(), 0, TheMiniDumper);
+		// The thread still uses the object if it has not ended.
+		if (TheMiniDumper->ShutDown())
+		{
+			TheMiniDumper->~MiniDumper();
+			::HeapFree(::GetProcessHeap(), 0, TheMiniDumper);
+		}
 		TheMiniDumper = nullptr;
 	}
 }
@@ -255,8 +258,8 @@ void MiniDumper::ShutdownDumpThread()
 			// Wait for thread exit was successful
 			break;
 		case WAIT_TIMEOUT:
-			DEBUG_LOG(("MiniDumper::ShutdownDumpThread: Waiting for dumping thread to exit timed out, killing thread", waitRet));
-			::TerminateThread(m_dumpThread, MiniDumperExitCode_ForcedTerminate);
+			// @bugfix TigerWare 31/12/2026 Leave the thread to the end of the process. Killing it can leave the heap locked.
+			DEBUG_LOG(("MiniDumper::ShutdownDumpThread: Waiting for dumping thread to exit timed out"));
 			break;
 		case WAIT_FAILED:
 			DEBUG_LOG(("MiniDumper::ShutdownDumpThread: Waiting for minidump triggering failed: status=%u, error=%u", waitRet, ::GetLastError()));
@@ -268,13 +271,17 @@ void MiniDumper::ShutdownDumpThread()
 	}
 }
 
-void MiniDumper::ShutDown()
+Bool MiniDumper::ShutDown()
 {
 	ShutdownDumpThread();
 
+	if (IsDumpThreadStillRunning())
+	{
+		return false;
+	}
+
 	if (m_dumpThread != nullptr)
 	{
-		DEBUG_ASSERTCRASH(!IsDumpThreadStillRunning(), ("MiniDumper::ShutDown: ShutdownDumpThread() was unable to stop Dump thread"));
 		::CloseHandle(m_dumpThread);
 		m_dumpThread = nullptr;
 	}
@@ -304,6 +311,8 @@ void MiniDumper::ShutDown()
 	}
 
 	m_miniDumpInitialized = false;
+
+	return true;
 }
 
 DWORD MiniDumper::ThreadProcInternal()

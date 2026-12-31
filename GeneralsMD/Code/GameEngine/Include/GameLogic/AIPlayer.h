@@ -168,6 +168,8 @@ public:
 public: // AIPlayer interface, may be overridden by AISkirmishPlayer.  jba.
 
 	virtual void update();											///< simulates the behavior of a player
+	void think();	///< update(), or what it did in the replay
+	Bool isThinking() const { return m_thinking; }	///< orders given now come from the computer player
 
 	virtual void newMap();											///< New map loaded call.
 
@@ -201,6 +203,7 @@ public:
 	GameDifficulty getAIDifficulty() const;
 	void setAIDifficulty(GameDifficulty difficulty) {m_difficulty = difficulty;}
 	const char *getStrategy() const { return m_strategy; }
+	void showStrategy(const char *strategy) { m_strategy = strategy; }	///< of the replay
 	Bool holdsSneakAttack() const { return m_sneakLoading; }
 	Bool reservesSatellite(UnsignedInt frame) const { return (isWingPocket() || raptorWing()) && (frame < m_wingReserveUntil || frame < m_wingScanUntil); }
 	Bool isWingPocket() const { return m_wingRole == WingPocket; }
@@ -641,16 +644,17 @@ protected:
 	Int m_volleySize = 0;
 	UnsignedInt m_volleyEnd = 0;
 	Bool planRaptorVolley(Object **flight, Int ready, Object **aa, Int guns, const ObjectID *missions, Int missionCount,
-	                      const std::vector<Object *> &missileDefenses, const Coord3D *beaconAt, Int wing);
+	                      const std::vector<Object *> &harmlessDefenses, const Coord3D *beaconAt, Int wing);
 	Int pickDefenseGroups(const std::vector<Object *> &guns, const std::vector<Int> &pairs, Int harmfulCount, const Coord3D *beaconAt, Int available,
 	                    Object **targets, Int *fewestPairs) const;
 	void launchVolley(Object **jets, Int assembled, Object *const *targets, const Int *jetsFor, Int count);
 	Bool strikeEnemyArmy(Object **flight, Int ready, Int wing, Object *const *aa, Int guns, const ObjectID *missions, Int missionCount);
 	Bool shootsAtOurGroundUnits(const Object *gun) const;
 	Bool isArmyStrikeTarget(const Object *target) const;
+	Int armyStrikeJetsLeft() const;
 	Bool toleratesAntiAir(ObjectID gun) const;
 	Bool endangersKingRaptors(const Object *o) const;
-	Int m_bigStrikeJets = 0;	///< not saved, like the rest: jets of the strike on an enemy army under way
+	Int m_armyStrikeJets = 0;	///< not saved, like the next two: jets of the strike on an enemy army under way
 	std::vector<ObjectID> m_toleratedAntiAir;	///< idle anti-air that strike leaves alone
 	UnsignedInt m_bigStrikeGatherFrame = 0;	///< since when the wing gathers for the next one; 0 = it does not
 	Bool wingBaseAttacked() const;
@@ -934,6 +938,7 @@ protected:
 protected:
 
 	Player *m_player;									///< the Player we represent
+	Bool m_thinking = FALSE;	///< inside update()
 
 	Bool		m_readyToBuildTeam;				///< True if the team select timer has expired.
 	Bool		m_readyToBuildStructure;	///< True if the buildDelay timer has expired.

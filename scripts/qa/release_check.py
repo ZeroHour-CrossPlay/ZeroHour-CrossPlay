@@ -8,7 +8,10 @@ bases     Both players get their base, even if one selected a start spot that th
 repeat    The same match of six computers, played twice, goes the same way.
 save      Two players on a LAN save their match. The host continues it with a guest who doesn't have the save,
           and both PCs compute the same.
-recorded  The matches in bench/recorded play back as recorded, whatever the last release did with them.
+commands  A LAN match with a computer player plays back from what that player did, and so does an old match after adding
+          that to it.
+recorded  The matches in bench/recorded play back as recorded, whatever the last release did with them. One contains what
+          its computer players did, so later versions must keep reading that.
 replays   The newest recorded match of each version plays back as recorded. Some old ones don't in the last release
           either: with --released-exe only a match that got worse fails.
 
@@ -32,6 +35,7 @@ HERE = Path(__file__).resolve().parent
 RECORDED = HERE / "bench/recorded"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 SAVE = "releasecheck.sav"
+COMPUTER_COMMANDS = b"COMC"  # ReplayRecords.h
 MAP = "maps/tournament desert/tournament desert.map"
 
 
@@ -85,6 +89,14 @@ def lan_problem(host, guest, codes):
         return "the players have no frame in common"
     different = sorted((int(frame) for frame in common if ours[frame] != theirs[frame]))
     return f"different from frame {different[0]}" if different else None
+
+
+def playback_problem(text, code):
+    """Why a match didn't play back as recorded, or None."""
+    stopped = next((line for line in text.splitlines() if line.startswith("[AIRecord]")), None)
+    if stopped:
+        return stopped
+    return None if code == 0 and "REPLAY_CRC_VERIFIED" in text else f"differs from the recording, exit code {code}"
 
 
 class Check:
@@ -143,7 +155,8 @@ class Check:
             if problem:
                 return problem
             matches.append(lines)
-        return first_difference(*matches)
+        refused = next((line for line in matches[0] if line.startswith("GX_REFUSED ")), None)
+        return f"a computer orders a missile or drone: {refused}" if refused else first_difference(*matches)
 
     def lan_match(self, name, map_name, frames, guest_folder, *options):
         # Addresses that never leave this PC.
@@ -174,13 +187,39 @@ class Check:
         problem = self.lan_match("continue", SAVE, 1200, "new-guest")
         return f"continued match: {problem}" if problem else None
 
+    def play_recorded(self, replay, *options):
+        """The problem when playing back a match, if any."""
+        log = self.out / f"{replay.stem}{''.join(options)}.log"
+        with log.open("w", encoding="utf8") as output:
+            run = subprocess.run([str(self.exe), "-headless", "-assetPath", str(self.assets), *options, "-replay", str(replay)],
+                                 cwd=self.exe.parent, stdout=output, stderr=subprocess.STDOUT, timeout=self.timeout,
+                                 creationflags=NO_WINDOW, env=self.env("user"), check=False)
+        return playback_problem(log.read_text(encoding="utf8", errors="replace"), run.returncode)
+
+    def commands(self):
+        problem = self.lan_match("commands", MAP, 5400, "guest")
+        if problem:
+            return f"LAN match: {problem}"
+        replays = sorted((self.out / "host/Replays").glob("*.rep"), key=lambda path: path.stat().st_mtime)
+        if not replays:
+            return "the LAN match left no replay"
+        lan = self.out / "commands-lan.rep"
+        lan.write_bytes(replays[-1].read_bytes())
+        if COMPUTER_COMMANDS not in lan.read_bytes():
+            return "the replay of the LAN match doesn't contain what the computer player did"
+        problem = self.play_recorded(lan)
+        if problem:
+            return f"replay of the LAN match: {problem}"
+        old = self.out / "commands-old.rep"
+        old.write_bytes((RECORDED / "1.6.22-iron-dragon.rep").read_bytes())
+        problem = self.play_recorded(old, "-addComputerCommands") or self.play_recorded(self.out / "commands-old-ai.rep")
+        return f"old match: {problem}" if problem else None
+
     def recorded(self):
         replays = sorted(RECORDED.glob("*.rep"))
         if not replays:
             return f"no matches in {RECORDED}"
-        differ = [replay.stem for replay in replays
-                  if not run_case(self.exe, self.assets, replay, self.out / f"recorded-{replay.stem}", False, self.timeout,
-                                  True, self.env("user"))["complete"]]
+        differ = [replay.stem for replay in replays if self.play_recorded(replay)]
         return f"{', '.join(differ)} differ from the recording" if differ else None
 
     def replays(self):
@@ -204,7 +243,7 @@ class Check:
 
 
 CHECKS = {"no-rush": Check.no_rush, "bases": Check.bases, "repeat": Check.repeat, "save": Check.save,
-          "recorded": Check.recorded, "replays": Check.replays}
+          "commands": Check.commands, "recorded": Check.recorded, "replays": Check.replays}
 
 
 def main():

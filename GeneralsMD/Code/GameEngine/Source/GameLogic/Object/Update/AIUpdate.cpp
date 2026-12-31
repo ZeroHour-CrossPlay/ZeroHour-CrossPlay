@@ -29,6 +29,8 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "GameLogic/AIRecord.h"
+
 #define DEFINE_LOCOMOTORSET_NAMES					// for TheLocomotorSetNames[]
 #define DEFINE_AUTOACQUIRE_NAMES
 
@@ -2576,6 +2578,7 @@ Real AIUpdateInterface::getLocomotorDistanceToGoal()
  */
 void AIUpdateInterface::joinTeam()
 {
+	AIRecord::Act act(AIRecord::DID_JOIN_TEAM, getObject());
 	// the dead don't listen very well
 	if (isAiInDeadState())
 		return;
@@ -2704,6 +2707,20 @@ Bool AIUpdateInterface::isAllowedToRespondToAiCommands(const AICommandParms* par
   // ALLOWING ONLY THE SPECTREUPDATE TO COMMAND IT VIA CMD_FROM_AI
   // AUTHOR, LORENZEN... 5/15/03
 
+	// @bugfix TigerWare 30/12/2026 A computer player redirected its own missiles in flight. Idle ones still wait for their launch order.
+	if (TheGameLogic->followsAIRules(AI_RULES_ORDER_ONLY_UNITS) && (getObject()->isKindOf(KINDOF_NO_SELECT) ||
+	    (!isIdle() && (getObject()->isKindOf(KINDOF_PROJECTILE) || getObject()->isKindOf(KINDOF_PARACHUTE)))))
+	{
+		const Player *owner = getObject()->getControllingPlayer();
+		const AIPlayer *computer = owner ? owner->getComputerController() : nullptr;
+		if (computer && computer->isThinking())
+		{
+			if (TheGlobalData->m_aiTrace)
+				printf("GX_REFUSED %u %d %s %d\n", TheGameLogic->getFrame(), owner->getPlayerIndex(), getObject()->getTemplate()->getName().str(), int(parms->m_cmd));
+			return FALSE;
+		}
+	}
+
 	if (parms->m_cmdSource != CMD_FROM_PLAYER && TheGameLogic->isNoRushActive() && leadsIntoNoRushBase(getObject(), parms))
 		return FALSE;
 
@@ -2744,9 +2761,10 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 	if (Player *owner = getObject()->getControllingPlayer())
 		if (AIPlayer *computer = owner->getComputerController())
 		{
-			if (parms->m_cmdSource != CMD_FROM_PLAYER && computer->refusesAttackWhileReloading(getObject(), *parms))
+			if (parms->m_cmdSource != CMD_FROM_PLAYER && TheGameLogic->followsAIRules(AI_RULES_BUGGIES_BREAK_OFF) &&
+			    AIRecord::think(AIRecord::THINK_REFUSES_ATTACK, [&] { return computer->refusesAttackWhileReloading(getObject(), *parms); }))
 				return;
-			computer->endPullBack(getObject()->getID(), *parms);
+			AIRecord::think(AIRecord::THINK_END_PULL_BACK, [&] { computer->endPullBack(getObject()->getID(), *parms); });
 		}
 #ifdef _WIN32
 	if (TheGlobalData->m_aiTrace && parms->m_cmdSource != CMD_FROM_PLAYER && getObject()->getControllingPlayer() &&
@@ -3033,6 +3051,7 @@ void AIUpdateInterface::steer(UnsignedInt until)
 // Ends what the unit was doing: a move given on top of an attack is only a detour from it.
 void AIUpdateInterface::steerTo(const Coord3D &to, Bool reverses, Bool straight, UnsignedInt until)
 {
+	AIRecord::Act act(AIRecord::DID_STEER_TO, getObject(), to, reverses, straight, until);
 	const Coord3D *goal = getGoalPosition();
 	const Bool sameWay = isSteered() && m_steersStraight == straight && m_steersInReverse == reverses && getStateMachine()->getCurrentStateID() == AI_MOVE_TO && goal &&
 	    sqr(goal->x - to.x) + sqr(goal->y - to.y) < sqr(30.0f);
@@ -3052,6 +3071,7 @@ void AIUpdateInterface::steerTo(const Coord3D &to, Bool reverses, Bool straight,
 
 void AIUpdateInterface::steerToRepairs(Object *depot, UnsignedInt until)
 {
+	AIRecord::Act act(AIRecord::DID_STEER_TO_REPAIRS, getObject(), depot, until);
 	steer(until);
 	if (getStateMachine()->getCurrentStateID() != AI_DOCK)
 		aiGetRepaired(depot, CMD_FROM_AI);
@@ -3059,6 +3079,7 @@ void AIUpdateInterface::steerToRepairs(Object *depot, UnsignedInt until)
 
 void AIUpdateInterface::steerStop(UnsignedInt until)
 {
+	AIRecord::Act act(AIRecord::DID_STEER_STOP, getObject(), until);
 	steer(until);
 	if (getStateMachine()->getCurrentStateID() == AI_IDLE)
 		return;
@@ -4799,7 +4820,7 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 	if (TheGameLogic->followsAIRules(AI_RULES_DEMO_HOLD_FIRE))
 		if (const Player *p=obj->getControllingPlayer())
 			if (const AIPlayer *controller=p->getComputerController())
-				if (controller->holdsDemoRaidFire(obj->getID())) return nullptr;
+				if (AIRecord::think(AIRecord::THINK_HOLDS_FIRE, [&] { return controller->holdsDemoRaidFire(obj->getID()); })) return nullptr;
 
 	// if we're dead, we can't attack
 	if (obj->isEffectivelyDead())

@@ -37,12 +37,15 @@
 #endif
 #endif
 
-// _cdecl / __cdecl
+// _cdecl / __cdecl / __stdcall
 #ifndef _cdecl
 #define _cdecl
 #endif
 #ifndef __cdecl
 #define __cdecl
+#endif
+#ifndef __stdcall
+#define __stdcall
 #endif
 
 // OutputDebugString

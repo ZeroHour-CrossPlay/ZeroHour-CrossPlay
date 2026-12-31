@@ -342,7 +342,7 @@ void AIPlayer::captureOil()
 		{
 			if (TheGlobalData->m_aiTrace)
 				printf("GX_OIL_CAPTURE %u %d %d\n", now, m_player->getPlayerIndex(), int(targets[t]->getID()));
-			capture->doSpecialPowerAtObject(targets[t], 0);
+			AIRecord::specialPowerAtObject(capture, targets[t], 0);
 		}
 		else if (wingDist(*capturer->getPosition(), *targets[t]->getPosition()) > sqr(150.0f))
 			ai->aiMoveToObject(targets[t], CMD_FROM_AI);

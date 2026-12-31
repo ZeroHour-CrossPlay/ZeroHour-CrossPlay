@@ -688,7 +688,7 @@ void AIPlayer::launchDueRaptorPairs()
 	if (m_volleySize && now >= m_volleyEnd)
 	{
 		m_volleySize = 0;
-		m_bigStrikeJets = 0;
+		m_armyStrikeJets = 0;
 		m_toleratedAntiAir.clear();
 	}
 }
@@ -717,14 +717,14 @@ Int AIPlayer::pickDefenseGroups(const std::vector<Object *> &guns, const std::ve
 		    TheGameLogic->findObjectByID(s.id) : nullptr;
 		if (o && !(s.kinds & SEEN_AIRCRAFT) && endangersKingRaptors(o) &&
 		    std::find(guns.begin(), guns.end(), o) == guns.end())
-			hidden.emplace_back(s.pos, maverickTemplateMaxWeaponRange(o->getTemplate()));
+			hidden.emplace_back(s.pos, antiAirRange(o));
 	}
 	const auto hiddenCovers = [&](Int target) {
 		return std::any_of(hidden.begin(), hidden.end(), [&](const auto &gun) { return reaches(gun.first, gun.second, *guns[target]->getPosition()); });
 	};
 	std::vector<Real> range;
 	for (const Object *gun : guns)
-		range.push_back(maverickTemplateMaxWeaponRange(gun->getTemplate()));
+		range.push_back(antiAirRange(gun));
 	const auto covers = [&](Int gun, Int target) -> Bool {
 		if (allGuns)
 			return reaches(*guns[gun]->getPosition(), range[gun], *guns[target]->getPosition());
@@ -811,7 +811,7 @@ Bool AIPlayer::gatherForDefenseGroup(Int pairs, Int wing)
 
 // Pairs strike separate air defenses at the same moment, so no gun survives to cover another.
 Bool AIPlayer::planRaptorVolley(Object **flight, Int ready, Object **aa, Int guns, const ObjectID *missions, Int missionCount,
-                                const std::vector<Object *> &missileDefenses, const Coord3D *beaconAt, Int wing)
+                                const std::vector<Object *> &harmlessDefenses, const Coord3D *beaconAt, Int wing)
 {
 	constexpr Int fullGunList = 64;
 	if (m_volleySize || guns >= fullGunList)
@@ -831,10 +831,10 @@ Bool AIPlayer::planRaptorVolley(Object **flight, Int ready, Object **aa, Int gun
 	const Bool groupStrikes = TheGameLogic->followsAIRules(AI_RULES_RAPTOR_GROUP_STRIKES);
 	std::vector<Object *> known;
 	std::vector<Int> pairsFor;
-	const Int all = guns + Int(missileDefenses.size());
+	const Int all = guns + Int(harmlessDefenses.size());
 	for (Int i = 0; i < all; ++i)
 	{
-		Object *gun = i < guns ? aa[i] : missileDefenses[i - guns];
+		Object *gun = i < guns ? aa[i] : harmlessDefenses[i - guns];
 		Bool inbound = FALSE;
 		for (Int j = 0; j < missionCount; ++j)
 			inbound |= missions[j] == gun->getID();
@@ -910,7 +910,7 @@ Bool AIPlayer::planRaptorVolley(Object **flight, Int ready, Object **aa, Int gun
 		}
 	}
 	// One pair is a strike of its own only at a defense that single strikes leave alone.
-	const Bool lonePairAllowed = count == 1 && (beaconAt || std::find(missileDefenses.begin(), missileDefenses.end(), targets[0]) != missileDefenses.end());
+	const Bool lonePairAllowed = count == 1 && (beaconAt || std::find(harmlessDefenses.begin(), harmlessDefenses.end(), targets[0]) != harmlessDefenses.end());
 	if (count < 2 && !lonePairAllowed)
 		return FALSE;
 
@@ -1263,7 +1263,7 @@ void AIPlayer::followTunnelStrike()
 				auto scan = obj->findSpecialPowerModuleInterface(SPECIAL_SPY_SATELLITE);
 				if (!scan || !scan->isReady())
 					continue;
-				scan->doSpecialPowerAtLocation(&m_wingScanPos, 0.0f, CMD_FROM_AI);
+				AIRecord::specialPowerAtLocation(scan, &m_wingScanPos, 0.0f, CMD_FROM_AI);
 				m_wingScanUntil = now + 12 * second;
 				m_strategy = "Scanning tunnel";
 				break;

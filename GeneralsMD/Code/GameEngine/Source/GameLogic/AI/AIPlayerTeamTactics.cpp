@@ -167,7 +167,7 @@ void AIPlayer::commandTeams(const TacticsScan &scan)
 			for( DLINK_ITERATOR<Object> objIter = team->iterate_TeamMemberList(); !objIter.done(); objIter.advance() )
 			{
 				Object *unit = objIter.cur();
-				if( unit == nullptr || unit->isEffectivelyDead() || unit->isContained() )
+				if( unit == nullptr || unit->isEffectivelyDead() || unit->isContained() || !maverickTakesOrders( unit ) )
 					continue;
 				if (isRadarVan(unit->getTemplate()))
 					continue;
@@ -278,7 +278,7 @@ void AIPlayer::commandTeams(const TacticsScan &scan)
 							}
 							if (TheActionManager->canCaptureBuilding(unit, victim, CMD_FROM_AI))
 							{
-								unit->findSpecialPowerModuleInterface(SPECIAL_INFANTRY_CAPTURE_BUILDING)->doSpecialPowerAtObject(victim, 0);
+								AIRecord::specialPowerAtObject(unit->findSpecialPowerModuleInterface(SPECIAL_INFANTRY_CAPTURE_BUILDING), victim, 0);
 								if (TheGlobalData->m_aiTrace)
 									printf("GX_RECAPTURE %u %d %d %d %s %d %s\n", now, me, int(unit->getID()), int(victim->getID()),
 									       victim->getTemplate()->getName().str(), victim->getControllingPlayer() ? victim->getControllingPlayer()->getPlayerIndex() : -1,
@@ -563,7 +563,7 @@ void AIPlayer::commandTeams(const TacticsScan &scan)
 						Real bestPartnerSqr = sqr( 350.0f );
 						for( Object *ally = TheGameLogic->getFirstObject(); ally; ally = ally->getNextObject() )
 						{
-							if( ally == unit || ally->isEffectivelyDead() || ally->isContained() || ally->getControllingPlayer() != m_player )
+							if( ally == unit || ally->isEffectivelyDead() || ally->isContained() || ally->getControllingPlayer() != m_player || !maverickTakesOrders( ally ) )
 								continue;
 							if( maverickInTeamArray( ally->getTeam(), assemblingTeams, numAssembling ) )
 								continue;

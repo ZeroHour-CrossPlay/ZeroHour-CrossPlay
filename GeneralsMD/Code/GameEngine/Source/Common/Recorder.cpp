@@ -25,6 +25,7 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/Recorder.h"
+#include "Common/ReplayRecords.h"
 #include "Common/SimulationFileProfile.h"
 #include "Common/file.h"
 #include "Common/FileSystem.h"
@@ -47,6 +48,7 @@
 #include "GameNetwork/GameSpy/PeerDefs.h"
 #endif
 #include "GameNetwork/networkutil.h"
+#include "GameLogic/AIRecord.h"
 #include "GameLogic/GameLogic.h"
 #include "Common/RandomValue.h"
 #include "Common/CRCDebug.h"
@@ -406,6 +408,7 @@ void RecorderClass::init() {
  * Reset the recorder to the "initialized state."
  */
 void RecorderClass::reset() {
+	AIRecord::end();
 	if (m_file != nullptr) {
 		m_file->close();
 		m_file = nullptr;
@@ -474,6 +477,9 @@ void RecorderClass::stopPlayback() {
 	// GeneralsX @bugfix fbraz3 22/09/2026 Reset playback frame state and mode on termination (#315, #325)
 	m_nextFrame = -1;
 	m_mode = RECORDERMODETYPE_NONE;
+	if (AIRecord::s_mode == AIRecord::RECORD)
+		m_computerCommands = AIRecord::takeRecorded();
+	AIRecord::end();
 	if (m_file != nullptr) {
 		m_file->close();
 		m_file = nullptr;
@@ -521,6 +527,7 @@ void RecorderClass::updateRecord()
 		} else if (msg->getType() == GameMessage::MSG_CLEAR_GAME_DATA) {
 			if (m_file != nullptr) {
 				lastFrame = -1;
+				writeComputerCommands();
 				writeToFile(msg);
 				stopRecording();
 				needFlush = FALSE;
@@ -537,6 +544,12 @@ void RecorderClass::updateRecord()
 			}
 		}
 		msg = msg->next();
+	}
+
+	// Not all at the end, so a crash only loses the last seconds.
+	if (m_file != nullptr && TheGameLogic->getFrame() >= m_computerCommandsFrame + 30 * m_recordingSimulationRate) {
+		writeComputerCommands();
+		needFlush = TRUE;
 	}
 
 	if (needFlush) {
@@ -675,7 +688,7 @@ void RecorderClass::startRecording(GameDifficulty diff, GameMode originalGameMod
 	DEBUG_LOG(("RecorderClass::startRecording - theSlotList = %s", theSlotList.str()));
 
 	// write slot list (starting spots, color, alliances, etc
-	m_file->writeFormat("GX=%d;%s", AI_RULES_CURRENT, theSlotList.str());
+	m_file->writeFormat("TW=%d;TWV=%s;%s", AI_RULES_CURRENT, GitReleaseVersion, theSlotList.str());
 	m_file->writeChar("\0");
 
 	m_file->writeFormat("%d", localIndex);
@@ -724,6 +737,85 @@ void RecorderClass::startRecording(GameDifficulty diff, GameMode originalGameMod
 	*/
 
 	/// @todo Need to write game options when there are some to be written.
+
+	m_computerCommandsFrame = 0;
+	AIRecord::beginRecording();
+}
+
+void RecorderClass::writeComputerCommands()
+{
+	m_computerCommandsFrame = TheGameLogic->getFrame();
+	const std::vector<UnsignedByte> records = ReplayRecords::pack(AIRecord::takeRecorded(), m_computerCommandsFrame);
+	if (!records.empty())
+		m_file->write(records.data(), static_cast<Int>(records.size()));
+}
+
+// Plays back what the computer players did, if the replay contains it. Otherwise they think for themselves, with the
+// rules of the replay.
+void RecorderClass::readComputerCommands()
+{
+	const Int start = m_file->seek(0, File::CURRENT);
+	std::vector<UnsignedByte> records(max(0, m_file->size() - start));
+	records.resize(max(0, m_file->read(records.data(), static_cast<Int>(records.size()))));
+	m_file->seek(start, File::START);
+
+	ReplayRecords::ComputerCommands computers = ReplayRecords::unpack(records, m_replayWideCharBytes);
+	m_recordsEnd = start + computers.end;
+	m_lastRecordFrame = computers.frame;
+	m_computerCommands.clear();
+	if (!computers.commands.empty())
+		AIRecord::beginPlayback(std::move(computers.commands));
+	else if (TheGlobalData->m_addComputerCommands && !computers.found)
+		AIRecord::beginRecording();
+	else
+		AIRecord::end();
+}
+
+// readComputerCommands() has read them all.
+void RecorderClass::skipComputerCommands()
+{
+	Int playerIndex = 0;
+	m_file->read(&playerIndex, sizeof(playerIndex));
+	UnsignedByte numTypes = 0;
+	m_file->read(&numTypes, sizeof(numTypes));
+	Int integers = 0;
+	for (; numTypes; --numTypes)
+	{
+		UnsignedByte type[2] = {};	// and how many
+		m_file->read(type, sizeof(type));
+		integers += type[1];
+	}
+	m_file->seek(integers * static_cast<Int>(sizeof(Int)), File::CURRENT);
+}
+
+Bool RecorderClass::saveWithComputerCommands()
+{
+	if (m_computerCommands.empty())
+		return FALSE;
+	const AsciiString from = getReplayPathForRead(m_currentReplayFilename);
+	File *file = TheFileSystem->openFile(from.str(), File::READ | File::BINARY);
+	if (file == nullptr)
+		return FALSE;
+	std::vector<UnsignedByte> replay(m_recordsEnd);
+	const Bool complete = file->read(replay.data(), static_cast<Int>(replay.size())) == static_cast<Int>(replay.size());
+	file->close();
+	if (!complete)
+		return FALSE;
+
+	const std::vector<UnsignedByte> records = ReplayRecords::pack(m_computerCommands, m_lastRecordFrame);
+	replay.insert(replay.end(), records.begin(), records.end());
+	AsciiString to(from.str());
+	to.truncateBy(getReplayExtention().getLength());
+	to.concat("-ai");
+	to.concat(getReplayExtention());
+	file = TheFileSystem->openFile(to.str(), File::WRITE | File::BINARY);
+	if (file == nullptr)
+		return FALSE;
+	const Bool written = file->write(replay.data(), static_cast<Int>(replay.size())) == static_cast<Int>(replay.size());
+	file->close();
+	if (written)
+		printf("Saved \"%s\"\n", to.str());
+	return written;
 }
 
 /**
@@ -731,6 +823,9 @@ void RecorderClass::startRecording(GameDifficulty diff, GameMode originalGameMod
  * every game.
  */
 void RecorderClass::stopRecording() {
+	if (m_file != nullptr)
+		writeComputerCommands();
+	AIRecord::end();
 	logGameEnd();
 	if (TheNetwork)
 	{
@@ -950,6 +1045,24 @@ void RecorderClass::writeArgument(GameMessageArgumentDataType type, const GameMe
 	}
 }
 
+// @feature TigerWare 30/12/2026 Other releases may put tags of their own there; their numbers mean nothing here.
+Int RecorderClass::takeAIRules(AsciiString& gameOptions)
+{
+	Int rules = AI_RULES_RETAIL;
+	const char *text = gameOptions.str();
+	while (strncmp(text, "US=", 3) != 0 && strncmp(text, "M=", 2) != 0)
+	{
+		const char *end = strchr(text, ';');
+		if (end == nullptr)
+			return rules;
+		if (strncmp(text, "TW=", 3) == 0 || (strncmp(text, "GX=", 3) == 0 && atoi(text + 3) <= AI_RULES_FIELD_REPAIRS))
+			rules = atoi(text + 3);
+		text = end + 1;
+	}
+	gameOptions = AsciiString(text);
+	return rules;
+}
+
 /**
  * Read in a replay header, for (1) populating a replay listbox or (2) starting playback.  In
  * case (2), set FILE *m_file.
@@ -1019,13 +1132,7 @@ Bool RecorderClass::readReplayHeader(ReplayHeader& header, const AsciiString& fi
 
 	// Read in the GameInfo
 	header.gameOptions = readAsciiString();
-	Int aiRules = AI_RULES_RETAIL;
-	const char *rulesEnd = header.gameOptions.startsWith("GX=") ? strchr(header.gameOptions.str(), ';') : nullptr;
-	if (rulesEnd)
-	{
-		aiRules = atoi(header.gameOptions.str() + 3);
-		header.gameOptions = AsciiString(rulesEnd + 1);
-	}
+	const Int aiRules = takeAIRules(header.gameOptions);
 	if (forPlayback)
 		m_replayAIRules = aiRules;
 	m_gameInfo.reset();
@@ -1394,6 +1501,7 @@ Bool RecorderClass::playbackFile(AsciiString filename)
 
 	m_playbackSimulationRate = header.simulationRate;
 	m_nextFrame = 0;
+	readComputerCommands();
 	readNextFrame();
 	// readNextFrame() closes m_file via stopPlayback() if the first frame cannot be read.
 	if(m_file == nullptr)
@@ -1556,6 +1664,10 @@ void RecorderClass::appendNextCommand() {
 	Int bytesRead = m_file->read(&type, sizeof(type));
 	if (bytesRead != sizeof(type)) {
 		DEBUG_LOG(("RecorderClass::appendNextCommand - read failed on frame %d", m_nextFrame/*TheGameLogic->getFrame()*/));
+		return;
+	}
+	if (type == static_cast<GameMessage::Type>(ReplayRecords::COMPUTER_COMMANDS)) {
+		skipComputerCommands();
 		return;
 	}
 

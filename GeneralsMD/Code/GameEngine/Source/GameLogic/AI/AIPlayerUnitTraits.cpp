@@ -73,35 +73,42 @@ Bool MaverickAI::isFireBase(const Object *o)
 {
 	return o->isKindOf(KINDOF_FS_BASE_DEFENSE) && o->getTemplate()->getName().endsWith("FireBase");
 }
-// Any finished defense but an empty Bunker.
-Bool MaverickAI::isMannedDefense(const Object *o)
+// Of the Bunkers only those we see soldiers in, and not the Infantry General's: Minigunners shoot down jets.
+Bool MaverickAI::isMannedDefense(const Object *o, const Player *player)
 {
 	const ContainModuleInterface *contain = o->getContain();
 	return o->isKindOf(KINDOF_FS_BASE_DEFENSE) && wingFinished(o) &&
-	    (o->isKindOf(KINDOF_CAN_ATTACK) || isStingerSite(o) || !contain || !contain->isGarrisonable() || contain->getContainCount() > 0);
+	    (o->isKindOf(KINDOF_CAN_ATTACK) || isStingerSite(o) || !contain || !contain->isGarrisonable() ||
+	     (contain->getContainCount() > 0 && o->getShroudedStatus(player->getPlayerIndex()) <= OBJECTSHROUD_PARTIAL_CLEAR &&
+	      o->getControllingPlayer() && o->getControllingPlayer()->getSide() != "ChinaInfantryGeneral"));
 }
 // A Humvee, Battle Bus or Listening Outpost: its dummy anti-air weapon only lets the passengers aim at aircraft.
 Bool MaverickAI::isFiringTransport(const Object *o)
 {
-	return o->isKindOf(KINDOF_VEHICLE) && !o->isKindOf(KINDOF_AIRCRAFT) && !isHeavyTank(o->getTemplate()) && o->getContain() &&
+	return o->isKindOf(KINDOF_VEHICLE) && o->isKindOf(KINDOF_TRANSPORT) && !o->isKindOf(KINDOF_AIRCRAFT) && o->getContain() &&
 	    o->getContain()->isPassengerAllowedToFire();
 }
-// Passengers count once one of them has shot in the last minute, so that we know of them.
+// One of them has shot in the last minute.
+Bool MaverickAI::areKnownPassengers(const Object *transport)
+{
+	const ContainedItemsList *passengers = isFiringTransport(transport) ? transport->getContain()->getContainedItemsList() : nullptr;
+	return passengers && std::any_of(passengers->begin(), passengers->end(), [](const Object *passenger) {
+		const UnsignedInt last = passenger->getLastShotFiredFrame();
+		return last && TheGameLogic->getFrame() < last + 60 * LOGICFRAMES_PER_SECOND;
+	});
+}
 Int MaverickAI::priceWithPassengers(const Object *o, const Player *player)
 {
-	const Int price = o->getTemplate()->calcCostToBuild(player);
-	const ContainedItemsList *passengers = isFiringTransport(o) ? o->getContain()->getContainedItemsList() : nullptr;
-	if (!passengers)
-		return price;
-	Int inside = 0;
-	Bool shot = FALSE;
-	for (const Object *passenger : *passengers)
-	{
-		const UnsignedInt last = passenger->getLastShotFiredFrame();
-		shot = shot || (last && TheGameLogic->getFrame() < last + 60 * LOGICFRAMES_PER_SECOND);
-		inside += passenger->getTemplate()->calcCostToBuild(player);
-	}
-	return shot ? price + inside : price;
+	Int price = o->getTemplate()->calcCostToBuild(player);
+	if (areKnownPassengers(o))
+		for (const Object *passenger : *o->getContain()->getContainedItemsList())
+			price += passenger->getTemplate()->calcCostToBuild(player);
+	return price;
+}
+Real MaverickAI::antiAirRange(const Object *o)
+{
+	constexpr Real minigunnerRange = 350.0f;	// a transport's own weapon is a dummy
+	return TheGameLogic->followsAIRules(AI_RULES_STRIKE_ALL_DEFENSES) && isFiringTransport(o) ? minigunnerRange : maverickTemplateMaxWeaponRange(o->getTemplate());
 }
 Real MaverickAI::stingerSiteRange(const Object *o)
 {
@@ -117,6 +124,12 @@ Bool MaverickAI::isHeavyTank(const ThingTemplate *tmpl)
 Bool MaverickAI::isHeavyTankWithoutGattling(const Object *o)
 {
 	return isHeavyTank(o->getTemplate()) && !o->testWeaponSetFlag(WEAPONSET_PLAYER_UPGRADE);
+}
+// @bugfix TigerWare 30/12/2026 Missiles, bombs, parachutes and drones are members of teams too.
+Bool MaverickAI::maverickTakesOrders(const Object *unit)
+{
+	return !TheGameLogic->followsAIRules(AI_RULES_ORDER_ONLY_UNITS) ||
+	    (!unit->isKindOf(KINDOF_NO_SELECT) && !unit->isKindOf(KINDOF_PROJECTILE) && !unit->isKindOf(KINDOF_PARACHUTE));
 }
 // A unit of the field army whose only job is shooting at aircraft: no dozers, drones or a Stinger Site's soldiers.
 Bool MaverickAI::maverickIsMobileAA(Object *unit)

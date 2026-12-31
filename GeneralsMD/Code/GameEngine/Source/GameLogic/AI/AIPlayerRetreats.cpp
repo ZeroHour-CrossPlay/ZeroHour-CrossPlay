@@ -139,7 +139,7 @@ void AIPlayer::doRetreats()
 			for( DLINK_ITERATOR<Object> objIter = team->iterate_TeamMemberList(); !objIter.done(); objIter.advance() )
 			{
 				Object *unit = objIter.cur();
-				if( unit == nullptr || unit->isEffectivelyDead() || unit->isContained() )
+				if( unit == nullptr || unit->isEffectivelyDead() || unit->isContained() || !maverickTakesOrders( unit ) )
 					continue;
 				if( unit->isKindOf( KINDOF_STRUCTURE ) || unit->isKindOf( KINDOF_DOZER ) || unit->isKindOf( KINDOF_HARVESTER ) || unit->isKindOf( KINDOF_AIRCRAFT ) )
 					continue;
@@ -477,7 +477,7 @@ void AIPlayer::doCapture()
 	{
 		// A completed approach can leave a stale goal while the infantry is idle.
 		// Issue the capture at the derrick even if the path already ended there.
-		mod->doSpecialPowerAtObject( target, 0 );
+		AIRecord::specialPowerAtObject(mod, target, 0);
 	}
 	else
 		ai->aiMoveToObject( target, CMD_FROM_AI );

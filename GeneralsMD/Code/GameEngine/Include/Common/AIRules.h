@@ -1,7 +1,11 @@
 // GeneralsX @feature TigerWare 18/12/2026 Replays name the AI rules they were recorded with.
 #pragma once
 
-// The replay header starts with "GX=<rules>;". Replays without it follow the retail rules.
+// The replay header starts with "TW=<rules>;", up to 1.6.26 with "GX=<rules>;". Without either it is a replay of the
+// original game or another release, and follows the retail rules.
+// Since 1.6.28 "TWV=<version>;" follows, for finding the game a replay was recorded with. Nothing reads it yet.
+// Since then a replay also contains what the computer players did (AIRecord.h) and they don't think during playback.
+// The rules still count for older replays, and for units that don't ask their computer player.
 enum AIRules
 {
 	AI_RULES_RETAIL = 0,
@@ -515,6 +519,8 @@ enum AIRules
 	AI_RULES_COMBAT_TRANSPORTS,
 	// @feature TigerWare 30/12/2026 Ambulances drive with the Humvees and heal them there; hurt vehicles without one dock at the War Factory.
 	AI_RULES_FIELD_REPAIRS,
+	// @bugfix TigerWare 30/12/2026 Computer players no longer order missiles, bombs, parachutes and drones.
+	AI_RULES_ORDER_ONLY_UNITS,
 	// @feature TigerWare 31/12/2026 China saves for Overlords and Emperors until they have the share top players give them.
 	AI_RULES_SAVE_FOR_HEAVY_TANKS,
 	// @feature TigerWare 31/12/2026 Overlords get a propaganda tower or a Gattling cannon, Emperors a Gattling cannon.
@@ -563,11 +569,11 @@ enum AIRules
 	AI_RULES_STRIKE_STINGER_SITES,
 	// @feature TigerWare 31/12/2026 Where our side's ground forces fight, the Raptor wing takes the tanks and idle anti-air, and leaves them the busy anti-air.
 	AI_RULES_RAPTORS_BACK_GROUND_FIGHT,
-	// @feature TigerWare 31/12/2026 The Raptor wing gathers for one big strike on the enemy army worth most, also where no ground forces fight.
-	// Against people it stays with several small strikes in one match of three.
+	// @feature TigerWare 31/12/2026 The Raptor wing gathers for one big strike on the enemy army worth most, or against people several small ones in one match of three.
 	AI_RULES_RAPTORS_BIG_STRIKES,
-	// @feature TigerWare 31/12/2026 Where our side's ground forces fight, Raptors and Auroras strike every defense, and Fire Bases anywhere. Transports with
-	// passengers that shoot are no anti-air to the Raptor wing but targets, worth as much as vehicle and passengers.
+	// @feature TigerWare 31/12/2026 Raptors and Auroras strike every defense where our side's ground forces fight; full transports are targets, no anti-air.
 	AI_RULES_STRIKE_ALL_DEFENSES,
-	AI_RULES_CURRENT = AI_RULES_STRIKE_ALL_DEFENSES
+	// @bugfix TigerWare 31/12/2026 Drones and missiles are left alone when units avoid mines or occupied buildings.
+	AI_RULES_DRONES_IGNORE_MINES,
+	AI_RULES_CURRENT = AI_RULES_DRONES_IGNORE_MINES
 };

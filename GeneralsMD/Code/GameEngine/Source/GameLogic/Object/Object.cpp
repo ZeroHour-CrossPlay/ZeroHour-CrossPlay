@@ -29,6 +29,8 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+
+#include "GameLogic/AIRecord.h"
 #include <cmath>	// For isnan() on Linux
 #define DEFINE_WEAPONCONDITIONMAP
 #include "Common/BitFlagsIO.h"
@@ -897,6 +899,7 @@ void Object::restoreOriginalTeam()
 //=============================================================================
 void Object::setTeam( Team *team )
 {
+	AIRecord::Act act(AIRecord::DID_SET_TEAM, this, team);
 	// In order to prevent spawning useful units for a player after he dies, we
 	// just assign objects to the neutral player if we try to misbehave.
 	if (team && !team->getControllingPlayer()->isPlayerActive())
@@ -1045,6 +1048,7 @@ Bool Object::checkAndDetonateBoobyTrap(const Object *victim)
 //=============================================================================
 void Object::setStatus( ObjectStatusMaskType objectStatus, Bool set )
 {
+	AIRecord::Act act(AIRecord::DID_STATUS, this, objectStatus, set);
 	ObjectStatusMaskType oldStatus = m_status;
 
 	if (set)
@@ -1524,7 +1528,7 @@ static Bool reserveDerrickForCapture(const Object *source, const Object *target)
 	    target->getTemplate()->getName() != "TechOilDerrick" || !source->getControllingPlayer())
 		return FALSE;
 	const auto ai = source->getControllingPlayer()->getComputerController();
-	return ai && ai->isMaverickAI() && !(ai->isWingPocket() && source->isKindOf(KINDOF_AIRCRAFT));
+	return ai && ai->isMaverickAI() && !(AIRecord::think(AIRecord::THINK_WING_POCKET, [&] { return ai->isWingPocket(); }) && source->isKindOf(KINDOF_AIRCRAFT));
 }
 
 CanAttackResult Object::getAbleToAttackSpecificObject( AbleToAttackType t, const Object* target, CommandSourceType commandSource, WeaponSlotType specificSlot ) const
@@ -1704,6 +1708,7 @@ void Object::setProducer(const Object* obj)
 //=============================================================================
 void Object::setBuilder( const Object *obj )
 {
+	AIRecord::Act act(AIRecord::DID_BUILDER, this, obj);
 
   m_builderID = obj ? obj->getID() : INVALID_ID;
 
@@ -2584,6 +2589,7 @@ Bool Object::isSalvageCrate() const
  */
 void Object::updateUpgradeModules()
 {
+	AIRecord::Act act(AIRecord::DID_UPDATE_UPGRADES, this);
 	if( testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) )
 		return; // No upgrade can run if we are under construction.  The three places that clear UnderConstruction will re-update us.
 
@@ -3206,6 +3212,7 @@ Bool Object::isMassSelectable() const
 //-------------------------------------------------------------------------------------------------
 void Object::setWeaponSetFlag(WeaponSetType wst)
 {
+	AIRecord::Act act(AIRecord::DID_WEAPON_FLAG, this, wst);
 	m_curWeaponSetFlags.set(wst);
 	m_weaponSet.updateWeaponSet(this);
 	if (m_drawable)
@@ -3217,6 +3224,7 @@ void Object::setWeaponSetFlag(WeaponSetType wst)
 //-------------------------------------------------------------------------------------------------
 void Object::clearWeaponSetFlag(WeaponSetType wst)
 {
+	AIRecord::Act act(AIRecord::DID_CLEAR_WEAPON_FLAG, this, wst);
 	m_curWeaponSetFlags.set(wst, 0);
 	m_weaponSet.updateWeaponSet(this);
 	if (m_drawable)
@@ -4808,14 +4816,14 @@ void Object::onDie( DamageInfo *damageInfo )
 	m_hasDiedAlready = true;
 #endif
 
-	if (damageInfo && getControllingPlayer() && getControllingPlayer()->getComputerController())
-		getControllingPlayer()->getComputerController()->noteInvisibleAttack(this, damageInfo->in.m_sourceID);
+	if (damageInfo && getControllingPlayer() && getControllingPlayer()->getComputerController() && TheGameLogic->followsAIRules(AI_RULES_SCAN_INVISIBLE_ATTACKERS))
+		AIRecord::think(AIRecord::THINK_INVISIBLE_ATTACK, [&] { getControllingPlayer()->getComputerController()->noteInvisibleAttack(this, damageInfo->in.m_sourceID); });
 	// A lost aircraft frees a place at its Airfield.
 	if (isKindOf(KINDOF_AIRCRAFT) && getProducerID() != INVALID_ID)
 	{
 		const Object *airfield = TheGameLogic->findObjectByID(getProducerID());
 		if (airfield && airfield->getControllingPlayer() && airfield->getControllingPlayer()->getComputerController())
-			airfield->getControllingPlayer()->getComputerController()->noteIdleFactory(airfield);
+			AIRecord::think(AIRecord::THINK_IDLE_FACTORY, [&] { airfield->getControllingPlayer()->getComputerController()->noteIdleFactory(airfield); });
 	}
 	if (TheGlobalData->m_aiTrace && getControllingPlayer() && (isKindOf(KINDOF_STRUCTURE) || isKindOf(KINDOF_INFANTRY) ||
 	    isKindOf(KINDOF_VEHICLE) || isKindOf(KINDOF_AIRCRAFT)))
@@ -5724,6 +5732,7 @@ void Object::doSpecialPowerUsingWaypoints( const SpecialPowerTemplate *specialPo
 //-------------------------------------------------------------------------------------------------
 void Object::doCommandButton( const CommandButton *commandButton, CommandSourceType cmdSource )
 {
+	AIRecord::Act act(AIRecord::DID_BUTTON, this, commandButton, cmdSource);
 	if (isDisabled())
 		return;
 
@@ -5810,7 +5819,7 @@ void Object::doCommandButton( const CommandButton *commandButton, CommandSourceT
 				// GeneralsX @tweak ClaudeCode 22/12/2026 Skirmish scripts press the Sentry Drone button directly.
 				const AIPlayer *computer = cmdSource == CMD_FROM_SCRIPT && getControllingPlayer() ?
 					getControllingPlayer()->getComputerController() : nullptr;
-				if (computer && computer->spareSentryDrone(tt))
+				if (computer && AIRecord::think(AIRecord::THINK_SENTRY_DRONE, [&] { return computer->spareSentryDrone(tt); }))
 					return;
 				if (pu && tt) {
 					pu->queueCreateUnit( tt, pu->requestUniqueUnitID());
@@ -5867,6 +5876,7 @@ void Object::doCommandButton( const CommandButton *commandButton, CommandSourceT
 //-------------------------------------------------------------------------------------------------
 void Object::doCommandButtonAtObject( const CommandButton *commandButton, Object *obj, CommandSourceType cmdSource )
 {
+	AIRecord::Act act(AIRecord::DID_BUTTON_AT_OBJECT, this, commandButton, obj, cmdSource);
 	if (isDisabled())
 		return;
 	// An AI unit's button, too, waits until No Rush lets it into that base.
@@ -5995,6 +6005,7 @@ void Object::doCommandButtonAtObject( const CommandButton *commandButton, Object
 //-------------------------------------------------------------------------------------------------
 void Object::doCommandButtonAtPosition( const CommandButton *commandButton, const Coord3D *pos, CommandSourceType cmdSource )
 {
+	AIRecord::Act act(AIRecord::DID_BUTTON_AT_POSITION, this, commandButton, pos, cmdSource);
 	if (isDisabled())
 		return;
 	if (cmdSource != CMD_FROM_PLAYER && pos && TheGameLogic->keepsOutOfNoRushBase(this, *pos))
@@ -6095,6 +6106,7 @@ void Object::doCommandButtonAtPosition( const CommandButton *commandButton, cons
 //-------------------------------------------------------------------------------------------------
 void Object::doCommandButtonUsingWaypoints( const CommandButton *commandButton, const Waypoint *way, CommandSourceType cmdSource )
 {
+	AIRecord::Act act(AIRecord::DID_BUTTON_WAYPOINTS, this, commandButton, way, cmdSource);
 	if (isDisabled())
 		return;
 

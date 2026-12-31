@@ -58,6 +58,7 @@
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/AIRecord.h"
 #include "GameLogic/Module/BehaviorModule.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
@@ -2866,10 +2867,10 @@ WeaponStatus Weapon::getStatus() const
 		// GeneralsX @feature Codex 23/11/2026 Keep automatic fire with zero delay on the retail firing cadence.
 		if (m_ammoInClip > 0 && weaponIsBetweenZeroDelayShots(now, m_lastFireFrame, m_whenWeCanFireAgain))
 			return BETWEEN_FIRING_SHOTS;
-		if (m_ammoInClip > 0)
-			m_status = READY_TO_FIRE;
-		else
-			m_status = OUT_OF_AMMO;
+		const WeaponStatus status = m_ammoInClip > 0 ? READY_TO_FIRE : OUT_OF_AMMO;
+		if (status != m_status)
+			AIRecord::lookAtWeapon(this);
+		m_status = status;
 		//CRCDEBUG_LOG(("Weapon::getStatus() just set m_status to %d (ammo in clip is %d)", m_status, m_ammoInClip));
 	}
 	return m_status;

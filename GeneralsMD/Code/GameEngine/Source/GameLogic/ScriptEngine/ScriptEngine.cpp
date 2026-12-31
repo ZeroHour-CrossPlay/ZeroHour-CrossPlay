@@ -5800,6 +5800,7 @@ void ScriptEngine::clearFlag(const AsciiString &name)
 //-------------------------------------------------------------------------------------------------
 void ScriptEngine::clearTeamFlags()
 {
+	AIRecord::Act act(AIRecord::DID_CLEAR_TEAM_FLAGS);
 	clearFlag("USA Team is Building");
 	clearFlag("USA Air Team Is Building");
 	clearFlag("USA Inf Team Is Building");
@@ -7118,6 +7119,7 @@ void ScriptEngine::addObjectToCache(Object* pNewObject)
 	if (objName == AsciiString::TheEmptyString) {
 		return;
 	}
+	AIRecord::Act act(AIRecord::DID_NAME, pNewObject);
 
 	for (VecNamedRequestsIt it = m_namedObjects.begin(); it != m_namedObjects.end(); ++it) {
 		if (it->first == objName) {

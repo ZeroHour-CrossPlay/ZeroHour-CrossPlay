@@ -53,8 +53,8 @@ def synthetic(data, rules, frames=None, from_human=False, seed=None):
         result, count = re.subn(rb"SD=\d+;", b"SD=%d;" % seed, result, count=1)
         if count != 1:
             raise ValueError("Missing replay seed")
-    if not re.search(rb"GX=%d;" % rules, result):
-        raise ValueError("Missing GX rules in replay")
+    if not re.search(rb"(?:GX|TW)=%d;" % rules, result):
+        raise ValueError("Missing AI rules in replay")
     return result
 
 

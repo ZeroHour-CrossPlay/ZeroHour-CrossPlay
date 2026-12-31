@@ -32,9 +32,10 @@ struct _EXCEPTION_POINTERS;
 //
 // In your own thread remember to check for "running" flag of the base class.
 // If the flag is false you must exit the asap. Stop() is the function that
-// will clear the flag and expect you to exit from the thread. If you are
-// not exiting in certain time (defined as a parameter to Stop()) it will
-// force-kill the thread to prevent the program from halting.
+// will clear the flag and wait until you have exited from the thread. It never
+// kills the thread, so don't hold a lock that the thread needs when calling it.
+// Call Stop() before deleting the object: your class is destroyed before the
+// destructor of this one waits for the thread.
 //
 // ****************************************************************************
 
@@ -52,8 +53,8 @@ public:
 	// Thread priority 0 is normal, positive numbers are higher and normal and negative are lower.
 	void Set_Priority(int priority);
 
-	// Stop thread execution. Kill after ms milliseconds if not responding.
-	void Stop(unsigned ms=3000);
+	// Stop thread execution and wait until the thread has ended.
+	void Stop();
 
 	// Put current thread sleep for ms milliseconds (can be called from any thread, ThreadClass or other)
 	static void Sleep_Ms(unsigned ms=0);
@@ -90,7 +91,7 @@ protected:
 	ExceptionHandlerType ExceptionHandler;
 
 private:
-	static void __cdecl Internal_Thread_Function(void*);
-	volatile unsigned long handle;
+	static unsigned __stdcall Internal_Thread_Function(void*);
+	void* handle;
 	int thread_priority;
 };

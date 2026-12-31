@@ -308,7 +308,7 @@ void AIPlayer::keepOutOfMines(UnsignedInt now)
 		const Coord3D pos = *u->getPosition();
 		// A unit going round a ring is left to it until it is round: checked every half second, a unit pushed back
 		// toward its target turned on the spot inside the mines.
-		if (dodging(u->getID()))
+		if (dodging(u->getID()) || (TheGameLogic->followsAIRules(AI_RULES_DRONES_IGNORE_MINES) && !maverickTakesOrders(u)))
 			continue;
 		const Object *victim = ai->getCurrentVictim();
 		const Coord3D *goal = ai->isMoving() ? ai->getGoalPosition() : nullptr;
@@ -629,7 +629,10 @@ void AIPlayer::clearMines(UnsignedInt now)
 		if (!m_mineClearing)
 		{
 			u->setWeaponSetFlag(WEAPONSET_MINE_CLEARING_DETAIL);
-			u->setWeaponLock(PRIMARY_WEAPON, LOCKED_TEMPORARILY);
+			{
+				AIRecord::Act act(AIRecord::DID_WEAPON_LOCK, u, PRIMARY_WEAPON, LOCKED_TEMPORARILY);
+				u->setWeaponLock(PRIMARY_WEAPON, LOCKED_TEMPORARILY);
+			}
 			ai->aiAttackPosition(&m_mineClearAt, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
 			m_mineClearing = TRUE;
 			m_mineClearRounds = 1;
@@ -649,7 +652,10 @@ void AIPlayer::clearMines(UnsignedInt now)
 			at.z = TheTerrainLogic->getGroundHeight(at.x, at.y);
 			++m_mineClearRounds;
 			u->setWeaponSetFlag(WEAPONSET_MINE_CLEARING_DETAIL);
-			u->setWeaponLock(PRIMARY_WEAPON, LOCKED_TEMPORARILY);
+			{
+				AIRecord::Act act(AIRecord::DID_WEAPON_LOCK, u, PRIMARY_WEAPON, LOCKED_TEMPORARILY);
+				u->setWeaponLock(PRIMARY_WEAPON, LOCKED_TEMPORARILY);
+			}
 			ai->aiAttackPosition(&at, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
 			m_mineClearUntil = max(m_mineClearUntil, now + 20u * second);
 		}

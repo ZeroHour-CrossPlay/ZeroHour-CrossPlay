@@ -143,7 +143,10 @@ void fireFromTransport(Object *transport, Object *target)
 	AIUpdateInterface *ai = transport->getAI();
 	const WhichTurretType turret = ai->getWhichTurretForCurWeapon();
 	if (turret != TURRET_INVALID && transport->getCurrentWeapon() && transport->getCurrentWeapon()->isWithinAttackRange(transport, target))
+	{
+		AIRecord::Act act(AIRecord::DID_AIM_TURRET, transport, turret, target);
 		ai->setTurretTargetObject(turret, target);
+	}
 	if (transport->getContain()->getContainCount() == 0)
 		return;
 	for (Object *passenger : *transport->getContain()->getContainedItemsList())

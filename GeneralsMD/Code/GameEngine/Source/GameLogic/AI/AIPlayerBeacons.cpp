@@ -265,7 +265,7 @@ Bool AIPlayer::useBeaconPower()
 			if (!power || !power->isReady() || !TheSpecialPowerStore->canUseSpecialPower(source, power->getSpecialPowerTemplate()))
 				continue;
 			const Coord3D at = *best->getPosition();
-			power->doSpecialPowerAtLocation(&at, INVALID_ANGLE, COMMAND_FIRED_BY_SCRIPT);
+			AIRecord::specialPowerAtLocation(power, &at, INVALID_ANGLE, COMMAND_FIRED_BY_SCRIPT);
 			m_beaconPowerFrame = TheGameLogic->getFrame();
 			// Our side's other powers keep away from there for a while.
 			m_massStrikePos = at;
@@ -332,8 +332,11 @@ void AIPlayer::removeFinishedBeacon()
 		return;
 	if (TheGlobalData->m_aiTrace)
 		printf("GX_BEACON_DONE %u %d %d %d\n", now, m_player->getPlayerIndex(), int(m_answeredBeaconID), int(m_answeredCall));
-	TheGameLogic->destroyObject(beacon);
-	TheControlBar->markUIDirty();	// its owner may place another
+	{
+		AIRecord::Act act(AIRecord::DID_REMOVE_BEACON, beacon);
+		TheGameLogic->destroyObject(beacon);
+		TheControlBar->markUIDirty();	// its owner may place another
+	}
 	m_answeredBeaconID = INVALID_ID;
 }
 

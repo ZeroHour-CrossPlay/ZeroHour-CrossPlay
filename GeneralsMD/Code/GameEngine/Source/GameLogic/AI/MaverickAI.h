@@ -161,6 +161,7 @@ Bool maverickIsLongRangeSiege( const Object *unit );
 Bool maverickIsArtilleryTemplate( const ThingTemplate *tmpl );
 Bool maverickIsHeavyFrontliner( const Object *unit );
 Bool maverickIsBound( Object *unit );
+Bool maverickTakesOrders( const Object *unit );
 Bool maverickIsMobileAA( Object *unit );
 Bool maverickClearsGarrison( const Object *unit );	///< kills the people inside a building, or outranges it (artillery)
 Bool maverickOccupiedGarrison(const Object *o);
@@ -174,9 +175,11 @@ constexpr Real BEACON_RANGE = 450.0f;	// what a teammate's beacon marks around i
 Bool isBeacon(const Object *o);
 Bool isStingerSite(const Object *o);
 Bool isFireBase(const Object *o);
-Bool isMannedDefense(const Object *o);
+Bool isMannedDefense(const Object *o, const Player *player);
 Bool isFiringTransport(const Object *o);
+Bool areKnownPassengers(const Object *transport);
 Int priceWithPassengers(const Object *o, const Player *player);
+Real antiAirRange(const Object *o);
 Real stingerSiteRange(const Object *o);
 Bool isHeavyTank(const ThingTemplate *tmpl);
 Bool isHeavyTankWithoutGattling(const Object *o);

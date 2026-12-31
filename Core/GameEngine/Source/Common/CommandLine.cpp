@@ -847,6 +847,14 @@ Int parseLoadReplay(char *args[], int num)
 	return 1;
 }
 
+#if RTS_ZEROHOUR
+Int parseAddComputerCommands(char *args[], int)
+{
+	TheWritableGlobalData->m_addComputerCommands = TRUE;
+	return 1;
+}
+#endif
+
 Int parseIgnoreReplaySyncErrors(char *args[], int)
 {
 	TheDebugIgnoreReplaySyncErrors = true;
@@ -1360,6 +1368,12 @@ static CommandLineParam paramsForEngineInit[] =
 
 	// TheSuperHackers @feature bobtista 08/08/2026 Continue replay playback on CRC mismatches and only log them.
 	{ "-ignoreReplaySyncErrors", parseIgnoreReplaySyncErrors },
+
+#if RTS_ZEROHOUR
+	// @feature TigerWare 30/12/2026 For old replays with -headless -replay: writes <name>-ai.rep, which also contains
+	// what the computer players did.
+	{ "-addComputerCommands", parseAddComputerCommands },
+#endif
 
 	// TheSuperHackers @feature xezon 03/08/2025 Force full viewport for 'Control Bar Pro' Addons like GenTool did it.
 	{ "-forcefullviewport", parseFullViewport },

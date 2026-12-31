@@ -44,6 +44,8 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "GameLogic/AIRecord.h"
+
 #define DEFINE_SCIENCE_AVAILABILITY_NAMES
 
 #include "Common/ActionManager.h"
@@ -670,17 +672,7 @@ void Player::addToPriorityBuildList(AsciiString templateName, Coord3D *pos, Real
 void Player::update()
 {
 	if (m_ai)
-	{
-		const Int qaRules = TheGameLogic->qaPlayerRules(getPlayerIndex());
-		if (qaRules >= 0)
-		{
-			const Int gameRules = TheGameLogic->swapAIRules(qaRules);
-			m_ai->update();
-			TheGameLogic->swapAIRules(gameRules);
-		}
-		else
-			m_ai->update();
-	}
+		m_ai->think();
 
 	// Allow the teams this player owns to update themselves.
 	for( PlayerTeamList::iterator it = m_playerTeamPrototypes.begin(); it != m_playerTeamPrototypes.end(); ++it )
@@ -742,7 +734,7 @@ void Player::update()
 void Player::newMap()
 {
 	if (m_ai)
-		m_ai->newMap();
+		AIRecord::think(AIRecord::THINK_START, [&] { m_ai->newMap(); });
 }
 
 //=============================================================================
@@ -1186,7 +1178,7 @@ Bool Player::isSkirmishAIPlayer()
 
 Bool Player::leavesOilToTeammate(const Object *derrick) const
 {
-	return m_ai && m_ai->isMaverickAI() && m_ai->isTeammatesOil(derrick);
+	return m_ai && m_ai->isMaverickAI() && AIRecord::think(AIRecord::THINK_LEAVES_OIL, [&] { return m_ai->isTeammatesOil(derrick); });
 }
 
 Bool Player::isMaverickAIPlayer() const
@@ -1216,7 +1208,7 @@ void Player::setMaverickAIPlayer(Bool isMaverick)
 Bool Player::computeSuperweaponTarget(const SpecialPowerTemplate *power, Coord3D *retPos, Int playerNdx, Real weaponRadius)
 {
 	if (m_ai) {
-		return m_ai->computeSuperweaponTarget(power, retPos, playerNdx, weaponRadius);
+		return AIRecord::thinkOfPlace(AIRecord::THINK_SUPERWEAPON, retPos, [&] { return m_ai->computeSuperweaponTarget(power, retPos, playerNdx, weaponRadius); });
 	}
 
   return FALSE;
@@ -1227,7 +1219,14 @@ Bool Player::computeSuperweaponTarget(const SpecialPowerTemplate *power, Coord3D
 //-------------------------------------------------------------------------------------------------
 Player  *Player::getCurrentEnemy()
 {
-	return m_ai?m_ai->getAiEnemy():nullptr;
+	if (!m_ai)
+		return nullptr;
+	const Int enemy = AIRecord::think(AIRecord::THINK_ENEMY, [&]
+	{
+		const Player *player = m_ai->getAiEnemy();
+		return player ? player->getPlayerIndex() : Int(-1);
+	});
+	return enemy < 0 ? nullptr : ThePlayerList->getNthPlayer(enemy);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1577,7 +1576,7 @@ GameDifficulty Player::getPlayerDifficulty() const
 //-------------------------------------------------------------------------------------------------
 Bool Player::checkBridges(Object *unit, Waypoint *way)
 {
-	return m_ai?m_ai->checkBridges(unit, way):false;
+	return m_ai ? AIRecord::think(AIRecord::THINK_BRIDGES, [&] { return m_ai->checkBridges(unit, way); }) : false;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1585,7 +1584,7 @@ Bool Player::checkBridges(Object *unit, Waypoint *way)
 //-------------------------------------------------------------------------------------------------
 Bool Player::getAiBaseCenter(Coord3D *pos)
 {
-	return m_ai?m_ai->getBaseCenter(pos):false;
+	return m_ai ? AIRecord::thinkOfPlace(AIRecord::THINK_BASE_CENTER, pos, [&] { return m_ai->getBaseCenter(pos); }) : false;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1595,7 +1594,7 @@ void Player::repairStructure(ObjectID structureID)
 {
 	if (m_ai)
 	{
-		m_ai->repairStructure(structureID);
+		AIRecord::think(AIRecord::THINK_REPAIR, [&] { m_ai->repairStructure(structureID); });
 	}
 }
 
@@ -1614,7 +1613,9 @@ void Player::onUnitCreated( Object *factory, Object *unit )
 
 	// ai notification callback
 	if( m_ai )
-		m_ai->onUnitProduced( factory, unit );
+	{
+		AIRecord::think(AIRecord::THINK_UNIT_PRODUCED, [&] { m_ai->onUnitProduced( factory, unit ); });
+	}
 }
 
 
@@ -1625,7 +1626,7 @@ Bool Player::isSupplySourceSafe( Int minSupplies )
 {
 	// ai query
 	if( m_ai )
-		return m_ai->isSupplySourceSafe( minSupplies );
+		return AIRecord::think(AIRecord::THINK_SUPPLY_SAFE, [&] { return m_ai->isSupplySourceSafe( minSupplies ); });
 	return true;
 }
 
@@ -1636,14 +1637,14 @@ Bool Player::isSupplySourceAttacked()
 {
 	// ai query
 	if( m_ai )
-		return m_ai->isSupplySourceAttacked();
+		return AIRecord::think(AIRecord::THINK_SUPPLY_ATTACKED, [&] { return m_ai->isSupplySourceAttacked(); });
 	return false;
 }
 
 //-------------------------------------------------------------------------------------------------
 Bool Player::isSupplySourceOfAlly( const Object *supplySource ) const
 {
-	return m_ai && m_ai->isSupplySourceOfAlly( supplySource );
+	return m_ai && AIRecord::think(AIRecord::THINK_SUPPLY_ALLY, [&] { return m_ai->isSupplySourceOfAlly( supplySource ); });
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1653,7 +1654,7 @@ void Player::setTeamDelaySeconds(Int delay  )
 {
 	// ai action
 	if( m_ai )
-		m_ai->setTeamDelaySeconds( delay );
+		AIRecord::think(AIRecord::THINK_TEAM_DELAY, [&] { m_ai->setTeamDelaySeconds( delay ); });
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1663,7 +1664,7 @@ void Player::guardSupplyCenter( Team *team, Int minSupplies  )
 {
 	// ai action
 	if( m_ai )
-		m_ai->guardSupplyCenter( team, minSupplies );
+		AIRecord::think(AIRecord::THINK_GUARD_SUPPLY, [&] { m_ai->guardSupplyCenter( team, minSupplies ); });
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1673,7 +1674,7 @@ void Player::preTeamDestroy( const Team *team )
 {
 	// ai notification callback
 	if( m_ai )
-		m_ai->aiPreTeamDestroy( team );
+		AIRecord::think(AIRecord::THINK_TEAM_DESTROYED, [&] { m_ai->aiPreTeamDestroy( team ); });
 
 	// TheSuperHackers @bugfix Mauller/Xezon 03/05/2025 Clear the default team to prevent dangling pointer usage
 	if( m_defaultTeam == team )
@@ -1713,7 +1714,9 @@ void Player::onStructureConstructionComplete( Object *builder, Object *structure
 
 	// ai notification callback
 	if( m_ai )
-		m_ai->onStructureProduced( builder, structure );
+	{
+		AIRecord::think(AIRecord::THINK_STRUCTURE_PRODUCED, [&] { m_ai->onStructureProduced( builder, structure ); });
+	}
 
 	// the GUI needs to re-evaluate the information being displayed to the user now
 	if( TheControlBar )
@@ -2030,7 +2033,7 @@ VeterancyLevel Player::getProductionVeterancyLevel( AsciiString buildTemplateNam
 void Player::friend_setSkillset(Int skillSet)
 {
 	if (m_ai) {
-		m_ai->selectSkillset(skillSet);
+		AIRecord::think(AIRecord::THINK_SKILLSET, [&] { m_ai->selectSkillset(skillSet); });
 	}
 }
 
@@ -2081,6 +2084,7 @@ void Player::setUnitsShouldHunt(Bool unitsShouldHunt, CommandSourceType source)
 //=============================================================================
 void Player::killPlayer()
 {
+	AIRecord::Act act(AIRecord::DID_GIVE_UP, this);
 	PlayerTeamList::iterator it = m_playerTeamPrototypes.begin();
 	for (; it != m_playerTeamPrototypes.end(); ++it) {
 		for (DLINK_ITERATOR<Team> iter = (*it)->iterate_TeamInstanceList(); !iter.done(); iter.advance()) {
@@ -2432,7 +2436,7 @@ void Player::buildSpecificTeam( TeamPrototype *teamProto)
 	if (m_ai)
 	{
 		// Do a priority build.
-		m_ai->buildSpecificAITeam(teamProto, true);
+		AIRecord::think(AIRecord::THINK_BUILD_TEAM, [&] { m_ai->buildSpecificAITeam(teamProto, true); });
 	}
 }
 
@@ -2442,7 +2446,7 @@ void Player::buildBaseDefense(Bool flank)
 	if (m_ai)
 	{
 		// Do a priority build.
-		m_ai->buildAIBaseDefense(flank);
+		AIRecord::think(AIRecord::THINK_BUILD_DEFENSE, [&] { m_ai->buildAIBaseDefense(flank); });
 	}
 }
 
@@ -2452,7 +2456,7 @@ void Player::buildBaseDefenseStructure(const AsciiString &thingName, Bool flank)
 	if (m_ai)
 	{
 		// Do a priority build.
-		m_ai->buildAIBaseDefenseStructure(thingName, flank);
+		AIRecord::think(AIRecord::THINK_BUILD_DEFENSE_STRUCTURE, [&] { m_ai->buildAIBaseDefenseStructure(thingName, flank); });
 	}
 }
 
@@ -2462,7 +2466,7 @@ void Player::buildSpecificBuilding(const AsciiString &thingName)
 	if (m_ai)
 	{
 		// Do a priority build.
-		m_ai->buildSpecificAIBuilding(thingName);
+		AIRecord::think(AIRecord::THINK_BUILD_BUILDING, [&] { m_ai->buildSpecificAIBuilding(thingName); });
 	}
 }
 
@@ -2471,7 +2475,7 @@ void Player::buildBySupplies(Int minimumCash, const AsciiString &thingName)
 {
 	if (m_ai)
 	{
-		m_ai->buildBySupplies(minimumCash, thingName);
+		AIRecord::think(AIRecord::THINK_BUILD_SUPPLIES, [&] { m_ai->buildBySupplies(minimumCash, thingName); });
 	}
 }
 
@@ -2480,7 +2484,7 @@ void Player::buildSpecificBuildingNearestTeam( const AsciiString &thingName, con
 {
 	if( m_ai )
 	{
-		m_ai->buildSpecificBuildingNearestTeam( thingName, team );
+		AIRecord::think(AIRecord::THINK_BUILD_NEAREST, [&] { m_ai->buildSpecificBuildingNearestTeam( thingName, team ); });
 	}
 }
 
@@ -2489,6 +2493,7 @@ void Player::buildUpgrade( const AsciiString &upgrade)
 {
 	if (m_ai)
 	{
+		AIRecord::think(AIRecord::THINK_BUILD_UPGRADE, [&] {
 		// GeneralsX @feature ClaudeCode 24/12/2026 An AI that picks its own upgrades leaves the scripts' orders. Asked
 		// under its own QA rules, as in update(): scripts run outside it.
 		const Int qaRules = TheGameLogic->qaPlayerRules(getPlayerIndex());
@@ -2498,6 +2503,7 @@ void Player::buildUpgrade( const AsciiString &upgrade)
 			TheGameLogic->swapAIRules(gameRules);
 		if (!ownUpgrades)
 			m_ai->buildUpgrade(upgrade);
+		});
 	}
 }
 
@@ -2507,7 +2513,7 @@ void Player::recruitSpecificTeam( TeamPrototype *teamProto, Real recruitRadius)
 	if (m_ai)
 	{
 		// Do a priority build.
-		m_ai->recruitSpecificAITeam(teamProto, recruitRadius);
+		AIRecord::think(AIRecord::THINK_RECRUIT, [&] { m_ai->recruitSpecificAITeam(teamProto, recruitRadius); });
 	}
 }
 
@@ -2519,7 +2525,7 @@ Bool Player::calcClosestConstructionZoneLocation( const ThingTemplate *construct
 {
 	if( m_ai )
 	{
-		return m_ai->calcClosestConstructionZoneLocation( constructTemplate, location );
+		return AIRecord::thinkOfPlace(AIRecord::THINK_BUILD_ZONE, location, [&] { return m_ai->calcClosestConstructionZoneLocation( constructTemplate, location ); });
 	}
 
   return FALSE;
@@ -2702,6 +2708,7 @@ void Player::addSciencePurchasePoints(Int delta)
 //=============================================================================
 Bool Player::attemptToPurchaseScience(ScienceType science)
 {
+	AIRecord::Act act(AIRecord::DID_SCIENCE, this, science);
 	if (!isCapableOfPurchasingScience(science))
 	{
 		DEBUG_CRASH(("isCapableOfPurchasingScience: need other prereqs/points to purchase, request is ignored!"));

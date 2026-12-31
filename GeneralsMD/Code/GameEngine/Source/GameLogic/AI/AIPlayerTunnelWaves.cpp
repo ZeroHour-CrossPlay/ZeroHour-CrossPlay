@@ -257,7 +257,10 @@ void AIPlayer::digForwardTunnel(UnsignedInt now)
 	{
 		Object *digger = TheGameLogic->findObjectByID(m_unrecruitableDigger);
 		if (digger && digger->getAI())
+		{
+			AIRecord::Act act(AIRecord::DID_RECRUITABLE, digger, Bool(TRUE));
 			digger->getAI()->setIsRecruitable(TRUE);
+		}
 		m_unrecruitableDigger = INVALID_ID;
 	}
 	// At least a third of the way to an enemy's start.
@@ -372,7 +375,10 @@ void AIPlayer::digForwardTunnel(UnsignedInt now)
 		m_forwardWorker = digger->getID();
 		// Script teams would call it back.
 		m_unrecruitableDigger = digger->getID();
-		digger->getAI()->setIsRecruitable(FALSE);
+		{
+			AIRecord::Act act(AIRecord::DID_RECRUITABLE, digger, Bool(FALSE));
+			digger->getAI()->setIsRecruitable(FALSE);
+		}
 		m_forwardGiveUp = now + 150u * second;
 		// Idle first: a move given to a busy unit ends after 20 s.
 		digger->getAI()->aiIdle(CMD_FROM_AI);

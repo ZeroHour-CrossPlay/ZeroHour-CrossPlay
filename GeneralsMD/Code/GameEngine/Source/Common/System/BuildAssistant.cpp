@@ -31,6 +31,8 @@
 // USER INCLUDES //////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "GameLogic/AIRecord.h"
+
 #include "Common/BuildAssistant.h"
 #include "Common/GlobalData.h"
 #include "Common/Player.h"
@@ -322,6 +324,7 @@ void BuildAssistant::xferTheSellList( Xfer *xfer )
 Object *BuildAssistant::buildObjectNow( Object *constructorObject, const ThingTemplate *what,
 																			  const Coord3D *pos, Real angle, Player *owningPlayer )
 {
+	AIRecord::Act act(AIRecord::DID_BUILD, constructorObject, what, pos, angle, owningPlayer);
 
 	// sanity
 	if( what == nullptr || pos == nullptr )
@@ -1592,6 +1595,7 @@ Bool BuildAssistant::moveObjectsForConstruction( const ThingTemplate *whatToBuil
 // ------------------------------------------------------------------------------------------------
 void BuildAssistant::sellObject( Object *obj )
 {
+	AIRecord::Act act(AIRecord::DID_SELL, obj);
 
 	// sanity
 	if( obj == nullptr )

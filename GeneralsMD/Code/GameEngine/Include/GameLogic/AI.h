@@ -28,6 +28,7 @@
 
 #pragma once
 
+#include "GameLogic/AIRecord.h"
 #include "Common/SimulationValue.h"
 
 #include "Common/Snapshot.h"
@@ -469,86 +470,93 @@ public:
 
 	virtual void aiDoCommand(const AICommandParms* parms) = 0;
 
+	// Every order passes here, before the unit's own handling.
+	void giveAiCommand(const AICommandParms* parms)
+	{
+		AIRecord::Order order(this, parms);
+		aiDoCommand(parms);
+	}
+
 	void aiMoveToPosition( const Coord3D *pos, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_MOVE_TO_POSITION, cmdSource);
 		parms.m_pos = *pos;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiMoveToPositionEvenIfSleeping( const Coord3D *pos, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_MOVE_TO_POSITION_EVEN_IF_SLEEPING, cmdSource);
 		parms.m_pos = *pos;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiMoveToObject( Object *obj, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_MOVE_TO_OBJECT, cmdSource);
 		parms.m_obj = obj;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiTightenToPosition( const Coord3D *pos, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_TIGHTEN_TO_POSITION, cmdSource);
 		parms.m_pos = *pos;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiMoveToAndEvacuate( const Coord3D *pos, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_MOVE_TO_POSITION_AND_EVACUATE, cmdSource);
 		parms.m_pos = *pos;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiMoveToAndEvacuateAndExit( const Coord3D *pos, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_MOVE_TO_POSITION_AND_EVACUATE_AND_EXIT, cmdSource);
 		parms.m_pos = *pos;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiIdle(CommandSourceType cmdSource)
 	{
 		AICommandParms parms(AICMD_IDLE, cmdSource);
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiBusy(CommandSourceType cmdSource)
 	{
 		AICommandParms parms(AICMD_BUSY, cmdSource);
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiFollowWaypointPath( const Waypoint *way, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_FOLLOW_WAYPOINT_PATH, cmdSource);
 		parms.m_waypoint = way;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiFollowWaypointPathExact( const Waypoint *way, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_FOLLOW_WAYPOINT_PATH_EXACT, cmdSource);
 		parms.m_waypoint = way;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiFollowWaypointPathAsTeam( const Waypoint *way, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_FOLLOW_WAYPOINT_PATH_AS_TEAM, cmdSource);
 		parms.m_waypoint = way;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiFollowWaypointPathExactAsTeam( const Waypoint *way, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_FOLLOW_WAYPOINT_PATH_AS_TEAM_EXACT, cmdSource);
 		parms.m_waypoint = way;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiFollowExitProductionPath( std::vector<Coord3D>* path, Object *ignoreObject, CommandSourceType cmdSource )
@@ -556,7 +564,7 @@ public:
 		AICommandParms parms(AICMD_FOLLOW_EXITPRODUCTION_PATH, cmdSource);
 		MOVE_TO(parms.m_coords) = std::move(*path);
 		parms.m_obj = ignoreObject;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiFollowPath( std::vector<Coord3D>* path, Object *ignoreObject, CommandSourceType cmdSource )
@@ -564,14 +572,14 @@ public:
 		AICommandParms parms(AICMD_FOLLOW_PATH, cmdSource);
 		MOVE_TO(parms.m_coords) = std::move(*path);
 		parms.m_obj = ignoreObject;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiFollowPathAppend( const Coord3D* pos, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_FOLLOW_PATH_APPEND, cmdSource);
 		parms.m_pos = *pos;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiAttackObject( Object *victim, Int maxShotsToFire, CommandSourceType cmdSource )
@@ -579,7 +587,7 @@ public:
 		AICommandParms parms(AICMD_ATTACK_OBJECT, cmdSource);
 		parms.m_obj = victim;
 		parms.m_intValue = maxShotsToFire;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiForceAttackObject( Object *victim, Int maxShotsToFire, CommandSourceType cmdSource )
@@ -587,7 +595,7 @@ public:
 		AICommandParms parms(AICMD_FORCE_ATTACK_OBJECT, cmdSource);
 		parms.m_obj = victim;
 		parms.m_intValue = maxShotsToFire;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiGuardRetaliate( Object *victim, const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource )
@@ -596,7 +604,7 @@ public:
 		parms.m_obj = victim;
 		parms.m_pos = *pos;
 		parms.m_intValue = maxShotsToFire;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiAttackTeam( const Team *team, Int maxShotsToFire, CommandSourceType cmdSource )
@@ -604,7 +612,7 @@ public:
 		AICommandParms parms(AICMD_ATTACK_TEAM, cmdSource);
 		parms.m_team = team;
 		parms.m_intValue = maxShotsToFire;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiAttackPosition( const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource )
@@ -612,7 +620,7 @@ public:
 		AICommandParms parms(AICMD_ATTACK_POSITION, cmdSource);
 		parms.m_pos = *pos;
 		parms.m_intValue = maxShotsToFire;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiAttackMoveToPosition( const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource )
@@ -620,7 +628,7 @@ public:
 		AICommandParms parms(AICMD_ATTACKMOVE_TO_POSITION, cmdSource);
 		parms.m_pos = *pos;
 		parms.m_intValue = maxShotsToFire;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiAttackFollowWaypointPath( const Waypoint *way, Int maxShotsToFire, CommandSourceType cmdSource )
@@ -628,7 +636,7 @@ public:
 		AICommandParms parms(AICMD_ATTACKFOLLOW_WAYPOINT_PATH, cmdSource);
 		parms.m_waypoint = way;
 		parms.m_intValue = maxShotsToFire;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiAttackFollowWaypointPathAsTeam( const Waypoint *way, Int maxShotsToFire, CommandSourceType cmdSource )
@@ -636,27 +644,27 @@ public:
 		AICommandParms parms(AICMD_ATTACKFOLLOW_WAYPOINT_PATH_AS_TEAM, cmdSource);
 		parms.m_waypoint = way;
 		parms.m_intValue = maxShotsToFire;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiHunt( CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_HUNT, cmdSource);
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiAttackArea( const PolygonTrigger *areaToGuard, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_ATTACK_AREA, cmdSource);
 		parms.m_polygon = areaToGuard;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiRepair( Object *obj, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_REPAIR, cmdSource);
 		parms.m_obj = obj;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 #ifdef ALLOW_SURRENDER
@@ -664,7 +672,7 @@ public:
 	{
 		AICommandParms parms( AICMD_PICK_UP_PRISONER, cmdSource );
 		parms.m_obj = obj;
-		aiDoCommand( &parms );
+		giveAiCommand(&parms);
 	}
 #endif
 
@@ -673,7 +681,7 @@ public:
 	{
 		AICommandParms parms( AICMD_RETURN_PRISONERS, cmdSource );
 		parms.m_obj = prison;
-		aiDoCommand( &parms );
+		giveAiCommand(&parms);
 	}
 #endif
 
@@ -681,49 +689,49 @@ public:
 	{
 		AICommandParms parms(AICMD_RESUME_CONSTRUCTION, cmdSource);
 		parms.m_obj = obj;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiGetHealed( Object *healDepot, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_GET_HEALED, cmdSource);
 		parms.m_obj = healDepot;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiGetRepaired( Object *repairDepot, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_GET_REPAIRED, cmdSource);
 		parms.m_obj = repairDepot;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiEnter( Object *obj, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_ENTER, cmdSource);
 		parms.m_obj = obj;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiDock( Object *obj, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_DOCK, cmdSource);
 		parms.m_obj = obj;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiExit( Object *objectToExit, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_EXIT, cmdSource);
 		parms.m_obj = objectToExit;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiExitInstantly( Object *objectToExit, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_EXIT_INSTANTLY, cmdSource);
 		parms.m_obj = objectToExit;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiEvacuate( Bool exposeStealthUnits, CommandSourceType cmdSource )
@@ -733,7 +741,7 @@ public:
 			parms.m_intValue = 1;
 		else
 			parms.m_intValue = 0;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiEvacuateInstantly( Bool exposeStealthUnits, CommandSourceType cmdSource )
@@ -743,20 +751,20 @@ public:
 			parms.m_intValue = 1;
 		else
 			parms.m_intValue = 0;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiExecuteRailedTransport( CommandSourceType cmdSource )
 	{
 		AICommandParms parms( AICMD_EXECUTE_RAILED_TRANSPORT, cmdSource );
-		aiDoCommand( &parms );
+		giveAiCommand(&parms);
 	}
 
 	void aiGoProne( const DamageInfo *damageInfo, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_GO_PRONE, cmdSource);
 		parms.m_damage = *damageInfo;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiGuardPosition( const Coord3D *pos, GuardMode guardMode, CommandSourceType cmdSource )
@@ -764,7 +772,7 @@ public:
 		AICommandParms parms(AICMD_GUARD_POSITION, cmdSource);
 		parms.m_pos = *pos;
 		parms.m_intValue = guardMode;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiGuardObject( Object *objToGuard, GuardMode guardMode, CommandSourceType cmdSource )
@@ -772,7 +780,7 @@ public:
 		AICommandParms parms(AICMD_GUARD_OBJECT, cmdSource);
 		parms.m_obj = objToGuard;
 		parms.m_intValue = guardMode;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiGuardArea( const PolygonTrigger *areaToGuard, GuardMode guardMode, CommandSourceType cmdSource )
@@ -780,34 +788,34 @@ public:
 		AICommandParms parms(AICMD_GUARD_AREA, cmdSource);
 		parms.m_polygon = areaToGuard;
 		parms.m_intValue = guardMode;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiGuardTunnelNetwork( GuardMode guardMode, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_GUARD_TUNNEL_NETWORK, cmdSource);
 		parms.m_intValue = guardMode;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiHackInternet( CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_HACK_INTERNET, cmdSource);
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiFaceObject( Object *target, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_FACE_OBJECT, cmdSource);
 		parms.m_obj = target;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiFacePosition( const Coord3D *pos, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_FACE_POSITION, cmdSource);
 		parms.m_pos = *pos;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiRappelInto( Object *target, const Coord3D& pos, CommandSourceType cmdSource )
@@ -815,7 +823,7 @@ public:
 		AICommandParms parms(AICMD_RAPPEL_INTO, cmdSource);
 		parms.m_obj = target;
 		parms.m_pos = pos;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiCombatDrop( Object *target, const Coord3D& pos, CommandSourceType cmdSource )
@@ -823,14 +831,14 @@ public:
 		AICommandParms parms(AICMD_COMBATDROP, cmdSource);
 		parms.m_obj = target;
 		parms.m_pos = pos;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiDoCommandButton( const CommandButton *commandButton, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_COMMANDBUTTON, cmdSource);
 		parms.m_commandButton = commandButton;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiDoCommandButtonAtPosition( const CommandButton *commandButton, const Coord3D *pos, CommandSourceType cmdSource )
@@ -838,7 +846,7 @@ public:
 		AICommandParms parms(AICMD_COMMANDBUTTON_POS, cmdSource);
 		parms.m_pos = *pos;
 		parms.m_commandButton = commandButton;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiDoCommandButtonAtObject( const CommandButton *commandButton, Object *obj, CommandSourceType cmdSource )
@@ -846,34 +854,34 @@ public:
 		AICommandParms parms(AICMD_COMMANDBUTTON_OBJ, cmdSource);
 		parms.m_obj = obj;
 		parms.m_commandButton = commandButton;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiMoveAwayFromUnit( Object *obj, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_MOVE_AWAY_FROM_UNIT, cmdSource);
 		parms.m_obj = obj;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiWander( const Waypoint *way, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_WANDER, cmdSource);
 		parms.m_waypoint = way;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiWanderInPlace(CommandSourceType cmdSource)
 	{
 		AICommandParms parms(AICMD_WANDER_IN_PLACE, cmdSource);
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 	void aiPanic( const Waypoint *way, CommandSourceType cmdSource )
 	{
 		AICommandParms parms(AICMD_PANIC, cmdSource);
 		parms.m_waypoint = way;
-		aiDoCommand(&parms);
+		giveAiCommand(&parms);
 	}
 
 };

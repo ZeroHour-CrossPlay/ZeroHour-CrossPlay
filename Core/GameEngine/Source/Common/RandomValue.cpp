@@ -274,6 +274,9 @@ Real GetGameClientRandomValueReal( Real lo, Real hi, const char *file, int line 
 	return rval;
 }
 
+// @feature TigerWare 30/12/2026 Hears of every random number of the match, to record those a computer player draws.
+void (*TheGameLogicRandomListener)() = nullptr;
+
 //
 // Integer random value
 //
@@ -290,6 +293,8 @@ Int GetGameLogicRandomValue( int lo, int hi, const char *file, int line )
 	const UnsignedInt delta = hi - lo + 1;
 #endif
 
+	if (TheGameLogicRandomListener)
+		TheGameLogicRandomListener();
 	const Int rval = ((Int)(randomValue(theGameLogicSeed) % delta)) + lo;
 
 #ifdef DEBUG_RANDOM_LOGIC
@@ -317,6 +322,8 @@ Real GetGameLogicRandomValueReal( Real lo, Real hi, const char *file, int line )
 	const Real delta = hi - lo;
 #endif
 
+	if (TheGameLogicRandomListener)
+		TheGameLogicRandomListener();
 	const Real rval = ((Real)(randomValue(theGameLogicSeed)) * theMultFactor) * delta + lo;
 
 #ifdef DEBUG_RANDOM_LOGIC

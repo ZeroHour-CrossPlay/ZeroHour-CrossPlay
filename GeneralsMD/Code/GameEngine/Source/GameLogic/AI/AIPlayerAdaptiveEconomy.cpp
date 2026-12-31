@@ -110,7 +110,10 @@ void AIPlayer::tendPowerPlants()
 			const Bool on = overcharge->isOverchargeActive();
 			if (on == (surplus - (on ? o->getTemplate()->getEnergyBonus() : 0) < 0 && healthy))
 				continue;
-			overcharge->enable(!on);
+			{
+				AIRecord::Act act(AIRecord::DID_OVERCHARGE, o, Bool(!on));
+				overcharge->enable(!on);
+			}
 			toggled = TRUE;
 			if (TheGlobalData->m_aiTrace)
 				printf("GX_OVERCHARGE %u %d %d %d %d\n", now, me, int(o->getID()), int(!on), surplus);

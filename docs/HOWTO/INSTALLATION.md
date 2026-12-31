@@ -36,4 +36,27 @@ Without ZeroHour CrossPlay on the PC, open the app instead. It shows an address 
 
 The app tells you about new versions. Install them over the old one, the game files and settings stay.
 
+## iPhone and iPad (test version)
+
+The game has not been tried on a real iPhone or iPad yet, so expect problems and please [report them](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/issues).
+
+You need iOS or iPadOS 16.3 or newer, about 6 GB of free space, a USB cable, a free Apple account, and a PC or Mac. The game files come from a computer with ZeroHour CrossPlay in the same network.
+
+**Install the app**
+
+1. Download [ios-arm64-GeneralsXZH.ipa](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/releases/latest/download/ios-arm64-GeneralsXZH.ipa) on the computer, not on the iPhone.
+2. Install [Sideloadly](https://sideloadly.io/) on the computer and open it.
+3. Connect the iPhone with the cable, unlock it and tap **Trust**.
+4. Drag the IPA file into Sideloadly, enter your Apple account and start. Sideloadly is not made by Apple. If you don't want to enter your main account there, use a second free one.
+5. On the iPhone, turn on **Developer Mode** in **Settings** under **Privacy & Security**. The iPhone restarts. If Sideloadly asks for it earlier, turn it on and repeat step 4.
+6. In **Settings**, open **General**, then **VPN & Device Management**, tap your Apple account and choose **Trust**.
+
+**Copy the game**
+
+1. On the computer, open **CrossPlay** in the main menu and choose **Copy to phone**. If Windows asks about network access, allow it.
+2. Scan the code with the iPhone's camera, open the app and allow access to your local network.
+3. Keep the window on the computer and the app open until everything is copied.
+
+With a free Apple account the app stops starting after 7 days. Install it again with the same account, also for a new version. Don't delete the app before that, or the game files are gone.
+
 The file and folder names still contain "GeneralsX", the project this one is based on. The updater relies on them.

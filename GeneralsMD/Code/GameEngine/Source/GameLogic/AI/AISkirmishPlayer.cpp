@@ -438,7 +438,10 @@ void AISkirmishPlayer::processBaseBuilding()
 				if (m_player->getMoney()->countMoney() >= cost)
 				{
 					// we have the money, deduct it
-					m_player->getMoney()->withdraw( cost );
+					{
+						AIRecord::Act act(AIRecord::DID_WITHDRAW, m_player, UnsignedInt(cost));
+						m_player->getMoney()->withdraw( cost );
+					}
 
 					// inst-construct the building
 					bldg = buildStructureNow(bldgPlan, bldgInfo);
@@ -1417,6 +1420,7 @@ void AISkirmishPlayer::recruitSpecificAITeam(TeamPrototype *teamProto, Real recr
 		}	else {
 			//disband.
 			if (!theTeam->getPrototype()->getIsSingleton()) {
+				AIRecord::Act act(AIRecord::DID_DELETE_TEAM, theTeam);
 				deleteInstance(theTeam);
 				theTeam = nullptr;
 			}
@@ -1644,8 +1648,14 @@ void AISkirmishPlayer::doSurrender()
 					if (other != m_player && other->isPlayableSide() && !other->isPlayerDead() &&
 						m_player->getRelationship(other->getDefaultTeam()) == ALLIES)
 					{
-						m_player->getMoney()->withdraw(cash);
-						other->getMoney()->deposit(cash);
+						{
+							AIRecord::Act act(AIRecord::DID_WITHDRAW, m_player, UnsignedInt(cash));
+							m_player->getMoney()->withdraw(cash);
+						}
+						{
+							AIRecord::Act act(AIRecord::DID_DEPOSIT, other, UnsignedInt(cash));
+							other->getMoney()->deposit(cash);
+						}
 						break;
 					}
 				}
@@ -1704,6 +1714,7 @@ void AISkirmishPlayer::adjustBuildList(BuildListInfo *list)
 			if (obj->isKindOf(KINDOF_COMMANDCENTER)) {
 				foundStart = true;
 				startPos = *obj->getPosition();
+				AIRecord::Act act(AIRecord::DID_REMOVE_START, obj);
 				m_player->onStructureUndone(obj);
 				TheAI->pathfinder()->removeObjectFromPathfindMap(obj);
 				TheGameLogic->destroyObject(obj);

@@ -48,7 +48,20 @@ struct StrikePlan
 	UnitSet tolerated;	// idle anti-air left alone
 	Int jets = 0;
 	Int slots = 0;
+	Int targets = 0;
 	Int targetValue = 0;
+
+	// A few cheap vehicles that fight nobody are for the usual single strikes.
+	Bool isWorthwhile(Bool fighting) const { return targets && (fighting || targets >= 3 || targetValue >= 3000); }
+};
+
+struct Place
+{
+	UnitSet units;
+	Real factor = 0.0f;
+	Real score = 0.0f;
+	Bool fighting = FALSE;
+	Int jets = 0;
 };
 
 struct EnemyArmy
@@ -61,7 +74,7 @@ struct EnemyArmy
 	Int slotsFor(Int unit) const { return (units[unit].jets + 1) / 2; }
 
 	// Adds the best targets for the jets that are left, each with the anti-air that covers it.
-	void add(StrikePlan *plan, Int available, const UnitSet &candidates) const
+	void addBestTargets(StrikePlan *plan, Int available, const UnitSet &candidates) const
 	{
 		for (;;)
 		{
@@ -108,6 +121,7 @@ struct EnemyArmy
 				{
 					plan->jets += units[i].jets;
 					plan->slots += slotsFor(Int(i));
+					plan->targets += units[i].target;
 					plan->targetValue += units[i].target ? units[i].price : 0;
 				}
 		}
@@ -117,7 +131,7 @@ struct EnemyArmy
 	StrikePlan bestPlan(Int available, const UnitSet &candidates) const
 	{
 		StrikePlan plan;
-		add(&plan, available, candidates);
+		addBestTargets(&plan, available, candidates);
 		UnitSet covering;
 		for (size_t i = 0; i < units.size(); ++i)
 			if (candidates[i])
@@ -132,8 +146,8 @@ struct EnemyArmy
 				StrikePlan with;
 				with.tolerated = plan.tolerated;
 				with.tolerated.set(gun);
-				add(&with, available, candidates);
-				if (with.targetValue >= plan.targetValue + raptorPrice && with.targetValue > best.targetValue)
+				addBestTargets(&with, available, candidates);
+				if (4 * Int(with.tolerated.count()) <= with.jets && with.targetValue >= plan.targetValue + raptorPrice && with.targetValue > best.targetValue)
 					best = with;
 			}
 			if (best.tolerated == plan.tolerated)
@@ -141,6 +155,43 @@ struct EnemyArmy
 			plan = best;
 		}
 		return plan;
+	}
+
+	// Where these jets would destroy most, among the places worth most if no anti-air were there.
+	Place bestPlace(Int jets, const UnitSet &candidates, const Coord3D &rally) const
+	{
+		std::vector<Place> places;
+		for (size_t center = 0; center < units.size(); ++center)
+		{
+			if (!candidates[center])
+				continue;
+			const Coord3D &at = *units[center].object->getPosition();
+			Place place;
+			for (size_t i = 0; i < units.size(); ++i)
+				place.units[i] = candidates[i] && wingDist(at, *units[i].object->getPosition()) < sqr(350.0f);
+			if (std::any_of(places.begin(), places.end(), [&](const Place &known) { return known.units == place.units; }))
+				continue;
+			StrikePlan unguarded;
+			unguarded.tolerated.set();
+			addBestTargets(&unguarded, jets, place.units);
+			place.fighting = units[center].fighting;
+			place.factor = (place.fighting ? 1.25f : 1.0f) / (1.0f + WWMath::Sqrtf(wingDist(at, rally)) / 4000.0f);
+			place.score = unguarded.targetValue * place.factor;
+			places.push_back(place);
+		}
+		std::stable_sort(places.begin(), places.end(), [](const Place &a, const Place &b) { return a.score > b.score; });
+		Place best;
+		for (size_t p = 0; p < places.size() && p < (best.jets ? 4u : 12u) && places[p].score > best.score; ++p)
+		{
+			const StrikePlan plan = bestPlan(jets, places[p].units);
+			const Real score = plan.targetValue * places[p].factor;
+			if (score <= best.score || !plan.isWorthwhile(places[p].fighting))
+				continue;
+			best = places[p];
+			best.score = score;
+			best.jets = plan.jets;
+		}
+		return best;
 	}
 };
 
@@ -169,9 +220,21 @@ Bool AIPlayer::makesBigStrikes() const
 	return TheGameLogic->followsAIRules(AI_RULES_RAPTORS_BIG_STRIKES) && (!facesHuman() || drawForMatch(0x5B1Cu, 3) != 0);
 }
 
+Int AIPlayer::armyStrikeJetsLeft() const
+{
+	Int left = 0;
+	for (Int i = 0; i < m_volleySize; ++i)
+		for (const ObjectID id : m_volley[i].jet)
+		{
+			const Object *jet = id != INVALID_ID ? TheGameLogic->findObjectByID(id) : nullptr;
+			left += jet && !jet->isEffectivelyDead();
+		}
+	return left;
+}
+
 Bool AIPlayer::isArmyStrikeTarget(const Object *target) const
 {
-	return m_bigStrikeJets > 0 && isVolleyTarget(target->getID());
+	return m_armyStrikeJets > 0 && isVolleyTarget(target->getID());
 }
 
 // Their lasers shoot down missiles, so only guns and lasers count.
@@ -182,9 +245,13 @@ Bool AIPlayer::endangersKingRaptors(const Object *o) const
 		return FALSE;
 	if (!TheGameLogic->followsAIRules(AI_RULES_STRIKE_ALL_DEFENSES) || !isFiringTransport(o))
 		return TRUE;
-	// Minigunners shoot down jets from inside.
+	// Only the Infantry General has passengers that shoot down jets with bullets: Minigunners.
+	if (!o->getControllingPlayer() || o->getControllingPlayer()->getSide() != "ChinaInfantryGeneral")
+		return FALSE;
+	if (!areKnownPassengers(o))
+		return TRUE;
 	const ContainedItemsList *passengers = o->getContain()->getContainedItemsList();
-	return passengers && std::any_of(passengers->begin(), passengers->end(), [this](const Object *passenger) { return endangersKingRaptors(passenger); });
+	return std::any_of(passengers->begin(), passengers->end(), [this](const Object *passenger) { return endangersKingRaptors(passenger); });
 }
 
 Bool AIPlayer::toleratesAntiAir(ObjectID gun) const
@@ -204,7 +271,7 @@ Bool AIPlayer::strikeEnemyArmy(Object **flight, Int ready, Int wing, Object *con
 	for (Int i = 0; i < ready; ++i)
 		if (flight[i]->isAirborneTarget() && wingDist(*flight[i]->getPosition(), rally) <= sqr(155.0f))
 			jets[assembled++] = flight[i];
-	if (assembled < 2)
+	if (assembled < 1)
 		return FALSE;
 
 	const Int me = m_player->getPlayerIndex();
@@ -221,7 +288,7 @@ Bool AIPlayer::strikeEnemyArmy(Object **flight, Int ready, Int wing, Object *con
 	}
 	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
 	{
-		const Bool defense = allDefenses && isMannedDefense(o);
+		const Bool defense = allDefenses && isMannedDefense(o, m_player);
 		if (o->isEffectivelyDead() || o->isContained() || o->isKindOf(KINDOF_AIRCRAFT) || (!defense && (o->isKindOf(KINDOF_STRUCTURE) || !o->isKindOf(KINDOF_CAN_ATTACK))))
 			continue;
 		if (o->getControllingPlayer() == m_player || m_player->getRelationship(o->getTeam()) == ALLIES)
@@ -290,14 +357,14 @@ Bool AIPlayer::strikeEnemyArmy(Object **flight, Int ready, Int wing, Object *con
 				mark(unit);
 	};
 	for (size_t g = 0; g < idleGuns; ++g)
-		coverFrom(*army.units[g].object->getPosition(), maverickTemplateMaxWeaponRange(army.units[g].object->getTemplate()), [g](EnemyUnit &unit) { unit.coveredBy.set(g); });
+		coverFrom(*army.units[g].object->getPosition(), antiAirRange(army.units[g].object), [g](EnemyUnit &unit) { unit.coveredBy.set(g); });
 	// Anti-air out of sight now, but seen in the last minute.
 	for (const ArmySighting &s : m_sightings)
 	{
 		const Object *o = s.id != INVALID_ID && now < s.seen + 60 * LOGICFRAMES_PER_SECOND ? TheGameLogic->findObjectByID(s.id) : nullptr;
 		if (o && !(s.kinds & SEEN_AIRCRAFT) && endangersKingRaptors(o) &&
 		    !isHeavyTank(o->getTemplate()) && std::find(aa, aa + guns, o) == aa + guns)
-			coverFrom(s.pos, maverickTemplateMaxWeaponRange(o->getTemplate()), [](EnemyUnit &unit) { unit.jets = 0; });
+			coverFrom(s.pos, antiAirRange(o), [](EnemyUnit &unit) { unit.jets = 0; });
 	}
 
 	UnitSet all;
@@ -305,45 +372,14 @@ Bool AIPlayer::strikeEnemyArmy(Object **flight, Int ready, Int wing, Object *con
 		all[i] = army.units[i].target && ((bigStrikes && !army.units[i].object->isKindOf(KINDOF_STRUCTURE)) || army.units[i].fighting);
 	UnitSet place = all;
 	Bool placeFighting = TRUE;
-	Int wanted = 0;
+	Int jetsWanted = 0;
 	if (bigStrikes)
 	{
-		// The place where the whole wing would destroy most, among the few worth most if no anti-air were there.
-		struct Place { UnitSet units; Real factor; Real score; Bool fighting; };
-		std::vector<Place> places;
-		for (size_t center = 0; center < army.units.size(); ++center)
-		{
-			if (!all[center])
-				continue;
-			const Coord3D &at = *army.units[center].object->getPosition();
-			UnitSet around;
-			for (size_t i = 0; i < army.units.size(); ++i)
-				around[i] = all[i] && wingDist(at, *army.units[i].object->getPosition()) < sqr(350.0f);
-			if (std::any_of(places.begin(), places.end(), [&](const Place &known) { return known.units == around; }))
-				continue;
-			StrikePlan unguarded;
-			unguarded.tolerated.set();
-			army.add(&unguarded, min(wing, 32), around);
-			const Real factor = (army.units[center].fighting ? 1.25f : 1.0f) / (1.0f + WWMath::Sqrtf(wingDist(at, rally)) / 4000.0f);
-			places.push_back({ around, factor, unguarded.targetValue * factor, army.units[center].fighting });
-		}
-		std::stable_sort(places.begin(), places.end(), [](const Place &a, const Place &b) { return a.score > b.score; });
-		Real bestScore = 0.0f;
-		place.reset();
-		for (size_t p = 0; p < places.size() && (p < 4 || bestScore == 0.0f) && places[p].score > bestScore; ++p)
-		{
-			const StrikePlan plan = army.bestPlan(min(wing, 32), places[p].units);
-			const Real score = plan.targetValue * places[p].factor;
-			if (score > bestScore)
-			{
-				bestScore = score;
-				place = places[p].units;
-				placeFighting = places[p].fighting;
-				wanted = plan.jets;
-			}
-		}
-		const Int enough = min(wanted, (3 * wing + 3) / 4);
-		if (wanted >= 4 && assembled < enough && !wingBaseAttacked())
+		const Place best = army.bestPlace(min((3 * wing + 3) / 4, 32), all, rally);
+		place = best.units;
+		placeFighting = best.fighting;
+		jetsWanted = best.jets;
+		if (jetsWanted >= 4 && assembled < jetsWanted && !wingBaseAttacked())
 		{
 			if (!m_bigStrikeGatherFrame || now > m_bigStrikeGatherFrame + 45 * LOGICFRAMES_PER_SECOND)
 				m_bigStrikeGatherFrame = now;
@@ -355,15 +391,12 @@ Bool AIPlayer::strikeEnemyArmy(Object **flight, Int ready, Int wing, Object *con
 		}
 	}
 
-	const StrikePlan chosen = army.bestPlan(assembled, place);
-	const UnitSet tolerated = chosen.tolerated;
-	StrikePlan plan = chosen;
-	Int struckTargets = 0;
-	for (size_t i = 0; i < army.units.size(); ++i)
-		struckTargets += plan.struck[i] && army.units[i].target;
-	// A few vehicles that fight nobody are for the usual single strikes.
-	if (!struckTargets || (!placeFighting && struckTargets < 3))
+	if (assembled < 2)
 		return FALSE;
+	StrikePlan plan = army.bestPlan(assembled, place);
+	if (!plan.isWorthwhile(placeFighting))
+		return FALSE;
+	const Int struckTargets = plan.targets;
 
 	Object *slots[maxRaptorPairs];
 	Int slotJets[maxRaptorPairs];
@@ -390,19 +423,19 @@ Bool AIPlayer::strikeEnemyArmy(Object **flight, Int ready, Int wing, Object *con
 		used += needed;
 		plan.slots += (needed + 1) / 2;
 	}
-	army.add(&plan, assembled - (used - plan.jets), all);
+	army.addBestTargets(&plan, assembled - (used - plan.jets), all);
 	for (size_t i = 0; i < army.units.size(); ++i)
 		if (plan.struck[i])
 			assign(army.units[i].object, army.units[i].jets);
 	m_toleratedAntiAir.clear();
 	for (size_t gun = 0; gun < idleGuns; ++gun)
-		if (tolerated[gun])
+		if (plan.tolerated[gun])
 			m_toleratedAntiAir.push_back(army.units[gun].object->getID());
-	m_bigStrikeJets = std::accumulate(slotJets, slotJets + count, 0);
+	m_armyStrikeJets = std::accumulate(slotJets, slotJets + count, 0);
 	m_bigStrikeGatherFrame = 0;
 	launchVolley(jets, assembled, slots, slotJets, count);
 	if (TheGlobalData->m_aiTrace)
-		printf("GX_FIGHT_STRIKE %u %d %d %d %d %d %d %d wing=%d known=%d there=%d reachable=%d guns=%d\n", now, me, m_bigStrikeJets, struckTargets, count, int(m_toleratedAntiAir.size()), wanted,
+		printf("GX_ARMY_STRIKE %u %d %d %d %d %d %d %d wing=%d known=%d there=%d reachable=%d guns=%d\n", now, me, m_armyStrikeJets, struckTargets, count, int(m_toleratedAntiAir.size()), jetsWanted,
 		    int(placeFighting), wing, int(all.count()), int(place.count()),
 		    int(std::count_if(army.units.begin(), army.units.end(), [](const EnemyUnit &unit) { return unit.target && unit.jets && unit.coveredBy.none(); })), int(idleGuns));
 	m_strategy = bigStrikes ? "Big Raptor strike" : "Backing ground forces";

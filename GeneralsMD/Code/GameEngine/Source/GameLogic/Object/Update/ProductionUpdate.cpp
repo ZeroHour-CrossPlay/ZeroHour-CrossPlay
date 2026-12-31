@@ -30,6 +30,8 @@
 // USER INCLUDES //////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "GameLogic/AIRecord.h"
+
 #include "Common/BitFlagsIO.h"
 #include "Common/BuildAssistant.h"
 #include "Common/CRCDebug.h"
@@ -261,6 +263,7 @@ CanMakeType ProductionUpdate::canQueueCreateUnit( const ThingTemplate *unitType 
 //-------------------------------------------------------------------------------------------------
 Bool ProductionUpdate::queueUpgrade( const UpgradeTemplate *upgrade )
 {
+	AIRecord::Act act(AIRecord::DID_QUEUE_UPGRADE, getObject(), upgrade);
 
 	// sanity
 	if( upgrade == nullptr )
@@ -358,6 +361,7 @@ Bool ProductionUpdate::cancelUpgrade( const UpgradeTemplate *upgrade )
 //-------------------------------------------------------------------------------------------------
 Bool ProductionUpdate::queueCreateUnit( const ThingTemplate *unitType, ProductionID productionID )
 {
+	AIRecord::Act act(AIRecord::DID_QUEUE_UNIT, getObject(), unitType, productionID);
 	const ProductionUpdateModuleData *data = getProductionUpdateModuleData();
 
 	// if we can't create the unit do nothing
@@ -438,6 +442,7 @@ Bool ProductionUpdate::queueCreateUnit( const ThingTemplate *unitType, Productio
 //-------------------------------------------------------------------------------------------------
 Bool ProductionUpdate::cancelUnitCreate( ProductionID productionID )
 {
+	AIRecord::Act act(AIRecord::DID_CANCEL_UNIT, getObject(), productionID);
 
 	// search for the production entry in our queue
 	ProductionEntry *production;
@@ -1110,7 +1115,7 @@ Bool ProductionUpdate::cancelUnitCreate( ProductionEntry *production )
 
 	// A cancelled order can leave the factory idle.
 	if( player->getComputerController() )
-		player->getComputerController()->noteIdleFactory( getObject() );
+		AIRecord::think(AIRecord::THINK_IDLE_FACTORY, [&] { player->getComputerController()->noteIdleFactory( getObject() ); });
 
 	return TRUE;
 }

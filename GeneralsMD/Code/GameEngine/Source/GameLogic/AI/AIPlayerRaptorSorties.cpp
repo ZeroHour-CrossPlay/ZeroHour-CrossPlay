@@ -177,11 +177,11 @@ void AIPlayer::wingSorties()
 	Int raidCount = 0;
 	Int ready = 0, fighters = 0, stealth = 0, fields = 0, guns = 0, orphaned = 0;
 	Bool gla = FALSE, stealthGla = FALSE;
-	std::vector<Object *> missileDefenses;	// their missiles cannot hurt King Raptors; Fire Bases too
+	std::vector<Object *> harmlessDefenses;
 	// GeneralsX @tweak ClaudeCode 20/12/2026 Janis: the King Raptors' laser shoots down missiles, so the Air Force
 	// General's wing only avoids guns that fire bullets or lasers.
 	const Bool laserJets = TheGameLogic->followsAIRules(AI_RULES_FIELD_FIXES) && m_player->getSide() == "AmericaAirForceGeneral";
-	const Bool strikesMissileDefenses = laserJets && TheGameLogic->followsAIRules(AI_RULES_RAPTORS_VS_PATRIOTS) && !wingBaseAttacked();
+	const Bool strikesHarmlessDefenses = laserJets && TheGameLogic->followsAIRules(AI_RULES_RAPTORS_VS_PATRIOTS) && !wingBaseAttacked();
 	const Bool stingerSites = TheGameLogic->followsAIRules(AI_RULES_STRIKE_STINGER_SITES);
 	const Bool fireBases = TheGameLogic->followsAIRules(AI_RULES_STRIKE_ALL_DEFENSES);
 	const Bool backsGround = laserJets && TheGameLogic->followsAIRules(AI_RULES_RAPTORS_BACK_GROUND_FIGHT);
@@ -203,10 +203,10 @@ void AIPlayer::wingSorties()
 				if (guns < 64 && !o->isKindOf(KINDOF_AIRCRAFT) && o->isKindOf(KINDOF_CAN_ATTACK) &&
 				    (laserJets ? endangersKingRaptors(o) : maverickTemplateCanAttackAir(o->getTemplate())))
 					aa[guns++] = o;
-				else if (strikesMissileDefenses && o->isKindOf(KINDOF_FS_BASE_DEFENSE) && wingFinished(o) &&
+				else if (strikesHarmlessDefenses && o->isKindOf(KINDOF_FS_BASE_DEFENSE) && wingFinished(o) &&
 				         (maverickTemplateMissileAA(o->getTemplate()) || (stingerSites && isStingerSite(o)) || (fireBases && isFireBase(o))) &&
 				         !wingLaserCovered(o, m_player))
-					missileDefenses.push_back(o);
+					harmlessDefenses.push_back(o);
 			}
 			continue;
 		}
@@ -426,7 +426,8 @@ void AIPlayer::wingSorties()
 			continue;
 		}
 		const Bool armyStrike = backsGround && isArmyStrikeTarget(field);
-		Int threats = 0;
+		const Int armyStrikeJets = armyStrike ? armyStrikeJetsLeft() : 0;
+		Int threats = armyStrike ? Int(m_toleratedAntiAir.size()) : 0;
 		for (Int j = 0; j < guns; ++j)
 		{
 			const Coord3D &gun = *aa[j]->getPosition();
@@ -439,7 +440,7 @@ void AIPlayer::wingSorties()
 			    wingDist(gun, *jet->getPosition()) > sqr(390.0f))
 				continue;
 			// A strike on an army goes on while there are four jets for every gun.
-			if (armyStrike && 4 * ++threats <= m_bigStrikeJets)
+			if (armyStrike && 4 * ++threats <= armyStrikeJets)
 				continue;
 			if (TheGlobalData->m_aiTrace)
 				printf("GX_ABORT %u %d %d %d %d\n", now, m_player->getPlayerIndex(), int(jet->getID()), int(field->getID()), int(aa[j]->getID()));
@@ -522,11 +523,11 @@ void AIPlayer::wingSorties()
 	// A teammate's beacon: all defenses around it, a group at a time as soon as enough jets are here.
 	if (m_beaconCall == BeaconDefenses && volleys && support && now < m_beaconFrame + 30 * second)
 	{
-		std::vector<Object *> wanted(missileDefenses);
+		std::vector<Object *> wanted(harmlessDefenses);
 		for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
 			if (isBeaconDefense(o) && wingFinished(o) &&
 			    !wingLaserCovered(o, m_player) && std::find(aa, aa + guns, o) == aa + guns &&
-			    std::find(missileDefenses.begin(), missileDefenses.end(), o) == missileDefenses.end())
+			    std::find(harmlessDefenses.begin(), harmlessDefenses.end(), o) == harmlessDefenses.end())
 				wanted.push_back(o);
 		if (planRaptorVolley(flight, ready, aa, guns, missions, missionCount, wanted, &m_beaconAt, fighters))
 		{
@@ -544,7 +545,7 @@ void AIPlayer::wingSorties()
 	if (m_beaconCall == BeaconHelp && ready >= 2)
 	{
 		Int sent = 0;
-		if (volleys && support && planRaptorVolley(flight, ready, aa, guns, missions, missionCount, missileDefenses, &m_beaconAt, fighters))
+		if (volleys && support && planRaptorVolley(flight, ready, aa, guns, missions, missionCount, harmlessDefenses, &m_beaconAt, fighters))
 			sent = 2 * m_volleySize;
 		else
 		{
@@ -621,7 +622,7 @@ void AIPlayer::wingSorties()
 	}
 	if (backsGround && volleys && support && strikeEnemyArmy(flight, ready, fighters, aa, guns, missions, missionCount))
 		return;
-	if (volleys && support && planRaptorVolley(flight, ready, aa, guns, missions, missionCount, missileDefenses, nullptr, fighters))
+	if (volleys && support && planRaptorVolley(flight, ready, aa, guns, missions, missionCount, harmlessDefenses, nullptr, fighters))
 		return;
 
 	wingTargetSortie(flight, ready, bomber, fighters, aa, guns, groundTargets, engaged, missions, missionCount, watching);
