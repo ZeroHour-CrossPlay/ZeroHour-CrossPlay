@@ -709,6 +709,9 @@ protected:
 	void buyUpgradesThatPay();
 	Bool improvedBy(const ThingTemplate *unit, const UpgradeTemplate *upgrade);
 	Bool improvesArmy(const UpgradeTemplate *upgrade);
+	void saveForHeavyTank();
+	void fitTankAddons();
+	Int m_heavyTankHold = 0;	///< not saved: price of the next Overlord or Emperor (AI_RULES_SAVE_FOR_HEAVY_TANKS)
 	Int winnersGatherers(Int scripted) const;
 	Int winnersIncomeDue(Bool hackers) const;
 	UnsignedInt spendableCash() const;

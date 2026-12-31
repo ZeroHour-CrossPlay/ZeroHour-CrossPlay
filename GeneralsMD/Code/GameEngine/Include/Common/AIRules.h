@@ -515,5 +515,9 @@ enum AIRules
 	AI_RULES_COMBAT_TRANSPORTS,
 	// @feature TigerWare 30/12/2026 Ambulances drive with the Humvees and heal them there; hurt vehicles without one dock at the War Factory.
 	AI_RULES_FIELD_REPAIRS,
-	AI_RULES_CURRENT = AI_RULES_FIELD_REPAIRS
+	// @feature TigerWare 31/12/2026 China saves for Overlords and Emperors until they have the share top players give them.
+	AI_RULES_SAVE_FOR_HEAVY_TANKS,
+	// @feature TigerWare 31/12/2026 Overlords get a propaganda tower or a Gattling cannon, Emperors a Gattling cannon.
+	AI_RULES_TANK_ADDONS,
+	AI_RULES_CURRENT = AI_RULES_TANK_ADDONS
 };
