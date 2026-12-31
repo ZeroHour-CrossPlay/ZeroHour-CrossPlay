@@ -142,6 +142,8 @@ void GameResultsQueue::endThreads()
 {
 	for (Int i=0; i<NumWorkerThreads; ++i)
 	{
+		if (m_workerThreads[i])
+			m_workerThreads[i]->Stop();
 		delete m_workerThreads[i];
 		m_workerThreads[i] = nullptr;
 	}

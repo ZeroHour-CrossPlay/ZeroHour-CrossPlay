@@ -251,6 +251,21 @@ static void TriggerMiniDump()
 }
 
 
+static void hideFullscreenWindow()
+{
+	if (DX8Wrapper_IsWindowed || !ApplicationHWnd)
+		return;
+#ifdef _WIN32
+	// @bugfix TigerWare 31/12/2026 The thread of the window may be waiting for this one to end.
+	if (GetWindowThreadProcessId(ApplicationHWnd, nullptr) != GetCurrentThreadId())
+	{
+		ShowWindowAsync(ApplicationHWnd, SW_HIDE);
+		return;
+	}
+#endif
+	ShowWindow(ApplicationHWnd, SW_HIDE);
+}
+
 void ReleaseCrash(const char *reason)
 {
 	const DebugCrashHandler crashHandler = DebugGetCrashHandler();
@@ -261,11 +276,7 @@ void ReleaseCrash(const char *reason)
 
 	/// do additional reporting on the crash, if possible
 
-	if (!DX8Wrapper_IsWindowed) {
-		if (ApplicationHWnd) {
-			ShowWindow(ApplicationHWnd, SW_HIDE);
-		}
-	}
+	hideFullscreenWindow();
 
 	TriggerMiniDump();
 
@@ -312,11 +323,7 @@ void ReleaseCrash(const char *reason)
 		theReleaseCrashLogFile = nullptr;
 	}
 
-	if (!DX8Wrapper_IsWindowed) {
-		if (ApplicationHWnd) {
-			ShowWindow(ApplicationHWnd, SW_HIDE);
-		}
-	}
+	hideFullscreenWindow();
 
 	if (crashHandler == nullptr && !(TheGlobalData && TheGlobalData->m_headless))
 	{

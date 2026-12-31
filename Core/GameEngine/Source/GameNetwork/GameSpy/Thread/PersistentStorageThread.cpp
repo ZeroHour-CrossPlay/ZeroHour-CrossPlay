@@ -485,6 +485,8 @@ void GameSpyPSMessageQueue::startThread()
 
 void GameSpyPSMessageQueue::endThread()
 {
+	if (m_thread)
+		m_thread->Stop();
 	delete m_thread;
 	m_thread = nullptr;
 }
@@ -637,7 +639,7 @@ Bool PSThreadClass::tryLogin( Int id, std::string nick, std::string password, st
 	m_loginOK = false;
 	m_doneTryingToLogin = false;
 	PreAuthenticatePlayerPM(id, id, validate, ::persAuthCallback, this);
-	while (!m_doneTryingToLogin && IsStatsConnected())
+	while (running && !m_doneTryingToLogin && IsStatsConnected())
 		PersistThink();
 	DEBUG_LOG(("Persistent Storage Login success %d", m_loginOK));
 	return m_loginOK;

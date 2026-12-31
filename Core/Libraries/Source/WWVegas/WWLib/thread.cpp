@@ -20,10 +20,6 @@
 #include "thread.h"
 #include "Except.h"
 #include "WWDebug/wwdebug.h"
-#pragma warning ( push )
-#pragma warning ( disable : 4201 )
-#include "systimer.h"
-#pragma warning ( pop )
 
 #ifdef _WIN32
 #include <process.h>
@@ -33,7 +29,7 @@
 #include "thread_compat.h"
 #endif
 
-ThreadClass::ThreadClass(const char *thread_name, ExceptionHandlerType exception_handler) : handle(0), running(false), thread_priority(0)
+ThreadClass::ThreadClass(const char *thread_name, ExceptionHandlerType exception_handler) : running(false), handle(nullptr), thread_priority(0)
 {
 	if (thread_name) {
 		size_t nameLen = strlcpy(ThreadName, thread_name, ARRAY_SIZE(ThreadName));
@@ -50,10 +46,12 @@ ThreadClass::~ThreadClass()
 	Stop();
 }
 
-void __cdecl ThreadClass::Internal_Thread_Function(void* params)
+unsigned __stdcall ThreadClass::Internal_Thread_Function(void* params)
 {
 	ThreadClass* tc=reinterpret_cast<ThreadClass*>(params);
-	tc->running=true;
+	// Stop() was called before this thread got to run.
+	if (!tc->running)
+		return 0;
 	// GeneralsX @bugfix BenderAI 24/02/2026 Phase 5 - pthread_t is a pointer on macOS; use int wrapper
 #ifdef _WIN32
 	tc->ThreadID = GetCurrentThreadId();
@@ -88,18 +86,24 @@ void __cdecl ThreadClass::Internal_Thread_Function(void* params)
 #ifdef _WIN32
 	Unregister_Thread_ID(tc->ThreadID, tc->ThreadName);
 #endif // _WIN32
-	tc->handle=0;
 	tc->ThreadID = 0;
+	return 0;
 }
 
 void ThreadClass::Execute()
 {
-	WWASSERT(!handle);	// Only one thread at a time!
+	WWASSERT(!Is_Running());	// Only one thread at a time!
 	#ifdef _UNIX
 		// assert(0);
 		return;
 	#else
-		handle=_beginthread(&Internal_Thread_Function,0,this);
+		Stop();	// Closes the handle of a thread that ended by itself.
+		running=true;
+		handle=(void*)_beginthreadex(nullptr,0,&Internal_Thread_Function,this,0,nullptr);
+		if (!handle) {
+			running=false;
+			return;
+		}
 		SetThreadPriority((HANDLE)handle,THREAD_PRIORITY_NORMAL+thread_priority);
 		WWDEBUG_SAY(("ThreadClass::Execute: Started thread %s, thread ID is %X", ThreadName, handle));
 	#endif
@@ -116,22 +120,18 @@ void ThreadClass::Set_Priority(int priority)
 	#endif
 }
 
-void ThreadClass::Stop(unsigned ms)
+// @bugfix TigerWare 31/12/2026 Wait for the thread. Killing it can leave the heap locked, and the game never closes.
+void ThreadClass::Stop()
 {
 	#ifdef _UNIX
 		// assert(0);
 		return;
 	#else
 		running=false;
-		unsigned time=TIMEGETTIME();
-		while (handle) {
-			if ((TIMEGETTIME()-time)>ms) {
-				int res=TerminateThread((HANDLE)handle,0);
-				res;	// just to silence compiler warnings
-				WWASSERT(res);	// Thread still not killed!
-				handle=0;
-			}
-			Sleep(0);
+		if (handle) {
+			WaitForSingleObject((HANDLE)handle,INFINITE);
+			CloseHandle((HANDLE)handle);
+			handle=nullptr;
 		}
 	#endif
 }
@@ -168,5 +168,9 @@ unsigned ThreadClass::_Get_Current_Thread_ID()
 
 bool ThreadClass::Is_Running()
 {
-	return !!handle;
+	#ifdef _UNIX
+		return false;
+	#else
+		return handle && WaitForSingleObject((HANDLE)handle,0)==WAIT_TIMEOUT;
+	#endif
 }

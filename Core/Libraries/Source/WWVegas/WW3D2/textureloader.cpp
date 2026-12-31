@@ -330,9 +330,10 @@ void TextureLoader::Init()
 
 void TextureLoader::Deinit()
 {
-	FastCriticalSectionClass::LockClass lock(_BackgroundCriticalSection);
+	// @bugfix TigerWare 31/12/2026 Stop the thread before taking the lock: it needs the lock to finish its texture.
 	_TextureLoadThread.Stop();
 
+	FastCriticalSectionClass::LockClass lock(_BackgroundCriticalSection);
 	ThumbnailManagerClass::Deinit();
 	TextureLoadTaskClass::Delete_Free_Pool();
 }
