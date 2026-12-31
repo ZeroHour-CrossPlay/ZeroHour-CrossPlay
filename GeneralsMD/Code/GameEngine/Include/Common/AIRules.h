@@ -537,5 +537,7 @@ enum AIRules
 	AI_RULES_AURORA_GROUP_STRIKES,
 	// @feature TigerWare 31/12/2026 GLA buys the Radar Van's scan once invisible units shoot at it, and keeps it to reveal them.
 	AI_RULES_SCAN_INVISIBLE_ATTACKERS,
-	AI_RULES_CURRENT = AI_RULES_SCAN_INVISIBLE_ATTACKERS
+	// @bugfix TigerWare 31/12/2026 A Rocket Buggy that pulls back to reload does so: its move became an attack-move, or other orders sent it back.
+	AI_RULES_BUGGIES_BREAK_OFF,
+	AI_RULES_CURRENT = AI_RULES_BUGGIES_BREAK_OFF
 };

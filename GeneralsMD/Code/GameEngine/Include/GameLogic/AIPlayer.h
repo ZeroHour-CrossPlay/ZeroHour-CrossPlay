@@ -765,6 +765,7 @@ protected:
 public:
 	Bool isPulledBack(ObjectID unit) const;	///< its move stays a move (AI_RULES_PLAIN_RETREATS)
 	void endPullBack(ObjectID unit, const AICommandParms &command);
+	Bool reloadsOutOfReach(const Object *unit, const AICommandParms &command) const;	///< a Rocket Buggy pulling back takes no attack order yet
 	void noteIdleFactory(const Object *factory);	///< AI_RULES_IDLE_FACTORY_UNITS: an event left this factory with nothing to train
 	void noteInvisibleAttack(const Object *victim, ObjectID attacker);	///< an attack by an enemy we cannot see
 protected:

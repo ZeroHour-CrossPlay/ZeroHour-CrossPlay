@@ -2743,7 +2743,11 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 		}
 	if (Player *owner = getObject()->getControllingPlayer())
 		if (AIPlayer *computer = owner->getComputerController())
+		{
+			if (parms->m_cmdSource != CMD_FROM_PLAYER && computer->reloadsOutOfReach(getObject(), *parms))
+				return;
 			computer->endPullBack(getObject()->getID(), *parms);
+		}
 #ifdef _WIN32
 	if (TheGlobalData->m_aiTrace && parms->m_cmdSource != CMD_FROM_PLAYER && getObject()->getControllingPlayer() &&
 	    getObject()->getControllingPlayer()->getPlayerType() == PLAYER_COMPUTER)

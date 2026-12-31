@@ -180,7 +180,10 @@ void AIPlayer::doHitAndRun()
 					}
 				}
 			}
-			ai->aiMoveToPosition(&back, CMD_FROM_AI);
+			if (TheGameLogic->followsAIRules(AI_RULES_BUGGIES_BREAK_OFF))
+				pullBack(o, back);
+			else
+				ai->aiMoveToPosition(&back, CMD_FROM_AI);
 			if (TheGlobalData->m_aiTrace)
 				printf("GX_HITRUN %u %d %d back %d %s %.0f %.0f\n", now, m_player->getPlayerIndex(), int(o->getID()),
 				       int(danger->getID()), danger->getTemplate()->getName().str(), dist, reach);
@@ -202,6 +205,28 @@ void AIPlayer::doHitAndRun()
 				       int(danger->getID()), danger->getTemplate()->getName().str(), dist, reach);
 		}
 	}
+}
+
+Bool AIPlayer::reloadsOutOfReach(const Object *unit, const AICommandParms &command) const
+{
+	if (!TheGameLogic->followsAIRules(AI_RULES_BUGGIES_BREAK_OFF) || !isPulledBack(unit->getID()) || !nameHas(unit, "RocketBuggy"))
+		return FALSE;
+	switch (command.m_cmd)
+	{
+		case AICMD_ATTACK_OBJECT:
+		case AICMD_FORCE_ATTACK_OBJECT:
+		case AICMD_ATTACK_TEAM:
+		case AICMD_ATTACK_POSITION:
+		case AICMD_ATTACKMOVE_TO_POSITION:
+		case AICMD_ATTACKFOLLOW_WAYPOINT_PATH:
+		case AICMD_ATTACKFOLLOW_WAYPOINT_PATH_AS_TEAM:
+		case AICMD_HUNT:
+			break;
+		default:
+			return FALSE;
+	}
+	const Weapon *weapon = unit->getCurrentWeapon();
+	return weapon && (weapon->getStatus() == RELOADING_CLIP || weapon->getStatus() == OUT_OF_AMMO);
 }
 
 void AIPlayer::doScudTunnels()
