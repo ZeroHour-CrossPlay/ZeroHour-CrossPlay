@@ -6,6 +6,7 @@ Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/
 
 - The Maverick and Rush AI no longer redirect their own missiles, shells and bombs in flight.
 - They no longer send Spy Drones, which cannot move, to scout or attack.
+- Replays name the AI version in a new way, so they cannot be mixed up with those of other releases. Your older replays still play back.
 
 ## Good to know
 

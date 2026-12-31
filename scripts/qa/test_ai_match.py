@@ -86,6 +86,7 @@ class RulesTest(unittest.TestCase):
     def test_the_bench_plays_by_the_given_rules(self):
         self.assertEqual(with_rules(b"\x05\0GX=172;M=03maps/a;S=0;\0GX=9;", 173),
                          b"\x05\0GX=173;M=03maps/a;S=0;\0GX=9;")
+        self.assertEqual(with_rules(b"\x05\0GX=172;M=03maps/a;S=0;\0", 333), b"\x05\0TW=333;M=03maps/a;S=0;\0")
 
     def test_reads_the_newest_rules_from_the_enum(self):
         self.assertGreaterEqual(current_rules(), 172)

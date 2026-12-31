@@ -30,10 +30,12 @@ BENCH = os.path.join(HERE, "bench")
 AI_RULES = os.path.join(HERE, "..", "..", "GeneralsMD", "Code", "GameEngine", "Include", "Common", "AIRules.h")
 
 CRC_RECORD = 0x447
+RULES_TAG = re.compile(rb"(?:GX|TW)=\d+;")
 
 
 def make_replay(data, frames, map_path=None, map_crc=None, map_size=None, slots=None):
-    start = data.index(b"GX=") if b"GX=" in data else data.index(b"M=")
+    tag = RULES_TAG.search(data)
+    start = tag.start() if tag else data.index(b"M=")
     end = data.index(b"\0", start)
     options = data[start:end]
     if map_path:
@@ -111,7 +113,8 @@ def with_no_rush(data, minutes):
 
 
 def with_rules(data, rules):
-    return re.sub(rb"GX=\d+;", b"GX=%d;" % rules, data, count=1)
+    """Up to 1.6.26 the tag was GX; older builds read only that one."""
+    return RULES_TAG.sub(b"%s=%d;" % (b"GX" if rules <= 332 else b"TW", rules), data, count=1)
 
 
 def current_rules(header=AI_RULES):

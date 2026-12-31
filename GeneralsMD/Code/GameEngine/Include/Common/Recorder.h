@@ -178,6 +178,7 @@ public:
 		Int localPlayerIndex;
 	};
 	Bool readReplayHeader( ReplayHeader& header, const AsciiString& filename, Bool forPlayback );
+	static Int takeAIRules( AsciiString& gameOptions );	///< the AI rules it was recorded with; removes the tags in front of the match settings
 
 	RecorderModeType getMode();												///< Returns the current operating mode.
 	Int getRecordingSimulationRate() const { return m_recordingSimulationRate; }

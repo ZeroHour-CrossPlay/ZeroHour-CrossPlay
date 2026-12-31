@@ -675,7 +675,7 @@ void RecorderClass::startRecording(GameDifficulty diff, GameMode originalGameMod
 	DEBUG_LOG(("RecorderClass::startRecording - theSlotList = %s", theSlotList.str()));
 
 	// write slot list (starting spots, color, alliances, etc
-	m_file->writeFormat("GX=%d;%s", AI_RULES_CURRENT, theSlotList.str());
+	m_file->writeFormat("TW=%d;%s", AI_RULES_CURRENT, theSlotList.str());
 	m_file->writeChar("\0");
 
 	m_file->writeFormat("%d", localIndex);
@@ -950,6 +950,24 @@ void RecorderClass::writeArgument(GameMessageArgumentDataType type, const GameMe
 	}
 }
 
+// @feature TigerWare 30/12/2026 Other releases may put tags of their own there; their numbers mean nothing here.
+Int RecorderClass::takeAIRules(AsciiString& gameOptions)
+{
+	Int rules = AI_RULES_RETAIL;
+	const char *text = gameOptions.str();
+	while (strncmp(text, "US=", 3) != 0 && strncmp(text, "M=", 2) != 0)
+	{
+		const char *end = strchr(text, ';');
+		if (end == nullptr)
+			return rules;
+		if (strncmp(text, "TW=", 3) == 0 || (strncmp(text, "GX=", 3) == 0 && atoi(text + 3) <= AI_RULES_FIELD_REPAIRS))
+			rules = atoi(text + 3);
+		text = end + 1;
+	}
+	gameOptions = AsciiString(text);
+	return rules;
+}
+
 /**
  * Read in a replay header, for (1) populating a replay listbox or (2) starting playback.  In
  * case (2), set FILE *m_file.
@@ -1019,13 +1037,7 @@ Bool RecorderClass::readReplayHeader(ReplayHeader& header, const AsciiString& fi
 
 	// Read in the GameInfo
 	header.gameOptions = readAsciiString();
-	Int aiRules = AI_RULES_RETAIL;
-	const char *rulesEnd = header.gameOptions.startsWith("GX=") ? strchr(header.gameOptions.str(), ';') : nullptr;
-	if (rulesEnd)
-	{
-		aiRules = atoi(header.gameOptions.str() + 3);
-		header.gameOptions = AsciiString(rulesEnd + 1);
-	}
+	const Int aiRules = takeAIRules(header.gameOptions);
 	if (forPlayback)
 		m_replayAIRules = aiRules;
 	m_gameInfo.reset();

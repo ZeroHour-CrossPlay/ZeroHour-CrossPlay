@@ -11,6 +11,7 @@
 #include "Common/MultiplayerSave.h"
 #include "Common/MultiplayerSettings.h"
 #include "Common/PlayerTemplate.h"
+#include "Common/Recorder.h"
 #include "GameClient/GameText.h"
 #include "GameClient/MapUtil.h"
 #include "GameNetwork/GameInfo.h"
@@ -315,7 +316,22 @@ TEST(AIRules, ReleasedNumbersStayTheSame)
 	EXPECT_EQ(AI_RULES_HIJACK_TARGET_VALUE, 220);
 	EXPECT_EQ(AI_RULES_RESPECT_NO_RUSH, 281);
 	EXPECT_EQ(AI_RULES_SHIELDED_RAPTORS, 304);		// 1.6.25
-	EXPECT_GE(AI_RULES_CURRENT, AI_RULES_NO_RUSH_HIJACK);
+	EXPECT_EQ(AI_RULES_FIELD_REPAIRS, 332);			// 1.6.26
+	EXPECT_GE(AI_RULES_CURRENT, AI_RULES_FIELD_REPAIRS);
+}
+
+TEST(AIRules, OnlyOurOwnReplayTagsCount)
+{
+	const auto rules = [](const char *header) {
+		AsciiString options(header);
+		const Int number = RecorderClass::takeAIRules(options);
+		EXPECT_STREQ("US=1;M=00maps/a;SD=1;S=X:;", options.str()) << header;
+		return number;
+	};
+	EXPECT_EQ(333, rules("TW=333;US=1;M=00maps/a;SD=1;S=X:;"));
+	EXPECT_EQ(281, rules("GX=281;US=1;M=00maps/a;SD=1;S=X:;"));
+	EXPECT_EQ(AI_RULES_RETAIL, rules("GX=400;US=1;M=00maps/a;SD=1;S=X:;"));
+	EXPECT_EQ(AI_RULES_RETAIL, rules("AI=7;US=1;M=00maps/a;SD=1;S=X:;"));
 }
 
 #if defined(SAGE_USE_NGMP)

@@ -1,7 +1,8 @@
 // GeneralsX @feature TigerWare 18/12/2026 Replays name the AI rules they were recorded with.
 #pragma once
 
-// The replay header starts with "GX=<rules>;". Replays without it follow the retail rules.
+// The replay header starts with "TW=<rules>;", up to 1.6.26 with "GX=<rules>;". Without either it is a replay of the
+// original game or another release, and follows the retail rules.
 enum AIRules
 {
 	AI_RULES_RETAIL = 0,
