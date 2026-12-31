@@ -341,6 +341,7 @@ void AIPlayer::doSalvage()
 	if ((now + 7 * m_player->getPlayerIndex()) % LOGICFRAMES_PER_SECOND != 0)
 		return;
 	const Int me = m_player->getPlayerIndex();
+	const Bool oneCrateEach = TheGameLogic->followsAIRules(AI_RULES_ONE_SALVAGE_CRATE_EACH);
 	Object *crates[16];
 	Int numCrates = 0;
 	for (Object *o = TheGameLogic->getFirstObject(); o && numCrates < 16; o = o->getNextObject())
@@ -357,6 +358,9 @@ void AIPlayer::doSalvage()
 		    !o->isKindOf(KINDOF_SALVAGER) || !o->isKindOf(KINDOF_VEHICLE) || o->isKindOf(KINDOF_AIRCRAFT) ||
 		    o->isKindOf(KINDOF_DOZER) || o->isKindOf(KINDOF_HARVESTER) ||
 		    (TheGameLogic->followsAIRules(AI_RULES_SPLIT_DEMO_RAID) && reservedDemoRaidUnit(o->getID())))
+			continue;
+		// A Battle Bus that died once stands there as a bunker.
+		if (oneCrateEach && o->isDisabledByType(DISABLED_HELD))
 			continue;
 		AIUpdateInterface *ai = o->getAI();
 		for (Int c = 0; c < numCrates; ++c)
@@ -382,7 +386,7 @@ void AIPlayer::doSalvage()
 	}
 	for (Int c = 0; c < numCrates; ++c)
 	{
-		if (!fetcher[c] || fetchDist[c] < 0.0f)
+		if (!fetcher[c] || fetchDist[c] < 0.0f || (oneCrateEach && std::find(fetcher, fetcher + c, fetcher[c]) != fetcher + c))
 			continue;
 		Coord3D at = *crates[c]->getPosition();
 		fetcher[c]->getAI()->aiMoveToPosition(&at, CMD_FROM_AI);

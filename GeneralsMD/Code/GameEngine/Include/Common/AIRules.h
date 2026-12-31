@@ -531,5 +531,7 @@ enum AIRules
 	AI_RULES_ARMY_STYLES,
 	// @feature TigerWare 31/12/2026 USA and GLA draw one of several armies against humans too.
 	AI_RULES_USA_GLA_STYLES,
-	AI_RULES_CURRENT = AI_RULES_USA_GLA_STYLES
+	// @feature TigerWare 31/12/2026 One salvage crate per vehicle at a time, none for a Battle Bus that became a bunker.
+	AI_RULES_ONE_SALVAGE_CRATE_EACH,
+	AI_RULES_CURRENT = AI_RULES_ONE_SALVAGE_CRATE_EACH
 };
