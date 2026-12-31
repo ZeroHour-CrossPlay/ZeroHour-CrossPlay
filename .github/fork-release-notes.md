@@ -11,8 +11,8 @@ Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/
   - Against people, Maverick draws one of several armies that top players win with, for example Comanches, Marauders, Overlords or Nuke Cannons.
   - They answer the beacons of their teammates. Beside enemy defenses they attack with jets, a general's power and ground forces, beside an attacked base they help. They say what they do, and remove the beacon when it is done.
   - The Air Force General's Raptors gather for big strikes on tanks, troop transports and defenses, most of all where the team attacks, and fly home around air defenses.
-  - Auroras can destroy all air defenses of a place at once.
-  - Maverick saves for Overlords and Emperors and equips them. The Infantry General fights from Listening Outposts.
+  - Maverick's Auroras can destroy all air defenses of a place at once.
+  - Maverick saves for Overlords and Emperors and equips them, and its Infantry General fights from Listening Outposts.
   - Units that are told to retreat no longer drive at the enemy first, and Humvees no longer drive backwards.
   - GLA uses the scan of the Radar Van against invisible attackers.
 
