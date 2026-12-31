@@ -2,6 +2,13 @@
 
 Changes in released versions, newest first. The notes of the next release are in [.github/fork-release-notes.md](.github/fork-release-notes.md).
 
+## 1.6.27
+
+- The Maverick and Rush AI no longer redirect their own missiles, shells and bombs in flight.
+- They no longer send Spy Drones, which cannot move, to scout or attack.
+- Replays name the AI version in a new way, so they cannot be mixed up with those of other releases. Your older replays still play back, but 1.6.26 and older cannot open replays from 1.6.27.
+- The installation guide explains how to install the test version for iPhone and iPad.
+
 ## 1.6.26
 
 - No Rush also stops Hijackers, Saboteurs and car bombs. Before, a Hijacker could steal vehicles in a protected base.
