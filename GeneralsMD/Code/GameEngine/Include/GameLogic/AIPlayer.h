@@ -387,6 +387,7 @@ protected:
 	void fetchCrates();
 	void unloadDoomedTransports();
 	void handleGarrisons();
+	void holdFlashBangs();
 	Object *demolitionTarget(const Coord3D &from) const;
 public:
 	enum Opening { OPENING_NORMAL, OPENING_HIJACK_RUSH, OPENING_ROCKET_RUSH, OPENING_DEMOLITION_RUSH };
@@ -709,6 +710,8 @@ protected:
 	void buyUpgradesThatPay();
 	Bool improvedBy(const ThingTemplate *unit, const UpgradeTemplate *upgrade);
 	Bool improvesArmy(const UpgradeTemplate *upgrade);
+	Bool rarelyBought(const UpgradeTemplate *upgrade) const;
+	Bool needsFlashBangs() const;
 	void saveForHeavyTank();
 	void fitTankAddons();
 	Int m_heavyTankHold = 0;	///< not saved: price of the next Overlord or Emperor (AI_RULES_SAVE_FOR_HEAVY_TANKS)

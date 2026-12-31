@@ -3979,6 +3979,7 @@ void AIPlayer::update()
 		fetchCrates();
 		unloadDoomedTransports();
 		handleGarrisons();
+		holdFlashBangs();
 		fixUnreachableGoals();
 		doTechnicalSafety();
 		doAirStrikes();

@@ -190,7 +190,7 @@ void AIPlayer::buyUpgradesThatPay()
 			for (size_t s = 0; s < button->getScienceVec().size() && sciences; ++s)
 				sciences = m_player->hasScience(button->getScienceVec()[s]);
 			const Real price = (Real)upgrade->calcCostToBuild(m_player);
-			if (!sciences || price <= 0.0f || cash < UnsignedInt(price) || army < kArmyPerPrice * price)
+			if (!sciences || price <= 0.0f || cash < UnsignedInt(price) || army < kArmyPerPrice * price || rarelyBought(upgrade))
 				continue;
 			Real improved = 0.0f, margin = army / (kArmyPerPriceNoUnit * price);
 			if (improvesArmy(upgrade))
@@ -213,6 +213,47 @@ void AIPlayer::buyUpgradesThatPay()
 	if (TheGlobalData->m_aiTrace)
 		printf("GX_UPGRADE_PAYS %u %d %s %d %.0f %.0f\n", now, m_player->getPlayerIndex(), best->getUpgradeName().str(),
 		       best->calcCostToBuild(m_player), bestImproved, army);
+}
+
+Bool AIPlayer::rarelyBought(const UpgradeTemplate *upgrade) const
+{
+	return TheGameLogic->followsAIRules(AI_RULES_FLASH_BANGS_VS_INFANTRY) &&
+	    strstr(upgrade->getUpgradeName().str(), "AmericaRangerFlashBangGrenade") && !needsFlashBangs();
+}
+
+// Online they win more against armies of 40% infantry or more, and less against fewer.
+Bool AIPlayer::needsFlashBangs() const
+{
+	const Int me = m_player->getPlayerIndex();
+	Bool pathfinder = FALSE;
+	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+	{
+		if (o->isEffectivelyDead())
+			continue;
+		if (o->getControllingPlayer() == m_player)
+			pathfinder |= strstr(o->getTemplate()->getName().str(), "InfantryPathfinder") != nullptr;
+		else if (m_player->getRelationship(o->getTeam()) == ENEMIES && maverickOccupiedGarrison(o) && maverickKnowsAbout(o, me))
+		{
+			if (TheGlobalData->m_aiTrace)
+				printf("GX_FLASH_WHY %u %d garrison %s\n", TheGameLogic->getFrame(), me, o->getTemplate()->getName().str());
+			return TRUE;
+		}
+	}
+	// Nearly every opening is infantry, so a few soldiers do not count yet.
+	// Nor do the soldiers of Stinger Sites.
+	Real infantry = 0.0f, army = 0.0f;
+	for (const ArmySighting &seen : m_sightings)
+	{
+		const Object *o = seen.id == INVALID_ID ? nullptr : TheGameLogic->findObjectByID(seen.id);
+		if (!o || strstr(o->getTemplate()->getName().str(), "StingerSoldier"))
+			continue;
+		army += seen.value;
+		infantry += (seen.kinds & SEEN_INFANTRY) ? seen.value : 0.0f;
+	}
+	const Bool wanted = !pathfinder && infantry >= 3000.0f && infantry >= 0.4f * army;
+	if (wanted && TheGlobalData->m_aiTrace)
+		printf("GX_FLASH_WHY %u %d infantry %.0f %.0f\n", TheGameLogic->getFrame(), me, infantry, army);
+	return wanted;
 }
 
 // Supply gatherers per supply building, as the winners keep them: two for USA and China (the free one included, where
