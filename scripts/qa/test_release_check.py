@@ -1,6 +1,7 @@
 import unittest
 
-from release_check import first_difference, lan_problem, newest_per_version, playback_problem, trace, with_start_spot
+from release_check import (first_difference, lan_problem, missing_savings, newest_per_version, playback_problem, trace,
+                           with_person, with_start_spot)
 
 
 class ReleaseCheckTest(unittest.TestCase):
@@ -19,6 +20,18 @@ class ReleaseCheckTest(unittest.TestCase):
         self.assertEqual(with_start_spot(b"SC=1;S=CX,-1,3,0,-1:CR,-1,4,1,-1;", 5), b"SC=1;S=CX,-1,3,5,-1:CR,-1,4,-1,-1;")
         with self.assertRaises(ValueError):
             with_start_spot(b"S=HA,0,0,TT,1,2,3,4,5;", 5)
+
+    def test_puts_a_person_on_the_first_seat(self):
+        self.assertEqual(with_person(b"SC=1;S=CX,4,13,5,0,NoCheats:CR,-1,7,4,0:X:;"), b"SC=1;S=HPerson,0,0,TT,4,13,5,0,1:CR,-1,7,4,0:X:;")
+        with self.assertRaises(ValueError):
+            with_person(b"S=HA,0,0,TT,1,2,3,4,5:X:;")
+
+    def test_names_what_the_enemies_of_a_person_did_not_save_for(self):
+        lines = ["GX_DEFENSE_VS_AI 3600 5 0 1", "GX_BUILDING_DUE 9000 6 GLAPalace 700", "GX_INCOME_DUE 9900 3 GLABlackMarket 50 0 1"]
+        self.assertEqual(missing_savings(lines, ("5", "6")), ["income"])
+        self.assertEqual(missing_savings(lines, ("3", "5", "6")), [])
+        # Without the person the enemies are only computers.
+        self.assertEqual(len(missing_savings(["GX_DEATH 900 2 11 12 5 AmericaCommandCenter", *lines], ("3", "5", "6"))), 3)
 
     def test_finds_the_first_frame_that_differs_on_a_lan(self):
         host = "SYNC frame=30 crc=AA objects=1\nSYNC frame=60 crc=BB objects=1\nSYNC frame=900 crc=CC objects=1\n"

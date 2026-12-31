@@ -52,6 +52,8 @@
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/ScriptActions.h"
 #include "GameLogic/ScriptEngine.h"
+#include "GameLogic/TerrainLogic.h"
+#include "GameLogic/AIPlayer.h"
 
 
 ///@todo - do delayed script evaluations for team scripts. jba.
@@ -2351,6 +2353,9 @@ Object *Team::tryToRecruit(const ThingTemplate *tTemplate, const Coord3D *teamHo
 	Object *obj=nullptr;
 	Real distSqr = maxDist*maxDist;
 	Object *recruit = nullptr;
+	const AIPlayer *controller = myPlayer->getComputerController();
+	const Bool keepGarrisons = TheGameLogic->followsAIRules(AI_RULES_GARRISONS_STAY) && controller && controller->isMaverickAI() &&
+	    !TheGameLogic->isInSinglePlayerGame();
 	for( obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject() )
 	{
 		if (!obj->getTemplate()->isEquivalentTo(tTemplate))
@@ -2385,6 +2390,14 @@ Object *Team::tryToRecruit(const ThingTemplate *tTemplate, const Coord3D *teamHo
 		}
 		if (obj->getAIUpdateInterface() && !obj->getAIUpdateInterface()->isRecruitable()) {
 			continue; // can't recruit this unit.
+		}
+		if (keepGarrisons)
+		{
+			const Object *inside = obj->getContainedBy();
+			if (!inside && obj->getAI())
+				inside = obj->getAI()->getEnterTarget();
+			if (inside && inside->isKindOf(KINDOF_STRUCTURE) && inside->getContain() && inside->getContain()->isGarrisonable())
+				continue;
 		}
 		if( obj->isDisabledByType( DISABLED_HELD ) )
 		{

@@ -395,8 +395,8 @@ const ThingTemplate *AIPlayer::winnersBuildingDue()
 		return nullptr;
 	if (isRushAI())
 		return rushTechBuildingDue();
-	// Only against computers, as the money kept for income.
-	if (TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_AI) && !facesOnlyComputers())
+	// Older rules only against computers, as the money kept for income.
+	if (TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_AI) && !TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_PEOPLE) && !facesOnlyComputers())
 		return nullptr;
 	// The schedule's minutes are when the online players' buildings stood: saving and building take a minute and a half.
 	const UnsignedInt due = onlineBuildingsDue(0, 90u * LOGICFRAMES_PER_SECOND);
@@ -565,7 +565,7 @@ Bool AIPlayer::holdDefenseForFactory(const ThingTemplate *plan) const
 	    TheGameLogic->getFrame() >= 180u * LOGICFRAMES_PER_SECOND || maverickTemplateHasModule(plan, "TunnelContain"))
 		return FALSE;
 	// Against computers the winners' first defense stood at minute 2.
-	if (defendsAgainstComputers() && TheGameLogic->getFrame() >= 120u * LOGICFRAMES_PER_SECOND)
+	if (keepsDefenseShare() && TheGameLogic->getFrame() >= 120u * LOGICFRAMES_PER_SECOND)
 		return FALSE;
 	const Int me = m_player->getPlayerIndex();
 	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())

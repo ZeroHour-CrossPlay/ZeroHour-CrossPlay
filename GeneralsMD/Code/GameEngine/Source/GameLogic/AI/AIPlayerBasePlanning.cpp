@@ -629,7 +629,7 @@ Bool AIPlayer::investInSecondaryIncome(Int *hold)
 	// behind the enemy's.
 	// Against computers, defenses at the winners' share are safety enough.
 	const Bool safe = TheGameLogic->followsAIRules(AI_RULES_INCOME_LIKE_WINNERS) && !TheGameLogic->isInSinglePlayerGame() &&
-		(armyCoversKnownEnemies() || (defendsAgainstComputers() && TheGameLogic->getFrame() >= 120u * LOGICFRAMES_PER_SECOND &&
+		(armyCoversKnownEnemies() || (keepsDefenseShare() && TheGameLogic->getFrame() >= 120u * LOGICFRAMES_PER_SECOND &&
 		                              !defenseBelowShare()));
 	m_winnersIncomeHold = 0;
 	// The Rush AI saves for its tech building even when its army is behind.
@@ -646,6 +646,10 @@ Bool AIPlayer::investInSecondaryIncome(Int *hold)
 		m_winnersHeldLast = m_winnersHeldBuilding;
 		m_winnersHeldSince = TheGameLogic->getFrame();
 	}
+	// An AI short of money needs the income behind this building most: the two minutes count once it could pay.
+	else if (m_winnersHeldBuilding && TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_PEOPLE) &&
+	    m_player->getMoney()->countMoney() < UnsignedInt(m_winnersHeldBuilding->calcCostToBuild(m_player)))
+		m_winnersHeldSince = TheGameLogic->getFrame();
 	else if (m_winnersHeldBuilding && TheGameLogic->getFrame() > m_winnersHeldSince + 120u * LOGICFRAMES_PER_SECOND)
 	{
 		m_winnersGivenUp.push_back(m_winnersHeldBuilding);

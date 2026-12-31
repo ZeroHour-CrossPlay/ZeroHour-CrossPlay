@@ -104,6 +104,7 @@ struct OffensivePlan
 	Bool early = FALSE;	///< launched off the clock, our side being much stronger
 	Real force = 0.0f;	///< our side's ground army (from the whole-army weighing on)
 	Real threat = 0.0f;	///< what a wave on the target has to beat
+	Bool barred = FALSE;	///< an attack was lost there and we are not strong enough for another
 };
 
 // What doTactics saw this pass, for commandTeams.

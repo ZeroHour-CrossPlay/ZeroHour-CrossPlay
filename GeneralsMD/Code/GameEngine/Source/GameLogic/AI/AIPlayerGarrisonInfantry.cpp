@@ -599,6 +599,9 @@ void AIPlayer::leaveCivilianBuildings()
 		    !b->isKindOf(KINDOF_STRUCTURE) || !civilianBuilding(b) || unit->getTeam() == army ||
 		    !strstr(unit->getTeam()->getPrototype()->getName().str(), "Garrison"))
 			continue;
+		if (TheGameLogic->followsAIRules(AI_RULES_GARRISONS_STAY) && (isRocketInfantry(unit->getTemplate()) || isSniperInfantry(unit->getTemplate())) &&
+		    wingDist(*b->getPosition(), m_baseCenter) <= sqr(m_baseRadius * 2.5f) && garrisonFront(*b->getPosition(), 400.0f) >= 0)
+			continue;
 		Int slot = -1, free = -1;
 		for (Int h = 0; h < MAX_GARRISON_STAYS && slot < 0; ++h)
 		{

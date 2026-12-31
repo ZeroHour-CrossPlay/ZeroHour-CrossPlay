@@ -6,6 +6,7 @@ python scripts/qa/release_check.py --exe <GeneralsXZH.exe> --asset-path <ZH> --o
 no-rush   A computer hijacker takes vehicles inside an enemy base, but not while No Rush protects the base.
 bases     Both players get their base, even if one selected a start spot that the map doesn't have.
 repeat    The same match of six computers, played twice, goes the same way.
+person    Against a person the computers save for defenses, the building behind their income, and that income.
 save      Two players on a LAN save their match. The host continues it with a guest who doesn't have the save,
           and both PCs compute the same.
 commands  A LAN match with a computer player plays back from what that player did, and so does an old match after adding
@@ -73,6 +74,24 @@ def with_start_spot(data, spot):
             fields[3] = b"%d" % (-1 if number else spot)
         changed.append(b",".join(fields))
     return data[:seats.start(1)] + b":".join(changed) + data[seats.end(1):]
+
+
+def with_person(data):
+    """Puts a person who does nothing on the first seat, on the side of the computer that had it."""
+    data, count = re.subn(rb"(?<![A-Z])S=C[A-Z],([^:;]*?)(,NoCheats)?:", rb"S=HPerson,0,0,TT,\1,1:", data, count=1)
+    if count != 1:
+        raise ValueError("The first seat is no computer")
+    return data
+
+
+def missing_savings(lines, players):
+    """What none of these players saved for before the person on the first seat was gone."""
+    gone = max((number for number, line in enumerate(lines) if re.match(r"GX_DEATH \d+ 2 ", line)), default=len(lines))
+    lines = lines[:gone]
+    lines = [line for line in lines if line.split()[2:3] and line.split()[2] in players]
+    signs = {"defenses": r"GX_DEFENSE_VS_AI ", "the building behind their income": r"GX_BUILDING_DUE .*(StrategyCenter|Palace|PropagandaCenter) ",
+             "income": r"GX_(INCOME_DUE|BUILDING_DUE .*(DropZone|BlackMarket|InternetCenter)) "}
+    return [name for name, sign in signs.items() if not any(re.match(sign, line) for line in lines)]
 
 
 def checksums(text):
@@ -158,6 +177,13 @@ class Check:
         refused = next((line for line in matches[0] if line.startswith("GX_REFUSED ")), None)
         return f"a computer orders a missile or drone: {refused}" if refused else first_difference(*matches)
 
+    def person(self):
+        data = with_person(synthetic((HERE / "bench/hostile-dawn-3v3.rep").read_bytes(), current_rules(), 21600))
+        lines, problem = self.play("person", data)
+        # The person's enemies: the allies face only computers.
+        missing = missing_savings(lines, ("5", "6", "7"))
+        return problem or (f"no computer saved for {' or '.join(missing)}" if missing else None)
+
     def lan_match(self, name, map_name, frames, guest_folder, *options):
         # Addresses that never leave this PC.
         addresses = ("127.0.0.1", "127.0.0.2")
@@ -242,7 +268,7 @@ class Check:
         return f"{len(worse)} of {len(names)} differ from the recording" if worse else None
 
 
-CHECKS = {"no-rush": Check.no_rush, "bases": Check.bases, "repeat": Check.repeat, "save": Check.save,
+CHECKS = {"no-rush": Check.no_rush, "bases": Check.bases, "repeat": Check.repeat, "person": Check.person, "save": Check.save,
           "commands": Check.commands, "recorded": Check.recorded, "replays": Check.replays}
 
 

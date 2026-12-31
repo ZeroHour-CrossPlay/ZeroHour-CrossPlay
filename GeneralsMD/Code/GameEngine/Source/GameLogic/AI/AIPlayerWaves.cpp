@@ -159,11 +159,21 @@ void AIPlayer::judgeWave(UnsignedInt now)
 	if (m_lastWave.judged || !isMaverickAI())
 		return;
 	Real alive = 0.0f;
+	const Bool learns = TheGameLogic->followsAIRules(AI_RULES_LEARN_FROM_LOST_ATTACKS);
 	for (Int i = 0; i < m_lastWave.count; ++i)
 	{
 		const Object *unit = TheGameLogic->findObjectByID(m_lastWave.members[i]);
-		if (unit && !unit->isEffectivelyDead() && unit->getControllingPlayer() == m_player)
-			alive += healthValue(unit);
+		if (!unit || unit->isEffectivelyDead() || unit->getControllingPlayer() != m_player)
+			continue;
+		alive += healthValue(unit);
+		// The fight is where one of them was hit last.
+		const BodyModuleInterface *body = learns ? unit->getBodyModule() : nullptr;
+		const UnsignedInt *hit = body ? body->getLastDamageTimestamp() : nullptr;
+		if (hit && *hit >= m_lastWave.frame && *hit <= TheGameLogic->getFrame() && *hit > m_lastWave.lastHit)
+		{
+			m_lastWave.lastHit = *hit;
+			m_lastWave.fight = *unit->getPosition();
+		}
 	}
 	const UnsignedInt second = LOGICFRAMES_PER_SECOND;
 	const UnsignedInt at = TheGameLogic->getFrame();
@@ -171,7 +181,11 @@ void AIPlayer::judgeWave(UnsignedInt now)
 	const Bool contact = m_lastWave.killed + lost >= 0.1f * m_lastWave.sent;
 	if (contact && !m_lastWave.contact)
 		m_lastWave.contact = at;
-	if (alive >= m_lastWave.sent / 3.0f && now - m_lastWave.frame < 180u * second &&
+	// A fight at our own base is no attack.
+	const Bool away = learns && m_lastWave.lastHit && wingDist(m_lastWave.fight, m_baseCenter) > sqr(max(900.0f, 2.5f * m_baseRadius));
+	const Bool beaten = away && AILostAttacks::isLost(m_lastWave.sent, lost, m_lastWave.killed);
+	// Beaten early only with more than half of it gone: it may still get its shots in.
+	if (!(beaten && lost > 0.55f * m_lastWave.sent) && alive >= m_lastWave.sent / 3.0f && now - m_lastWave.frame < 180u * second &&
 	    !(m_lastWave.contact && now - m_lastWave.contact >= 40u * second))
 		return;
 	m_lastWave.judged = TRUE;
@@ -184,6 +198,32 @@ void AIPlayer::judgeWave(UnsignedInt now)
 	if (TheGlobalData->m_aiTrace)
 		printf("GX_WAVE_RESULT %u %d %.0f %.0f %.0f %d %.0f\n", at, m_player->getPlayerIndex(), m_lastWave.sent, lost,
 		       m_lastWave.killed, contact ? int(well) : -1, contact ? m_waveNeed : 0.0f);
+	if (!beaten)
+		return;
+	m_lostAttacks.add(m_lastWave.fight.x, m_lastWave.fight.y, m_lastWave.sent, at);
+	if (TheGlobalData->m_aiTrace)
+		printf("GX_ATTACK_LOST %u %d %.0f %.0f %.0f %.0f %.0f\n", at, m_player->getPlayerIndex(), m_lastWave.fight.x, m_lastWave.fight.y,
+		       m_lastWave.sent, lost, m_lastWave.killed);
+	turnBackFrom(m_lastWave.fight);
+}
+
+// Those of the beaten wave not in the fight yet go home, out of a script team that would send them again.
+void AIPlayer::turnBackFrom(const Coord3D &fight)
+{
+	for (Int i = 0; i < m_lastWave.count; ++i)
+	{
+		Object *unit = TheGameLogic->findObjectByID(m_lastWave.members[i]);
+		if (!unit || unit->isEffectivelyDead() || unit->getControllingPlayer() != m_player || unit->isContained() || !unit->getAI() ||
+		    !maverickTakesOrders(unit) || isBlastTank(unit->getID()) || isOilCapturer(unit->getID()) || activeCaptureTarget(unit) != INVALID_ID ||
+		    wingDist(*unit->getPosition(), fight) <= sqr(500.0f) || wingDist(*unit->getPosition(), m_baseCenter) <= sqr(m_baseRadius * 1.5f))
+			continue;
+		if (unit->getTeam() != m_player->getDefaultTeam())
+			unit->setTeam(m_player->getDefaultTeam());
+		routeMove(unit, m_baseCenter);
+		if (TheGlobalData->m_aiTrace)
+			printf("GX_ATTACK_TURN_BACK %u %d %d %s\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), int(unit->getID()),
+			       unit->getTemplate()->getName().str());
+	}
 }
 
 Bool AIPlayer::waveBigEnough(Object *const *units, Int from, Int to, UnsignedInt now)

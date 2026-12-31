@@ -521,5 +521,11 @@ enum AIRules
 	AI_RULES_FIELD_REPAIRS,
 	// @bugfix TigerWare 30/12/2026 Computer players no longer order missiles, bombs, parachutes and drones.
 	AI_RULES_ORDER_ONLY_UNITS,
-	AI_RULES_CURRENT = AI_RULES_ORDER_ONLY_UNITS
+	// @feature TigerWare 30/12/2026 Saving for defenses, the tech building and income also goes for matches with people.
+	AI_RULES_DEFENSE_VS_PEOPLE,
+	// @bugfix TigerWare 30/12/2026 Soldiers leave a building only for what clears it, and new teams don't take them.
+	AI_RULES_GARRISONS_STAY,
+	// @feature TigerWare 30/12/2026 Where an attack was lost for little, the next has to be much stronger.
+	AI_RULES_LEARN_FROM_LOST_ATTACKS,
+	AI_RULES_CURRENT = AI_RULES_LEARN_FROM_LOST_ATTACKS
 };

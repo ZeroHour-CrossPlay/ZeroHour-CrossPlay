@@ -307,8 +307,8 @@ Int AIPlayer::winnersIncomeDue(Bool hackers) const
 {
 	if (!TheGameLogic->followsAIRules(AI_RULES_INCOME_LIKE_WINNERS) || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame())
 		return 0;
-	// Saving is safe behind the defenses built against computers; against people it is not proven.
-	if (TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_AI) && !facesOnlyComputers())
+	// Saving is safe behind the defenses, which older rules only built against computers.
+	if (TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_AI) && !TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_PEOPLE) && !facesOnlyComputers())
 		return 0;
 	const UnsignedInt *at = hackers ? kHackerTenths : kIncomeStructureTenths;
 	Int count = hackers ? Int(sizeof(kHackerTenths) / sizeof(kHackerTenths[0])) :
@@ -427,10 +427,13 @@ Bool AIPlayer::trainsBesideIncomeHold(const ThingTemplate *unit) const
 
 // GeneralsX @feature ClaudeCode 25/12/2026 Janis: against computers, people who won built more defenses than against
 // people, because the AI attacks into them.
-Bool AIPlayer::defendsAgainstComputers() const
+Bool AIPlayer::keepsDefenseShare() const
 {
-	return TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_AI) && isMaverickAI() && !isRushAI() &&
-	    !TheGameLogic->isInSinglePlayerGame() && m_baseCenterSet && facesOnlyComputers();
+	if (!TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_AI) || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame() || !m_baseCenterSet)
+		return FALSE;
+	if (!TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_PEOPLE))
+		return !isRushAI() && facesOnlyComputers();
+	return !isRushAI() || TheGameLogic->getFrame() >= 360u * LOGICFRAMES_PER_SECOND || rushIsStalled(m_player);
 }
 
 Bool AIPlayer::facesOnlyComputers() const
@@ -494,15 +497,26 @@ Int AIPlayer::defenseWorth(Int *planned) const
 	return worth;
 }
 
+// A Black Market, a Supply Drop Zone or a few Hackers: money that goes on when the supplies are gone.
+Bool AIPlayer::hasLastingIncome() const
+{
+	return m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_BLACK_MARKET), KINDOFMASK_NONE) > 0 ||
+	    m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_SUPPLY_DROPZONE), KINDOFMASK_NONE) > 0 ||
+	    m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_MONEY_HACKER), KINDOFMASK_NONE) >= 4;
+}
+
 // Defense share of all spending by minute 8-15 for the winners against Hard AI: USA 9-13%, China 8-9%, GLA 5-6%.
 Bool AIPlayer::defenseBelowShare() const
 {
 	// From AI_RULES_FORWARD_DEFENSES the first goes up at 1.6 min: people who beat EA's AI placed theirs at 1.7.
 	const UnsignedInt from = TheGameLogic->followsAIRules(AI_RULES_FORWARD_DEFENSES) && forwardDefensesPay() ? 95u : 120u;
-	if (!defendsAgainstComputers() || TheGameLogic->getFrame() < from * LOGICFRAMES_PER_SECOND)
+	if (!keepsDefenseShare() || TheGameLogic->getFrame() < from * LOGICFRAMES_PER_SECOND)
 		return FALSE;
 	const AsciiString &side = m_player->getSide();
-	const Int percent = side.startsWith("America") ? 11 : side.startsWith("China") ? 9 : 6;
+	Int percent = side.startsWith("America") ? 11 : side.startsWith("China") ? 9 : 6;
+	// Every Patriot lost put the Strategy Center off, up to minute 19: half the share will do until the first income stands.
+	if (TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_PEOPLE) && TheGameLogic->getFrame() >= 240u * LOGICFRAMES_PER_SECOND && !hasLastingIncome())
+		percent = (percent + 1) / 2;
 	// The score keeper counts buildings and upgrades; the army is counted as the online army's shares are.
 	const Real spent = Real(m_player->getScoreKeeper()->getTotalMoneySpent()) + m_armySpend;
 	return Real(defenseWorth()) * 100.0f < spent * Real(percent);

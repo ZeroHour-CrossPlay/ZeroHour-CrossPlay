@@ -180,6 +180,7 @@ static OffensivePlan planOffensive(Player *player, UnsignedInt now)
 			targets[targetCount++] = obj;
 	}
 	Real best = -FLT_MAX;
+	const Bool learns = self && TheGameLogic->followsAIRules(AI_RULES_LEARN_FROM_LOST_ATTACKS);
 	for (Int i = 0; i < targetCount; ++i)
 	{
 		Object *target = targets[i];
@@ -216,10 +217,16 @@ static OffensivePlan planOffensive(Player *player, UnsignedInt now)
 			if (sqr(p.x - g.x) + sqr(p.y - g.y) < sqr(350.0f))
 				value -= 450.0f;
 		}
+		// Rather elsewhere than where an attack was lost, unless we now bring enough.
+		const Real need = learns && value > best ? self->lostAttacks().needAt(p.x, p.y, now) : 0.0f;
+		const Bool barred = need > 0.0f && teamReady(p) < need;
+		if (barred)
+			value -= 3000.0f;
 		if (value > best)
 		{
 			best = value;
 			plan.target = target;
+			plan.barred = barred;
 		}
 	}
 	if (plan.target)
@@ -615,6 +622,11 @@ void AIPlayer::doTactics()
 		if (waveDue && TheGlobalData->m_aiTrace)
 			printf("GX_WAVE_WEIGH %u %d %d %.0f %.0f\n", now, me, int(plan.early), plan.force, plan.threat);
 	}
+	if (plan.barred && waveDue && !push)
+	{
+		waveDue = FALSE;
+		m_strategy = "Gathering strength";
+	}
 	if( !TheGameLogic->isNoRushActive() && !defendingHome && now >= waveStart && waveDue )
 	{
 		Coord3D rushTarget;
@@ -866,7 +878,7 @@ void AIPlayer::doTactics()
 				// GeneralsX @feature ClaudeCode 23/12/2026 Janis: the Nuke tank rush hits two supply spots at once.
 				Coord3D secondTarget;
 				Bool split = FALSE;
-				if( launchCount >= 4 && nuclearTankRush() )
+				if( launchCount >= 4 && nuclearTankRush() && !m_lostAttacks.any( now ) )
 				{
 					Real bestSecond = 0.0f;
 					for( Object *enemy = TheGameLogic->getFirstObject(); enemy; enemy = enemy->getNextObject() )

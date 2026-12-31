@@ -22,6 +22,7 @@ add_subdirectory(Core)
 if(RTS_BUILD_ZEROHOUR)
     add_executable(z_googletest
         Core/GameEngine/Common/ReplayRecordsTest.cpp
+        Core/GameEngine/GameLogic/AILostAttacksTest.cpp
         Core/GameEngine/GameNetwork/LobbyTest.cpp
     )
     target_link_libraries(z_googletest PRIVATE

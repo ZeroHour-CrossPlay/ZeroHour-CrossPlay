@@ -29,6 +29,7 @@
 #pragma once
 
 #include "Common/GameMemory.h"
+#include "GameLogic/AILostAttacks.h"
 #include "GameLogic/AIInfluenceMap.h"
 #include "Common/Snapshot.h"
 
@@ -223,6 +224,7 @@ public:
 	Bool scriptGarrisonAllowed(const Object *leader, const Object *building) const;
 	Bool raptorWing() const { return m_wingRole == WingRaptors; }
 	Bool isRushAI() const { return m_isRushAI; }
+	const AILostAttacks &lostAttacks() const { return m_lostAttacks; }
 	void setRushAI(Bool isRush) { m_isRushAI = isRush; }
 	// GeneralsX @feature ClaudeCode 22/12/2026 Off for an AI set up in the lobby to play without cheats.
 	Bool hasAICheats() const { return m_aiCheats; }
@@ -727,10 +729,11 @@ protected:
 	std::vector<ObjectID> m_seenEnemyUnits;	///< enemy armed units seen so far, sorted (not saved)
 	Bool facesOnlyComputers() const;	///< every enemy still playing is a computer
 	Bool forwardDefensesPay() const;	///< a team game, or an enemy computer with bonus money
-	Bool defendsAgainstComputers() const;	///< every enemy is a computer and the rule for that applies
+	Bool keepsDefenseShare() const;	///< we keep our defenses at a share of our spending
 	Int defenseWorth(Int *planned = nullptr) const;	///< price of our base defenses standing
+	Bool hasLastingIncome() const;
 	Bool defenseBelowShare() const;	///< our defenses are worth less than the share of our spending wanted against AIs
-	UnsignedInt m_defenseToppedUpAt = 0;	///< frame we last planned a defense against computers (not saved)
+	UnsignedInt m_defenseToppedUpAt = 0;	///< frame we last planned a defense for that share (not saved)
 	void addWinnersSupplyStash(UnsignedInt cash);
 	void claimSupplies(UnsignedInt cash);
 	Real shareTowardEnemy(const Coord3D &pos);
@@ -846,8 +849,10 @@ protected:
 	Int m_wavesHeld = 0;	///< clock waves held back in a row for being too weak
 	UnsignedInt m_waveHeldFrame = 0;
 	// Not saved: the last attack wave and what it achieved, for the size of the next.
-	struct WaveRecord { UnsignedInt frame = 0; UnsignedInt contact = 0; Real sent = 0.0f; Real killed = 0.0f; Int count = 0; ObjectID members[64] = {}; Bool judged = TRUE; };
+	struct WaveRecord { UnsignedInt frame = 0; UnsignedInt contact = 0; Real sent = 0.0f; Real killed = 0.0f; Int count = 0; ObjectID members[64] = {}; Bool judged = TRUE; Coord3D fight = {}; UnsignedInt lastHit = 0; };
 	WaveRecord m_lastWave;
+	AILostAttacks m_lostAttacks;	///< not saved, like the wave
+	void turnBackFrom(const Coord3D &fight);
 	Real m_waveNeed = 0.0f;	///< value the next wave waits for, until m_waveNeedUntil
 	UnsignedInt m_waveNeedUntil = 0;
 	void recordWave(Object *const *units, Int from, Int to);

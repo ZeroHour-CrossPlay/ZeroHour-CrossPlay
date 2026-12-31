@@ -238,6 +238,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/AIGuard.h
     Include/GameLogic/AIGuardRetaliate.h
 #    Include/GameLogic/AIPathfind.h
+    Include/GameLogic/AILostAttacks.h
     Include/GameLogic/AIPlayer.h
     Include/GameLogic/AISkirmishPlayer.h
     Include/GameLogic/AIStateMachine.h

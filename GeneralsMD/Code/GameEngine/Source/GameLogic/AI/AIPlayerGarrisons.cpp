@@ -99,6 +99,14 @@ static Bool trainedClearer(const ThingTemplate *tmpl)
 	return FALSE;
 }
 
+// Shells a building from beyond its reach. Older rules counted every long range, also a Pathfinder's rifle and the
+// soldiers of a Stinger Site, and left the building for them.
+static Bool shellsGarrison(const Object *o)
+{
+	return TheGameLogic->followsAIRules(AI_RULES_GARRISONS_STAY) ?
+	    o->isKindOf(KINDOF_VEHICLE) && !o->isKindOf(KINDOF_AIRCRAFT) && maverickGroundReach(o) >= 300.0f : maverickIsLongRangeSiege(o);
+}
+
 // Before the weapon data was read, a name-and-damage guess picked clearers and only the main weapon was used.
 static Bool garrisonClearer(const Object *o, Int *slot)
 {
@@ -106,12 +114,12 @@ static Bool garrisonClearer(const Object *o, Int *slot)
 	if (!TheGameLogic->followsAIRules(AI_RULES_GARRISON_WEAPON_DATA))
 		return clearsGarrison(o->getTemplate());
 	*slot = clearingSlot(o);
-	return *slot >= 0 || maverickIsLongRangeSiege(o);
+	return *slot >= 0 || shellsGarrison(o);
 }
 
 Bool MaverickAI::maverickClearsGarrison(const Object *unit)
 {
-	return clearingSlot(unit) >= 0 || maverickIsLongRangeSiege(unit);
+	return clearingSlot(unit) >= 0 || shellsGarrison(unit);
 }
 
 static Bool trainableClearer(const ThingTemplate *tmpl)
