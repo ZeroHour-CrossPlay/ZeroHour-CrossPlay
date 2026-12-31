@@ -3993,7 +3993,7 @@ void AIPlayer::update()
 		doTechnicalSafety();
 		doAirStrikes();
 		saveForHeavyTank();
-		buildForStyle();
+		followArmyStyle();
 		fitTankAddons();
 		scanInvisibleAttackers();
 		buyUpgradesThatPay();

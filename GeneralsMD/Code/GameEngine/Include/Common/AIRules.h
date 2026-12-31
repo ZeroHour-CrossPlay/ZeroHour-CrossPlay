@@ -521,7 +521,7 @@ enum AIRules
 	AI_RULES_TANK_ADDONS,
 	// @feature TigerWare 31/12/2026 Flash-Bang Grenades only against much infantry before Pathfinders, or against garrisoned buildings.
 	AI_RULES_FLASH_BANGS_VS_INFANTRY,
-	// @feature TigerWare 31/12/2026 The Infantry General buys upgrades with a smaller army; Nationalism and Fanaticism count the units they help.
+	// @feature TigerWare 31/12/2026 The Infantry General buys upgrades with a smaller army; no China general buys Neutron Shells.
 	AI_RULES_INFANTRY_GENERAL_UPGRADES,
 	// @bugfix TigerWare 31/12/2026 The Nuke Cannon counts as artillery: the game calls it NukeLauncher.
 	AI_RULES_NUKE_CANNON_ARTILLERY,
@@ -539,20 +539,19 @@ enum AIRules
 	AI_RULES_SCAN_INVISIBLE_ATTACKERS,
 	// @bugfix TigerWare 31/12/2026 A Rocket Buggy that pulls back to reload does so: its move became an attack-move, or other orders sent it back.
 	AI_RULES_BUGGIES_BREAK_OFF,
-	// @feature TigerWare 31/12/2026 A unit told to pull back drops its target first: the move used to drive at the target.
+	// @feature TigerWare 31/12/2026 A unit told to pull back drops its target first: the move used to drive at the target. The Rush AI too.
 	AI_RULES_RETREATS_DROP_TARGET,
 	// @feature TigerWare 31/12/2026 Humvees keep their distance driving forwards, sideways or away, no longer in reverse.
 	AI_RULES_HUMVEES_DRIVE_FORWARD,
 	// @feature TigerWare 31/12/2026 The Raptor wing sends each air defense as many jets as it takes and picks the group worth most.
-	AI_RULES_RAPTOR_SPOT_STRIKES,
-	// @feature TigerWare 31/12/2026 The Infantry General's usual army fights from Listening Outposts.
+	AI_RULES_RAPTOR_GROUP_STRIKES,
+	// @feature TigerWare 31/12/2026 The Infantry General always fights from Listening Outposts, also against computers.
 	AI_RULES_INFANTRY_OUTPOSTS,
 	// @feature TigerWare 31/12/2026 Jets fly home around known air defenses, as they already do on the way to their target.
 	AI_RULES_SAFE_FLIGHT_HOME,
 	// @feature TigerWare 31/12/2026 The Air Force General's Raptor wing destroys defenses that fire missiles, which its lasers shoot down.
 	AI_RULES_RAPTORS_VS_PATRIOTS,
-	// @feature TigerWare 31/12/2026 A teammate's beacon: the Raptor wing destroys all defenses there, gathering up to 30 seconds, else a general's power hits them.
-	// Next to a teammate's base it calls for help against the attackers. The answer shows as a message and on the beacon.
+	// @feature TigerWare 31/12/2026 A teammate's beacon brings the Raptor wing or a general's power against the defenses or attackers there, and goes when they are gone.
 	AI_RULES_BEACON_ON_DEFENSE,
 	// @feature TigerWare 31/12/2026 The ground army answers a teammate's beacon too: an attack wave there, or help against the attackers.
 	AI_RULES_BEACON_GROUND,

@@ -27,6 +27,7 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 #include <algorithm>
 #include "MaverickAI.h"
+#include "GameNetwork/NetworkInterface.h"
 
 using namespace MaverickAI;
 
@@ -185,9 +186,7 @@ const GeneralShares kAllPlayersArmy[] =
 		{"GLAInfantryStingerSoldier", 3}, {"GLAVehicleBattleBus", 3} } },
 };
 
-// Armies China wins with online besides its usual one, about as often: Overlords or Emperors, MiGs, light tanks, or the
-// usual army with either Nuke Cannons or Infernos behind it: alone they are killed too easily. The Infantry General lost
-// more with either in tests.
+// Armies top players win with besides their usual one, about as often.
 enum ArmyStyle { STYLE_USUAL, STYLE_HEAVY_TANKS, STYLE_MIGS, STYLE_NUKE_CANNONS, STYLE_INFERNOS, STYLE_LIGHT_TANKS,
 	STYLE_HUMVEES, STYLE_COMANCHES, STYLE_AURORAS, STYLE_TANKS, STYLE_BUGGIES, STYLE_QUADS,
 	STYLE_RAPTORS, STYLE_SCUDS, STYLE_MARAUDERS, STYLE_OUTPOSTS, STYLE_COUNT };
@@ -230,7 +229,6 @@ const StyleShares kArmyStyles[] =
 	{ STYLE_INFERNOS, { "ChinaNukeGeneral", { {"ChinaTankOverlord", 21}, {"ChinaVehicleInfernoCannon", 18}, {"ChinaInfantryHacker", 13},
 		{"ChinaJetMIG", 12}, {"ChinaTankGattling", 12}, {"ChinaTankBattleMaster", 10}, {"ChinaInfantryTankHunter", 8} } } },
 
-	// The Infantry General's usual army: soldiers fighting from Listening Outposts.
 	{ STYLE_OUTPOSTS, { "ChinaInfantryGeneral", { {"ChinaVehicleListeningOutpost", 46}, {"ChinaInfantryTankHunter", 12}, {"ChinaVehicleTroopCrawler", 10},
 		{"ChinaVehicleInfernoCannon", 10}, {"ChinaInfantryHacker", 10}, {"ChinaInfantryMiniGunner", 5} } } },
 
@@ -780,17 +778,20 @@ Bool AIPlayer::playsOnlineArmy() const
 	    !TheGameLogic->isInSinglePlayerGame() && sharesFor(m_player->getSide()) != nullptr;
 }
 
-// The same for the whole game. GLA armies shoot down MiGs and Comanches too well for those styles.
+// Drawn once for the whole match. No MiGs, Comanches or Raptors against GLA, which shoots them down.
 Int AIPlayer::armyStyle() const
 {
-	if (!TheGameLogic->followsAIRules(m_player->getSide().startsWith("China") ? AI_RULES_ARMY_STYLES : AI_RULES_USA_GLA_STYLES))
+	if (!TheGameLogic->followsAIRules(m_player->getSide().startsWith("China") ? AI_RULES_ARMY_STYLES : AI_RULES_USA_GLA_STYLES) || !playsOnlineArmy())
 		return STYLE_USUAL;
-	if (TheGlobalData->m_aiTrace)
+	if (TheGlobalData->m_aiTrace && !TheNetwork)
 	{
 		static const char *forced = getenv("GX_QA_ARMY_STYLE");
 		if (forced)
 			return atoi(forced);
 	}
+	// No other army of the Infantry General came close to its Outposts in tests.
+	if (m_player->getSide() == "ChinaInfantryGeneral")
+		return TheGameLogic->followsAIRules(AI_RULES_INFANTRY_OUTPOSTS) ? STYLE_OUTPOSTS : STYLE_USUAL;
 	Bool vsHuman = FALSE, vsGLA = FALSE, vsLaser = FALSE;
 	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
 	{
@@ -801,9 +802,6 @@ Int AIPlayer::armyStyle() const
 		vsGLA = vsGLA || p->getSide().startsWith("GLA");
 		vsLaser = vsLaser || p->getSide() == "AmericaLaserGeneral";
 	}
-	// No other army of the Infantry General came close to its Outposts in tests.
-	if (m_player->getSide() == "ChinaInfantryGeneral")
-		return TheGameLogic->followsAIRules(AI_RULES_INFANTRY_OUTPOSTS) ? STYLE_OUTPOSTS : STYLE_USUAL;
 	if (!vsHuman)
 		return STYLE_USUAL;
 	Int choices[STYLE_COUNT] = { STYLE_USUAL };
@@ -811,14 +809,18 @@ Int AIPlayer::armyStyle() const
 	// The Air Force's Raptors only shoot down missiles, not the Laser General's beams: Auroras there.
 	const Bool airForce = m_player->getSide() == "AmericaAirForceGeneral";
 	for (Int style = STYLE_USUAL + 1; style < STYLE_COUNT; ++style)
-		if (!(airForce && ((style == STYLE_RAPTORS && vsLaser) || (style == STYLE_AURORAS && !vsLaser))) && styleShares(m_player->getSide(), style) && !((style == STYLE_MIGS || style == STYLE_COMANCHES || style == STYLE_RAPTORS) && vsGLA))
+	{
+		const Bool shotDown = vsGLA && (style == STYLE_MIGS || style == STYLE_COMANCHES || style == STYLE_RAPTORS);
+		const Bool wrongJets = airForce && ((style == STYLE_RAPTORS && vsLaser) || (style == STYLE_AURORAS && !vsLaser));
+		if (!shotDown && !wrongJets && styleShares(m_player->getSide(), style))
 			choices[count++] = style;
+	}
 	const UnsignedInt mix = (GetGameLogicRandomSeed() ^ (0x7F4A7C15u * UnsignedInt(m_player->getPlayerIndex() + 1))) * 2654435761u;
 	return choices[(mix >> 16) % UnsignedInt(count)];
 }
 
-// The units a style is named after, which cheaper ones would crowd out.
-Bool AIPlayer::leadsStyle(const ThingTemplate *unit) const
+// The style's main vehicles and aircraft, which cheaper ones would crowd out.
+Bool AIPlayer::isStyleMainUnit(const ThingTemplate *unit) const
 {
 	const GeneralShares *army = styleShares(m_player->getSide(), armyStyle());
 	const UnitShare *share = army && !unit->isKindOf(KINDOF_INFANTRY) ? shareOf(army, unit->getName()) : nullptr;
@@ -833,7 +835,7 @@ Bool AIPlayer::wantsStyleUpgrade(const UpgradeTemplate *upgrade) const
 	const Int style = armyStyle();
 	for (const auto &wanted : kStyleUpgrades)
 		if (wanted.style == style && strstr(upgrade->getUpgradeName().str(), wanted.upgrade))
-			return playsOnlineArmy();
+			return TRUE;
 	return FALSE;
 }
 
@@ -853,21 +855,21 @@ const char *AIPlayer::styleScience() const
 }
 
 // A Marauder grows a second gun with its first two salvage crates.
-Bool AIPlayer::wantsSalvage(const Object *unit) const
+Bool AIPlayer::needsSalvageForGun(const Object *unit) const
 {
-	return armyStyle() == STYLE_MARAUDERS && playsOnlineArmy() && endsWith(unit->getTemplate()->getName(), "GLATankMarauder") &&
+	return armyStyle() == STYLE_MARAUDERS && endsWith(unit->getTemplate()->getName(), "GLATankMarauder") &&
 	    !unit->testWeaponSetFlag(WEAPONSET_CRATEUPGRADE_TWO);
 }
 
-// The Airfields and the Strategy Center, Propaganda Center or Palace the style's units need, a Black Market for the Buggies'
-// rockets, then the main unit furthest below its share.
-void AIPlayer::buildForStyle()
+// Builds what the style's units need, then trains the main unit furthest below its share.
+void AIPlayer::followArmyStyle()
 {
 	if (!TheGameLogic->followsAIRules(AI_RULES_ARMY_STYLES) || !playsOnlineArmy() ||
 	    (TheGameLogic->getFrame() + 5 * m_player->getPlayerIndex()) % LOGICFRAMES_PER_SECOND != 0)
 		return;
 	m_styleHold = 0;
-	m_styleLead = nullptr;
+	m_styleBuilding = KINDOF_INVALID;
+	m_styleMainUnit = nullptr;
 	const Int style = armyStyle();
 	if (!styleShares(m_player->getSide(), style))
 		return;
@@ -885,24 +887,33 @@ void AIPlayer::buildForStyle()
 	const Int airfields = style == STYLE_MIGS || style == STYLE_AURORAS || style == STYLE_RAPTORS ? (minute < 6 ? 1 : 2) : (style == STYLE_COMANCHES ? 1 : 0);
 	const Bool needsCenter = style == STYLE_NUKE_CANNONS || style == STYLE_AURORAS || style == STYLE_BUGGIES || style == STYLE_SCUDS;
 	const Int centers = needsCenter && minute >= 5 ? 1 : 0;
+	const auto saveFor = [&](KindOfType building, Int goal, Int price) {
+		if (m_styleBuildingLast != building)
+			m_styleBuildingSince = TheGameLogic->getFrame();
+		m_styleBuildingLast = m_styleBuilding = building;
+		// Two minutes at most, should no site let it be built.
+		if (TheGameLogic->getFrame() < m_styleBuildingSince + 120u * LOGICFRAMES_PER_SECOND)
+			m_styleHold = price;
+		queueRushStructure(building, goal);
+		return m_styleHold > 0;
+	};
 	if (!attacked && owns(KINDOF_FS_AIRFIELD) < airfields)
 	{
-		m_styleHold = 1000;
-		queueRushStructure(KINDOF_FS_AIRFIELD, airfields);
-		return;
+		if (saveFor(KINDOF_FS_AIRFIELD, airfields, 1000))
+			return;
 	}
-	if (!attacked && owns(KINDOF_FS_ADVANCED_TECH) < centers)
+	else if (!attacked && owns(KINDOF_FS_ADVANCED_TECH) < centers)
 	{
-		m_styleHold = m_player->getSide().startsWith("China") ? 2000 : 2500;
-		queueRushStructure(KINDOF_FS_ADVANCED_TECH, centers);
-		return;
+		if (saveFor(KINDOF_FS_ADVANCED_TECH, centers, m_player->getSide().startsWith("China") ? 2000 : 2500))
+			return;
 	}
-	if (!attacked && style == STYLE_BUGGIES && minute >= 8 && owns(KINDOF_FS_BLACK_MARKET) == 0)
+	else if (!attacked && style == STYLE_BUGGIES && minute >= 8 && owns(KINDOF_FS_BLACK_MARKET) == 0)
 	{
-		m_styleHold = 2500;
-		queueRushStructure(KINDOF_FS_BLACK_MARKET, 1);
-		return;
+		if (saveFor(KINDOF_FS_BLACK_MARKET, 1, 2500))
+			return;
 	}
+	else if (!attacked)
+		m_styleBuildingLast = KINDOF_INVALID;
 	const ThingTemplate *lead = nullptr;
 	Real gap = 4.0f;
 	Bool idle = FALSE;
@@ -910,7 +921,7 @@ void AIPlayer::buildForStyle()
 	for (Object *factory = TheGameLogic->getFirstObject(); factory; factory = factory->getNextObject())
 	{
 		const ProductionUpdateInterface *production = factory->getProductionUpdateInterface();
-		if (factory->getControllingPlayer() != m_player || !production || factory->isEffectivelyDead() ||
+		if (factory->getControllingPlayer() != m_player || !production || !wingFinished(factory) || factory->isDisabled() ||
 		    !(factory->isKindOf(KINDOF_FS_WARFACTORY) || factory->isKindOf(KINDOF_FS_AIRFIELD)) || (!keepsFactory && production->getProductionCount() > 0))
 			continue;
 		const CommandSet *set = TheControlBar->findCommandSet(factory->getCommandSetString());
@@ -918,7 +929,7 @@ void AIPlayer::buildForStyle()
 		{
 			const CommandButton *button = set->getCommandButton(i);
 			const ThingTemplate *unit = button && button->getCommandType() == GUI_COMMAND_UNIT_BUILD ? button->getThingTemplate() : nullptr;
-			if (!unit || !leadsStyle(unit) || onlineArmyGap(unit) < gap)
+			if (!unit || !isStyleMainUnit(unit) || unwantedUnit(unit) || onlineArmyGap(unit) < gap)
 				continue;
 			if (unit == lead)
 			{
@@ -940,7 +951,7 @@ void AIPlayer::buildForStyle()
 	const Int price = lead->calcCostToBuild(m_player);
 	// Other units would take every free slot of a busy factory.
 	if (keepsFactory && gap > 10.0f && (!attacked || spendableCash() >= UnsignedInt(price)))
-		m_styleLead = lead;
+		m_styleMainUnit = lead;
 	if (!idle)
 		return;
 	if (spendableCash() >= UnsignedInt(price) && queueMaverickDefaultTeamUnit(lead, FALSE))
@@ -1034,7 +1045,7 @@ Bool AIPlayer::swapForOnlineArmy(const ThingTemplate *asked)
 // ---- Air strikes --------------------------------------------------------------------------------
 
 // The turn a jet takes on its way home when the straight way leads past clearly more air defenses.
-Bool AIPlayer::safeWayHome(const Object *jet, const Coord3D &home, Coord3D *turn) const
+Bool AIPlayer::turnOnWayHome(const Object *jet, const Coord3D &home, Coord3D *turn) const
 {
 	if (!TheGameLogic->followsAIRules(AI_RULES_SAFE_FLIGHT_HOME) || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame())
 		return FALSE;
@@ -1060,8 +1071,7 @@ Bool AIPlayer::inAirStrike(ObjectID id) const
 	return FALSE;
 }
 
-// Enough Auroras for every air defense that covers one spot leave together, so none is left to shoot at them on the way home
-// or at the Raptors and Comanches that come next. TRUE when they left; Auroras waiting for the others leave 'ready'.
+// Bombs all air defenses that cover one spot at once. TRUE when the Auroras left; waiting ones are taken out of 'ready'.
 Bool AIPlayer::strikeAirDefenses(Object **ready, Int *readyCount)
 {
 	const Int me = m_player->getPlayerIndex();
@@ -1073,8 +1083,9 @@ Bool AIPlayer::strikeAirDefenses(Object **ready, Int *readyCount)
 			flight[size++] = ready[i];
 	if (!size)
 		return FALSE;
-	Int owned = 0, followers = 0;
+	Int owned = 0, otherAircraft = 0;
 	std::vector<Object *> guns;
+	std::vector<ObjectID> underway;	// what our Auroras already fly at
 	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
 	{
 		if (o->isEffectivelyDead() || o->isContained())
@@ -1082,49 +1093,54 @@ Bool AIPlayer::strikeAirDefenses(Object **ready, Int *readyCount)
 		if (o->getControllingPlayer() == m_player)
 		{
 			const char *name = o->getTemplate()->getName().str();
-			owned += strstr(name, "JetAurora") && healthOf(o) >= 0.7f;
-			followers += strstr(name, "JetRaptor") || strstr(name, "VehicleComanche");
+			const Bool aurora = strstr(name, "JetAurora") != nullptr;
+			owned += aurora && healthOf(o) >= 0.7f && o->getTeam() == m_player->getDefaultTeam();
+			otherAircraft += strstr(name, "JetRaptor") || strstr(name, "VehicleComanche");
+			const Object *target = aurora && o->getAI() ? o->getAI()->getGoalObject() : nullptr;
+			if (target)
+				underway.push_back(target->getID());
 		}
 		else if ((o->isKindOf(KINDOF_STRUCTURE) || (o->isKindOf(KINDOF_VEHICLE) && !(o->getAI() && o->getAI()->isMoving()))) &&
-		         !o->isKindOf(KINDOF_AIRCRAFT) && o->isKindOf(KINDOF_CAN_ATTACK) && !o->isDisabled() &&
+		         !o->isKindOf(KINDOF_AIRCRAFT) && o->isKindOf(KINDOF_CAN_ATTACK) && !o->isDisabled() && wingFinished(o) &&
 		         m_player->getRelationship(o->getTeam()) == ENEMIES && maverickTemplateCanAttackAir(o->getTemplate()) &&
 		         maverickKnowsAbout(o, me) && !TheGameLogic->isNoRushProtected(o, m_player))
 			guns.push_back(o);
 	}
-	if (followers < 2 || guns.empty())
+	if (otherAircraft < 2 || guns.empty())
+	{
+		m_auroraWaitFrame = 0;
 		return FALSE;
+	}
 
-	Weapon *bomb = flight[0]->getCurrentWeapon();
 	const Bool fuelBomb = flight[0]->getTemplate()->getName().startsWith("SupW_");
 	std::vector<Int> bombs;
 	for (Object *gun : guns)
 	{
-		const Real damage = bomb ? bomb->estimateWeaponDamage(flight[0], gun) : 0.0f;
-		const BodyModuleInterface *body = gun->getBodyModule();
-		bombs.push_back(fuelBomb ? 1 : damage > 0.0f && body ? max(1, Int(ceilf(body->getHealth() / damage))) : 99);
+		const Int needed = fuelBomb ? 1 : wingJetsFor(flight[0], gun, 1, 1.0f);
+		bombs.push_back(max(0, needed - Int(std::count(underway.begin(), underway.end(), gun->getID()))));
 	}
 	size_t best = guns.size();
-	Int bestNeed = 0;
+	Int bestNeeded = 0;
 	Real bestScore = 0.0f;
 	for (size_t g = 0; g < guns.size(); ++g)
 	{
-		if (!guns[g]->isKindOf(KINDOF_STRUCTURE))
+		if (!guns[g]->isKindOf(KINDOF_STRUCTURE) || bombs[g] == 0)
 			continue;
-		Int need = 0;
+		Int bombsNeeded = 0;
 		Real worth = 0.0f;
 		for (size_t n = 0; n < guns.size(); ++n)
 			if (n == g || wingDist(*guns[n]->getPosition(), *guns[g]->getPosition()) < sqr(maverickTemplateMaxWeaponRange(guns[n]->getTemplate())))
 			{
-				need += bombs[n];
-				worth += costOf(guns[n]);
+				bombsNeeded += bombs[n];
+				worth += bombs[n] ? costOf(guns[n]) : 0.0f;
 			}
-		if (need > min(owned, 8))
+		if (bombsNeeded > min(owned, 8))
 			continue;
-		const Real score = worth / need / (1.0f + sqrtf(wingDist(*guns[g]->getPosition(), m_baseCenter)) / 4000.0f);
+		const Real score = worth / bombsNeeded / (1.0f + sqrtf(wingDist(*guns[g]->getPosition(), m_baseCenter)) / 4000.0f);
 		if (score > bestScore)
 		{
 			best = g;
-			bestNeed = need;
+			bestNeeded = bombsNeeded;
 			bestScore = score;
 		}
 	}
@@ -1133,10 +1149,10 @@ Bool AIPlayer::strikeAirDefenses(Object **ready, Int *readyCount)
 		m_auroraWaitFrame = 0;
 		return FALSE;
 	}
-	if (size < bestNeed)
+	if (size < bestNeeded)
 	{
 		// The others are still reloading: wait for them, half a minute at most, then bomb buildings instead.
-		if (m_auroraWaitFrame == 0)
+		if (m_auroraWaitFrame == 0 || now > m_auroraWaitFrame + 90u * LOGICFRAMES_PER_SECOND)
 			m_auroraWaitFrame = now;
 		if (now < m_auroraWaitFrame + 30u * LOGICFRAMES_PER_SECOND)
 		{
@@ -1146,8 +1162,6 @@ Bool AIPlayer::strikeAirDefenses(Object **ready, Int *readyCount)
 					ready[kept++] = ready[i];
 			*readyCount = kept;
 		}
-		else if (now > m_auroraWaitFrame + 90u * LOGICFRAMES_PER_SECOND)
-			m_auroraWaitFrame = 0;
 		return FALSE;
 	}
 	m_auroraWaitFrame = 0;

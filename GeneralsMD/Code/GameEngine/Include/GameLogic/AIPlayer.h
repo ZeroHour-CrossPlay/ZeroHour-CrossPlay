@@ -204,7 +204,7 @@ public:
 	Bool holdsSneakAttack() const { return m_sneakLoading; }
 	Bool reservesSatellite(UnsignedInt frame) const { return (isWingPocket() || raptorWing()) && (frame < m_wingReserveUntil || frame < m_wingScanUntil); }
 	Bool isWingPocket() const { return m_wingRole == WingPocket; }
-	Bool safeWayHome(const Object *jet, const Coord3D &home, Coord3D *turn) const;
+	Bool turnOnWayHome(const Object *jet, const Coord3D &home, Coord3D *turn) const;
 	// A pocket Air Force with money its Raptor wing cannot use also builds ground units.
 	Bool pocketHasSurplus() const;
 	// A Sentry Drone beyond the stealth detectors the AI wants, also when a skirmish script orders it.
@@ -641,26 +641,35 @@ protected:
 	Int m_volleySize = 0;
 	UnsignedInt m_volleyEnd = 0;
 	Bool planRaptorVolley(Object **flight, Int ready, Object **aa, Int guns, const ObjectID *missions, Int missionCount,
-	                      const std::vector<Object *> &posts, const Coord3D *area, Int wing);
-	Int pickRaptorSpots(const std::vector<Object *> &guns, const std::vector<Int> &pairs, Int harmful, const Coord3D *area, Int available,
-	                    Object **targets, Int *shortest) const;
+	                      const std::vector<Object *> &missileDefenses, const Coord3D *beaconAt, Int wing);
+	Int pickDefenseGroups(const std::vector<Object *> &guns, const std::vector<Int> &pairs, Int harmfulCount, const Coord3D *beaconAt, Int available,
+	                    Object **targets, Int *fewestPairs) const;
 	Bool wingBaseAttacked() const;
-	Bool gatherForSpot(Int pairs, Int wing);
-	UnsignedInt m_spotWaitFrame = 0;	///< not saved: since when the Raptors gather for a group of air defenses
+	Bool gatherForDefenseGroup(Int pairs, Int wing);
+	UnsignedInt m_gatherFrame = 0;	///< not saved: since when the Raptors gather for a group of air defenses
 	enum BeaconCall { BeaconNone, BeaconDefenses, BeaconHelp, BeaconAttack };
 	BeaconCall readBeacon(const Object *beacon) const;
 	void answerBeacon();
 	Bool useBeaconPower();
 	Object *beaconWaveTarget() const;
 	ObjectID m_beaconWaveID = INVALID_ID;	///< not saved: the beacon our last ground wave went to
+	Bool isBeaconDefense(const Object *o) const;
+	std::vector<const AIPlayer *> computersOfOurSide() const;
+	void reportAtBeacon(const char *label, const WideChar *text);
 	void sayAtBeacon(const char *label, const WideChar *text);
+	void removeFinishedBeacon();
+	ObjectID m_beaconServedID = INVALID_ID;	///< not saved: the beacon we answered last
+	BeaconCall m_beaconServedCall = BeaconNone;
+	ObjectID m_beaconServedTarget = INVALID_ID;	///< the building it marks, when it asks for an attack
+	UnsignedInt m_beaconQuietFrame = 0;	///< since when no attacker is left there; 0 = there are some
+	UnsignedInt m_beaconWaveFrame = 0;	///< not saved: our first ground wave to m_beaconWaveID
 	BeaconCall m_beaconCall = BeaconNone;	///< not saved, like the rest: what a teammate's beacon asks for
 	ObjectID m_beaconID = INVALID_ID;
 	Coord3D m_beaconAt = { 0.0f, 0.0f, 0.0f };
 	UnsignedInt m_beaconFrame = 0;	///< since when the Raptor wing has time for it
 	UnsignedInt m_beaconPowerFrame = 0;	///< our last general's power on one; 0 = never
 	ObjectID m_beaconSaidID = INVALID_ID;	///< the beacon the answers below are about
-	std::vector<const char *> m_beaconSaid;	///< answers given, so none is repeated
+	std::vector<AsciiString> m_beaconSaid;	///< answers given, so none is repeated
 	void launchDueRaptorPairs();
 	Bool waitsForVolley(ObjectID jet) const;
 	Bool isVolleyTarget(ObjectID target) const;
@@ -705,18 +714,21 @@ protected:
 	Bool holdDefenseForFactory(const ThingTemplate *plan) const;
 	Bool playsOnlineArmy() const;
 	Int armyStyle() const;
-	Bool leadsStyle(const ThingTemplate *unit) const;
+	Bool isStyleMainUnit(const ThingTemplate *unit) const;
 	Bool wantsStyleUpgrade(const UpgradeTemplate *upgrade) const;
 	const char *styleScience() const;
-	Bool wantsSalvage(const Object *unit) const;
-	void buildForStyle();
+	Bool needsSalvageForGun(const Object *unit) const;
+	void followArmyStyle();
 	Int m_styleHold = 0;	///< not saved: price of the next building or main unit of the army style
-	const ThingTemplate *m_styleLead = nullptr;	///< the style unit that gets the next free factory
+	KindOfType m_styleBuilding = KINDOF_INVALID;	///< the building it is kept for, if any
+	KindOfType m_styleBuildingLast = KINDOF_INVALID;
+	UnsignedInt m_styleBuildingSince = 0;	///< since when we want m_styleBuildingLast
+	const ThingTemplate *m_styleMainUnit = nullptr;	///< the style unit that gets the next free factory
 	UnsignedInt m_auroraWaitFrame = 0;	///< not saved: since when Auroras wait for the rest of their group
-	Coord3D m_invisibleAt = { 0.0f, 0.0f, 0.0f };	///< not saved: where an invisible enemy last shot from
-	UnsignedInt m_invisibleFrame = 0;	///< not saved: when; 0 = never
+	Coord3D m_invisibleShotFrom = { 0.0f, 0.0f, 0.0f };	///< not saved: where an invisible enemy last shot from
+	UnsignedInt m_invisibleShotFrame = 0;	///< not saved: when; 0 = never
 	UnsignedInt m_invisibleScanFrame = 0;	///< not saved: last Radar Van Scan there; 0 = never
-	Int m_invisibleAttacks = 0;	///< not saved: seconds with such an attack, fading by one a minute
+	Int m_invisibleAttacks = 0;	///< not saved: seconds under such fire, fading by one a minute
 	void noteArmySpending(const Object *unit);
 	Real onlineArmyGap(const ThingTemplate *unit) const;
 	Int onlineArmyPoints(const ThingTemplate *unit) const;
@@ -746,7 +758,7 @@ protected:
 	void buyUpgradesThatPay();
 	Bool improvedBy(const ThingTemplate *unit, const UpgradeTemplate *upgrade);
 	Bool improvesArmy(const UpgradeTemplate *upgrade);
-	Bool rarelyBought(const UpgradeTemplate *upgrade) const;
+	Bool notWorthBuying(const UpgradeTemplate *upgrade) const;
 	Bool needsFlashBangs() const;
 	void saveForHeavyTank();
 	void fitTankAddons();
@@ -786,7 +798,7 @@ protected:
 public:
 	Bool isPulledBack(ObjectID unit) const;	///< its move stays a move (AI_RULES_PLAIN_RETREATS)
 	void endPullBack(ObjectID unit, const AICommandParms &command);
-	Bool reloadsOutOfReach(const Object *unit, const AICommandParms &command) const;	///< a Rocket Buggy pulling back takes no attack order yet
+	Bool refusesAttackWhileReloading(const Object *unit, const AICommandParms &command) const;	///< a Rocket Buggy pulling back takes no attack order yet
 	void noteIdleFactory(const Object *factory);	///< AI_RULES_IDLE_FACTORY_UNITS: an event left this factory with nothing to train
 	void noteInvisibleAttack(const Object *victim, ObjectID attacker);	///< an attack by an enemy we cannot see
 protected:

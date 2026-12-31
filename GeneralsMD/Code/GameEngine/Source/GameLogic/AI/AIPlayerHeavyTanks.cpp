@@ -30,9 +30,7 @@ namespace
 {
 Bool isHeavyTank(const ThingTemplate *tmpl)
 {
-	const char *name = tmpl->getName().str();
-	const size_t length = strlen(name);
-	return length > 12 && (!strcmp(name + length - 12, "TankOverlord") || !strcmp(name + length - 11, "TankEmperor"));
+	return tmpl->getName().endsWith("TankOverlord") || tmpl->getName().endsWith("TankEmperor");
 }
 }
 
@@ -45,7 +43,7 @@ void AIPlayer::saveForHeavyTank()
 		return;
 	m_heavyTankHold = 0;
 	if (armyStyle() != 0)
-		return;	// buildForStyle() saves for the style's main units
+		return;	// followArmyStyle() saves for the style's main units
 	const ThingTemplate *tank = nullptr;
 	Bool idle = FALSE;
 	for (Object *factory = TheGameLogic->getFirstObject(); factory; factory = factory->getNextObject())
@@ -104,6 +102,7 @@ void AIPlayer::fitTankAddons()
 		else if (production && production->getProductionCount() == 0)
 			bare.push_back(o);
 	}
+	// Kept money too: an add-on comes before the next tank.
 	for (Object *tank : bare)
 	{
 		const Bool ownTower = maverickTemplateHasPropagandaBehavior(tank->getTemplate());

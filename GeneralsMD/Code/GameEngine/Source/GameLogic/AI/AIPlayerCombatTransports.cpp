@@ -475,7 +475,7 @@ void AIPlayer::steerCombatTransport(Object *transport, const std::vector<NearbyE
 	const Real currentDirection = current ? WWMath::Atan2(current->y - pos.y, current->x - pos.x) : 0.0f;
 	for (Int i = 0; bestCost > 0.0f && i < DIRECTIONS; ++i)
 	{
-		// Relative to its heading: straight on and straight back need no turn.
+		// Relative to its heading.
 		const Real direction = transport->getOrientation() + 2.0f * PI * i / DIRECTIONS;
 		const Coord3D to = onGround(pos, direction, MANEUVER_LENGTH);
 		// From just outside its own spot: a parked vehicle beside it would close every direction.

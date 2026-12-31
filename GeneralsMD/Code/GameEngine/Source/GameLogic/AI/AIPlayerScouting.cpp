@@ -580,7 +580,7 @@ void AIPlayer::doScouting()
 			SpecialPowerModuleInterface *mod = obj->findSpecialPowerModuleInterface( kReconPowers[p] );
 			if( mod == nullptr || !mod->isReady() )
 				continue;
-			if (kReconPowers[p] == SPECIAL_RADAR_VAN_SCAN && TheGameLogic->followsAIRules(AI_RULES_SCAN_INVISIBLE_ATTACKERS))
+			if (kReconPowers[p] == SPECIAL_RADAR_VAN_SCAN && isMaverickAI() && TheGameLogic->followsAIRules(AI_RULES_SCAN_INVISIBLE_ATTACKERS))
 				continue;
 
 			Coord3D reconTarget;
@@ -825,10 +825,10 @@ void AIPlayer::noteInvisibleAttack(const Object *victim, ObjectID attacker)
 	    enemy->testStatus(OBJECT_STATUS_DETECTED))
 		return;
 	const UnsignedInt now = TheGameLogic->getFrame();
-	if (m_invisibleFrame == 0 || now >= m_invisibleFrame + LOGICFRAMES_PER_SECOND)
+	if (m_invisibleShotFrame == 0 || now >= m_invisibleShotFrame + LOGICFRAMES_PER_SECOND)
 		++m_invisibleAttacks;
-	m_invisibleAt = *enemy->getPosition();
-	m_invisibleFrame = now;
+	m_invisibleShotFrom = *enemy->getPosition();
+	m_invisibleShotFrame = now;
 }
 
 // Scans the spot an invisible enemy shot from in the last seconds, and sends idle units near it at what shows up.
@@ -854,14 +854,14 @@ void AIPlayer::scanInvisibleAttackers()
 		if (scan && scan->isReady())
 			van = o;
 	}
-	if (m_invisibleFrame == 0 || now > m_invisibleFrame + 12u * LOGICFRAMES_PER_SECOND)
+	if (m_invisibleShotFrame == 0 || now > m_invisibleShotFrame + 12u * LOGICFRAMES_PER_SECOND)
 		return;
-	if (van && now <= m_invisibleFrame + 4u * LOGICFRAMES_PER_SECOND)
+	if (van && now <= m_invisibleShotFrame + 4u * LOGICFRAMES_PER_SECOND)
 	{
-		van->findSpecialPowerModuleInterface(SPECIAL_RADAR_VAN_SCAN)->doSpecialPowerAtLocation(&m_invisibleAt, 0.0f, CMD_FROM_AI);
+		van->findSpecialPowerModuleInterface(SPECIAL_RADAR_VAN_SCAN)->doSpecialPowerAtLocation(&m_invisibleShotFrom, 0.0f, CMD_FROM_AI);
 		m_invisibleScanFrame = now;
 		if (TheGlobalData->m_aiTrace)
-			printf("GX_STEALTH_SCAN %u %d %.0f %.0f %d\n", now, me, m_invisibleAt.x, m_invisibleAt.y, m_invisibleAttacks);
+			printf("GX_STEALTH_SCAN %u %d %.0f %.0f %d\n", now, me, m_invisibleShotFrom.x, m_invisibleShotFrom.y, m_invisibleAttacks);
 	}
 	// Only what a scan shows, for the 10 seconds it lasts.
 	if (m_invisibleScanFrame == 0 || now > m_invisibleScanFrame + 10u * LOGICFRAMES_PER_SECOND)
@@ -869,7 +869,7 @@ void AIPlayer::scanInvisibleAttackers()
 	Object *shown = nullptr;
 	for (Object *o = TheGameLogic->getFirstObject(); o && !shown; o = o->getNextObject())
 		if (!o->isEffectivelyDead() && o->testStatus(OBJECT_STATUS_STEALTHED) && o->testStatus(OBJECT_STATUS_DETECTED) &&
-		    m_player->getRelationship(o->getTeam()) == ENEMIES && wingDist(*o->getPosition(), m_invisibleAt) < sqr(150.0f))
+		    m_player->getRelationship(o->getTeam()) == ENEMIES && wingDist(*o->getPosition(), m_invisibleShotFrom) < sqr(150.0f))
 			shown = o;
 	Int sent = 0;
 	for (Object *o = TheGameLogic->getFirstObject(); shown && o && sent < 6; o = o->getNextObject())

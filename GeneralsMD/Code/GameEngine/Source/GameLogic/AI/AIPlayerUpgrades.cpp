@@ -216,7 +216,7 @@ void AIPlayer::buyUpgradesThatPay()
 					scan = upgrade;
 				continue;
 			}
-			if (!sciences || price <= 0.0f || cash < UnsignedInt(price) || army < (wantsStyleUpgrade(upgrade) ? 4.0f : armyPerPrice) * price || rarelyBought(upgrade))
+			if (!sciences || price <= 0.0f || cash < UnsignedInt(price) || army < (wantsStyleUpgrade(upgrade) ? 4.0f : armyPerPrice) * price || notWorthBuying(upgrade))
 				continue;
 			Real improved = 0.0f, margin = army / (kArmyPerPriceNoUnit * price);
 			if (improvesArmy(upgrade))
@@ -243,16 +243,16 @@ void AIPlayer::buyUpgradesThatPay()
 		       best->calcCostToBuild(m_player), bestImproved, army);
 }
 
-Bool AIPlayer::rarelyBought(const UpgradeTemplate *upgrade) const
+Bool AIPlayer::notWorthBuying(const UpgradeTemplate *upgrade) const
 {
-	// The AI cannot switch its Nuke Cannons to them.
+	// Only the player's button needs this upgrade.
 	if (TheGameLogic->followsAIRules(AI_RULES_INFANTRY_GENERAL_UPGRADES) && strstr(upgrade->getUpgradeName().str(), "ChinaNeutronShells"))
 		return TRUE;
 	return TheGameLogic->followsAIRules(AI_RULES_FLASH_BANGS_VS_INFANTRY) &&
 	    strstr(upgrade->getUpgradeName().str(), "AmericaRangerFlashBangGrenade") && !needsFlashBangs();
 }
 
-// Online they win more against armies of 40% infantry or more, and less against fewer.
+// Flash-Bangs win more against armies of 40% infantry or more, and less against fewer.
 Bool AIPlayer::needsFlashBangs() const
 {
 	const Int me = m_player->getPlayerIndex();
@@ -270,8 +270,7 @@ Bool AIPlayer::needsFlashBangs() const
 			return TRUE;
 		}
 	}
-	// Nearly every opening is infantry, so a few soldiers do not count yet.
-	// Nor do the soldiers of Stinger Sites.
+	// A few soldiers, which every opening has, and those of Stinger Sites do not count.
 	Real infantry = 0.0f, army = 0.0f;
 	for (const ArmySighting &seen : m_sightings)
 	{
@@ -457,7 +456,8 @@ Bool AIPlayer::armyCoversKnownEnemies()
 Bool AIPlayer::keepsIncomeHold(const ThingTemplate *tmpl) const
 {
 	const Bool oilHold = m_captureResearchHold > 0 && tmpl && !tmpl->isKindOf(KINDOF_FS_SUPPLY_CENTER);
-	return (m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stolenPlantHold > 0 || m_tunnelHold > 0 || m_heavyTankHold > 0 || m_styleHold > 0 || oilHold) && tmpl && tmpl != m_winnersHeldBuilding && !tmpl->isKindOf(KINDOF_FS_SUPPLY_DROPZONE) && !tmpl->isKindOf(KINDOF_FS_BLACK_MARKET) &&
+	return (m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stolenPlantHold > 0 || m_tunnelHold > 0 || m_heavyTankHold > 0 || m_styleHold > 0 || oilHold) && tmpl && tmpl != m_winnersHeldBuilding &&
+	    !(m_styleBuilding != KINDOF_INVALID && tmpl->isKindOf(m_styleBuilding)) && !tmpl->isKindOf(KINDOF_FS_SUPPLY_DROPZONE) && !tmpl->isKindOf(KINDOF_FS_BLACK_MARKET) &&
 	    !tmpl->isKindOf(KINDOF_FS_INTERNET_CENTER) && !tmpl->isKindOf(KINDOF_CASH_GENERATOR) && !tmpl->isKindOf(KINDOF_FS_POWER) &&
 	    !(tmpl->isKindOf(KINDOF_FS_BASE_DEFENSE) && defenseBelowShare());	// against computers the defenses come first
 }
@@ -467,8 +467,8 @@ Bool AIPlayer::trainsBesideIncomeHold(const ThingTemplate *unit) const
 {
 	if (!unit || unit->isKindOf(KINDOF_DOZER) || unit->isKindOf(KINDOF_HARVESTER) || unit->isKindOf(KINDOF_MONEY_HACKER))
 		return TRUE;
-	if (m_styleLead && unit != m_styleLead && !unit->isKindOf(KINDOF_INFANTRY) &&
-	    unit->isKindOf(KINDOF_AIRCRAFT) == m_styleLead->isKindOf(KINDOF_AIRCRAFT))
+	if (m_styleMainUnit && unit != m_styleMainUnit && !unit->isKindOf(KINDOF_INFANTRY) &&
+	    unit->isKindOf(KINDOF_AIRCRAFT) == m_styleMainUnit->isKindOf(KINDOF_AIRCRAFT))
 		return FALSE;
 	if (m_oilCapturersFirst && unit->isKindOf(KINDOF_INFANTRY) && !isOilCapturerType(unit))
 		return FALSE;

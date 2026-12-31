@@ -1698,18 +1698,20 @@ public:
 				return STATE_CONTINUE;
 			m_viaTurn = FALSE;
 			m_goalPosition = m_home;
+			AIInternalMoveToState::onExit(EXIT_NORMAL);
 			return AIInternalMoveToState::onEnter();
 		}
 		const Object *jet = getMachineOwner();
 		const AIPlayer *controller = m_mayTurn && (TheGameLogic->getFrame() + jet->getID()) % (LOGICFRAMES_PER_SECOND / 2) == 0 && jet->getControllingPlayer() ?
 		    jet->getControllingPlayer()->getComputerController() : nullptr;
 		Coord3D turn;
-		if (controller && controller->safeWayHome(jet, m_goalPosition, &turn))
+		if (controller && controller->turnOnWayHome(jet, m_goalPosition, &turn))
 		{
 			m_home = m_goalPosition;
 			m_goalPosition = turn;
 			m_viaTurn = TRUE;
 			m_mayTurn = FALSE;
+			AIInternalMoveToState::onExit(EXIT_NORMAL);
 			return AIInternalMoveToState::onEnter();
 		}
 		return AIInternalMoveToState::update();

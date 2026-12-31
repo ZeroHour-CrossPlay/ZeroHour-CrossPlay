@@ -2744,7 +2744,7 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 	if (Player *owner = getObject()->getControllingPlayer())
 		if (AIPlayer *computer = owner->getComputerController())
 		{
-			if (parms->m_cmdSource != CMD_FROM_PLAYER && computer->reloadsOutOfReach(getObject(), *parms))
+			if (parms->m_cmdSource != CMD_FROM_PLAYER && computer->refusesAttackWhileReloading(getObject(), *parms))
 				return;
 			computer->endPullBack(getObject()->getID(), *parms);
 		}

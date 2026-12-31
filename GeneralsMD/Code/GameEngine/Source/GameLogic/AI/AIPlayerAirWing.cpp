@@ -689,18 +689,15 @@ void AIPlayer::launchDueRaptorPairs()
 		m_volleySize = 0;
 }
 
-// The groups of air defenses worth most that 'available' pairs destroy whole, one entry in 'targets' per pair. A gun joins the
-// group when it could still shoot at the jets on their way to another gun of it; pairs is 0 for guns the wing cannot take. Only the
-// first 'harmful' guns can hurt the jets. With 'area', only groups with a gun there.
-Int AIPlayer::pickRaptorSpots(const std::vector<Object *> &guns, const std::vector<Int> &pairs, Int harmful, const Coord3D *area, Int available,
-                              Object **targets, Int *shortest) const
+// The groups of air defenses worth most that the wing destroys whole, one target per pair. Only the first guns can hurt the jets.
+Int AIPlayer::pickDefenseGroups(const std::vector<Object *> &guns, const std::vector<Int> &pairs, Int harmfulCount, const Coord3D *beaconAt, Int available,
+                              Object **targets, Int *fewestPairs) const
 {
 	const Coord3D rally = wingRallyPoint();
 	const Int total = Int(guns.size());
 	const Bool allGuns = TheGameLogic->followsAIRules(AI_RULES_RAPTORS_COUNT_ALL_GUNS);
 	// The jets fly on past the target before they turn home.
-	const auto reaches = [&](const Coord3D &gun, const ThingTemplate *type, const Coord3D &target) -> Bool {
-		const Real reach = maverickTemplateMaxWeaponRange(type);
+	const auto reaches = [&](const Coord3D &gun, Real reach, const Coord3D &target) -> Bool {
 		if (wingDist(target, gun) < sqr(reach + 150.0f))
 			return TRUE;
 		const Real dx = target.x - rally.x, dy = target.y - rally.y;
@@ -709,36 +706,37 @@ Int AIPlayer::pickRaptorSpots(const std::vector<Object *> &guns, const std::vect
 		return wingDist(nearest, gun) < sqr(max(245.0f, reach - 60.0f));
 	};
 	// Guns out of sight now, but seen within the last minute. A teammate's beacon is worth that risk.
-	std::vector<const ArmySighting *> hidden;
+	std::vector<std::pair<Coord3D, Real>> hidden;	// position and range
 	for (const ArmySighting &s : m_sightings)
 	{
-		const Object *o = allGuns && !area && s.id != INVALID_ID && TheGameLogic->getFrame() < s.seen + 60 * LOGICFRAMES_PER_SECOND ?
+		const Object *o = allGuns && !beaconAt && s.id != INVALID_ID && TheGameLogic->getFrame() < s.seen + 60 * LOGICFRAMES_PER_SECOND ?
 		    TheGameLogic->findObjectByID(s.id) : nullptr;
 		if (o && !(s.kinds & SEEN_AIRCRAFT) && maverickTemplateCanAttackAir(o->getTemplate()) && !maverickTemplateMissileAA(o->getTemplate()) &&
 		    std::find(guns.begin(), guns.end(), o) == guns.end())
-			hidden.push_back(&s);
+			hidden.emplace_back(s.pos, maverickTemplateMaxWeaponRange(o->getTemplate()));
 	}
 	const auto hiddenCovers = [&](Int target) {
-		return std::any_of(hidden.begin(), hidden.end(), [&](const ArmySighting *s) {
-			return reaches(s->pos, TheGameLogic->findObjectByID(s->id)->getTemplate(), *guns[target]->getPosition());
-		});
+		return std::any_of(hidden.begin(), hidden.end(), [&](const auto &gun) { return reaches(gun.first, gun.second, *guns[target]->getPosition()); });
 	};
+	std::vector<Real> range;
+	for (const Object *gun : guns)
+		range.push_back(maverickTemplateMaxWeaponRange(gun->getTemplate()));
 	const auto covers = [&](Int gun, Int target) -> Bool {
 		if (allGuns)
-			return reaches(*guns[gun]->getPosition(), guns[gun]->getTemplate(), *guns[target]->getPosition());
+			return reaches(*guns[gun]->getPosition(), range[gun], *guns[target]->getPosition());
 		return wingDist(*guns[target]->getPosition(), *guns[gun]->getPosition()) < sqr(430.0f) ||
 		    wingRouteUnsafe(rally, *guns[target]->getPosition(), *guns[gun]->getPosition(), TRUE);
 	};
 	std::vector<char> struck(total, 0);
 	Int used = 0;
-	*shortest = 0;
+	*fewestPairs = 0;
 	for (;;)
 	{
 		std::vector<char> best;
 		Real bestScore = 0.0f;
 		for (Int seed = 0; seed < total; ++seed)
 		{
-			if (struck[seed] || !pairs[seed] || (area && wingDist(*guns[seed]->getPosition(), *area) > sqr(BEACON_RANGE)))
+			if (struck[seed] || !pairs[seed] || (beaconAt && wingDist(*guns[seed]->getPosition(), *beaconAt) > sqr(BEACON_RANGE)))
 				continue;
 			std::vector<char> group = struck;
 			std::vector<Int> open(1, seed);
@@ -753,7 +751,7 @@ Int AIPlayer::pickRaptorSpots(const std::vector<Object *> &guns, const std::vect
 				need += pairs[gun];
 				worth += guns[gun]->getTemplate()->calcCostToBuild(m_player);
 				possible = pairs[gun] > 0 && !hiddenCovers(gun);
-				for (Int other = 0; other < harmful && possible; ++other)
+				for (Int other = 0; other < harmfulCount && possible; ++other)
 					if (!group[other] && covers(other, gun))
 					{
 						group[other] = 1;
@@ -764,7 +762,7 @@ Int AIPlayer::pickRaptorSpots(const std::vector<Object *> &guns, const std::vect
 				continue;
 			if (used + need > available)
 			{
-				*shortest = *shortest ? min(*shortest, need) : need;
+				*fewestPairs = *fewestPairs ? min(*fewestPairs, need) : need;
 				continue;
 			}
 			const Real score = worth / (1.0f + WWMath::Sqrtf(wingDist(*guns[seed]->getPosition(), rally)) / 4000.0f);
@@ -796,22 +794,20 @@ Bool AIPlayer::wingBaseAttacked() const
 	return FALSE;
 }
 
-// Whether the wing holds back its single strikes, for 20 seconds in a minute at most, because it has the jets for a group of
-// air defenses but not all of them are armed and here.
-Bool AIPlayer::gatherForSpot(Int pairs, Int wing)
+// Holds back single strikes, for up to 20 seconds a minute, until enough jets for a group of air defenses are here.
+Bool AIPlayer::gatherForDefenseGroup(Int pairs, Int wing)
 {
 	const UnsignedInt now = TheGameLogic->getFrame();
 	if (!TheGameLogic->followsAIRules(AI_RULES_RAPTORS_GATHER) || pairs <= 0 || pairs > maxRaptorPairs || 2 * pairs > wing || wingBaseAttacked())
 		return FALSE;
-	if (m_spotWaitFrame == 0 || now > m_spotWaitFrame + 60 * LOGICFRAMES_PER_SECOND)
-		m_spotWaitFrame = now;
-	return now < m_spotWaitFrame + 20 * LOGICFRAMES_PER_SECOND;
+	if (m_gatherFrame == 0 || now > m_gatherFrame + 60 * LOGICFRAMES_PER_SECOND)
+		m_gatherFrame = now;
+	return now < m_gatherFrame + 20 * LOGICFRAMES_PER_SECOND;
 }
 
-// Pairs strike separate air defenses at the same moment, so no gun survives to cover another. 'posts' cannot hurt the jets,
-// 'area' is where a teammate wants the defenses gone, 'wing' all our Raptors.
+// Pairs strike separate air defenses at the same moment, so no gun survives to cover another.
 Bool AIPlayer::planRaptorVolley(Object **flight, Int ready, Object **aa, Int guns, const ObjectID *missions, Int missionCount,
-                                const std::vector<Object *> &posts, const Coord3D *area, Int wing)
+                                const std::vector<Object *> &missileDefenses, const Coord3D *beaconAt, Int wing)
 {
 	constexpr Real raptorSpeed = 175.0f;
 	constexpr Int fullGunList = 64;
@@ -823,37 +819,37 @@ Bool AIPlayer::planRaptorVolley(Object **flight, Int ready, Object **aa, Int gun
 	for (Int i = 0; i < ready; ++i)
 		if (flight[i]->isAirborneTarget() && wingDist(*flight[i]->getPosition(), rally) <= sqr(155.0f))
 			jets[assembled++] = flight[i];
-	if (assembled < (area ? 2 : 4))
+	if (assembled < (beaconAt ? 2 : 4))
 		return FALSE;
 
 	Object *targets[fullGunList];
 	Int count = 0;
 	const Bool massed = TheGameLogic->followsAIRules(AI_RULES_MASSED_WING);
-	const Bool spots = TheGameLogic->followsAIRules(AI_RULES_RAPTOR_SPOT_STRIKES);
+	const Bool groupStrikes = TheGameLogic->followsAIRules(AI_RULES_RAPTOR_GROUP_STRIKES);
 	std::vector<Object *> known;
 	std::vector<Int> pairsFor;
-	const Int all = guns + Int(posts.size());
+	const Int all = guns + Int(missileDefenses.size());
 	for (Int i = 0; i < all; ++i)
 	{
-		Object *gun = i < guns ? aa[i] : posts[i - guns];
+		Object *gun = i < guns ? aa[i] : missileDefenses[i - guns];
 		Bool inbound = FALSE;
 		for (Int j = 0; j < missionCount; ++j)
 			inbound |= missions[j] == gun->getID();
-		const Bool post = massed && gun->isKindOf(KINDOF_STRUCTURE);
-		if (spots)
+		const Bool isStructure = massed && gun->isKindOf(KINDOF_STRUCTURE);
+		if (groupStrikes)
 		{
 			// A gun already under attack still covers the others.
-			const Bool possible = !inbound && (gun->isKindOf(KINDOF_VEHICLE) || post) && !gun->isContained() && !TheGameLogic->isNoRushProtected(gun, m_player) &&
+			const Bool possible = !inbound && (gun->isKindOf(KINDOF_VEHICLE) || isStructure) && !gun->isContained() && !TheGameLogic->isNoRushProtected(gun, m_player) &&
 			    jets[0]->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, gun, CMD_FROM_AI) >= ATTACKRESULT_POSSIBLE_AFTER_MOVING;
 			known.push_back(gun);
 			pairsFor.push_back(possible ? (wingJetsFor(jets[0], gun, 2, 1.05f) + 1) / 2 : 0);
 			continue;
 		}
-		if (inbound || (!gun->isKindOf(KINDOF_VEHICLE) && !post) || gun->isContained() || TheGameLogic->isNoRushProtected(gun, m_player) ||
+		if (inbound || (!gun->isKindOf(KINDOF_VEHICLE) && !isStructure) || gun->isContained() || TheGameLogic->isNoRushProtected(gun, m_player) ||
 		    jets[0]->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, gun, CMD_FROM_AI) < ATTACKRESULT_POSSIBLE_AFTER_MOVING)
 			continue;
 		// A Gattling Cannon or Stinger Site outlasts one pair: give it two.
-		for (Int copy = 0; copy < (post ? 2 : 1) && count < fullGunList; ++copy)
+		for (Int copy = 0; copy < (isStructure ? 2 : 1) && count < fullGunList; ++copy)
 		{
 			Int at = count++;
 			const Real distance = wingDist(*gun->getPosition(), rally);
@@ -862,13 +858,13 @@ Bool AIPlayer::planRaptorVolley(Object **flight, Int ready, Object **aa, Int gun
 			targets[at] = gun;
 		}
 	}
-	if (spots)
+	if (groupStrikes)
 	{
-		Int shortest = 0;
-		count = pickRaptorSpots(known, pairsFor, guns, area, min(assembled / 2, maxRaptorPairs), targets, &shortest);
-		if (area && !count && 2 * shortest > wing)
+		Int fewestPairs = 0;
+		count = pickDefenseGroups(known, pairsFor, guns, beaconAt, min(assembled / 2, maxRaptorPairs), targets, &fewestPairs);
+		if (beaconAt && m_beaconCall == BeaconDefenses && !count && (!fewestPairs || 2 * fewestPairs > wing))
 			m_beaconFrame -= 30 * LOGICFRAMES_PER_SECOND;	// more than the wing can do: a general's power instead
-		if (!area && count < 2 && gatherForSpot(shortest, wing))
+		if (!beaconAt && count < 2 && gatherForDefenseGroup(fewestPairs, wing))
 			return TRUE;
 	}
 	if (count > maxRaptorPairs)
@@ -893,7 +889,7 @@ Bool AIPlayer::planRaptorVolley(Object **flight, Int ready, Object **aa, Int gun
 		}
 		return FALSE;
 	};
-	for (Bool changed = TRUE; !spots && changed && count >= 2;)
+	for (Bool changed = TRUE; !groupStrikes && changed && count >= 2;)
 	{
 		changed = FALSE;
 		for (Int i = 0; i < count && !changed; ++i)
@@ -911,8 +907,8 @@ Bool AIPlayer::planRaptorVolley(Object **flight, Int ready, Object **aa, Int gun
 		}
 	}
 	// One pair is a strike of its own only at a defense that single strikes leave alone.
-	const Bool post = count == 1 && (area || std::find(posts.begin(), posts.end(), targets[0]) != posts.end());
-	if (count < 2 && !post)
+	const Bool lonePairAllowed = count == 1 && (beaconAt || std::find(missileDefenses.begin(), missileDefenses.end(), targets[0]) != missileDefenses.end());
+	if (count < 2 && !lonePairAllowed)
 		return FALSE;
 
 	Real distance[maxRaptorPairs];
@@ -943,13 +939,7 @@ Bool AIPlayer::planRaptorVolley(Object **flight, Int ready, Object **aa, Int gun
 	m_volleySize = count;
 	m_volleyEnd = now + UnsignedInt((longest / raptorSpeed + 6.0f) * LOGICFRAMES_PER_SECOND);
 	if (TheGlobalData->m_aiTrace)
-	{
 		printf("GX_VOLLEY %u %d %d\n", now, m_player->getPlayerIndex(), count);
-		printf("GX_VOLLEY_KNOWN %u %d", now, m_player->getPlayerIndex());
-		for (Int g = 0; g < guns; ++g)
-			printf(" %d", int(aa[g]->getID()));
-		printf("\n");
-	}
 	launchDueRaptorPairs();
 	m_wingNext = now + 2 * LOGICFRAMES_PER_SECOND;
 	m_strategy = "Raptor volley";

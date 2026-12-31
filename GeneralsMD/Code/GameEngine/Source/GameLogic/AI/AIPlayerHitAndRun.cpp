@@ -207,7 +207,7 @@ void AIPlayer::doHitAndRun()
 	}
 }
 
-Bool AIPlayer::reloadsOutOfReach(const Object *unit, const AICommandParms &command) const
+Bool AIPlayer::refusesAttackWhileReloading(const Object *unit, const AICommandParms &command) const
 {
 	if (!TheGameLogic->followsAIRules(AI_RULES_BUGGIES_BREAK_OFF) || !isPulledBack(unit->getID()) || !nameHas(unit, "RocketBuggy"))
 		return FALSE;

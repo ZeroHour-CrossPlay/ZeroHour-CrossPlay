@@ -23,20 +23,21 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 #include "MaverickAI.h"
 #include "Common/PlayerTemplate.h"
+#include "GameClient/ControlBar.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameText.h"
 #include "GameClient/InGameUI.h"
 
 using namespace MaverickAI;
 
-namespace
-{
-Bool isBeacon(const Object *o)
+Bool MaverickAI::isBeacon(const Object *o)
 {
 	const Player *owner = o->getControllingPlayer();
 	return owner && owner->getPlayerTemplate() && o->getTemplate()->getName() == owner->getPlayerTemplate()->getBeaconTemplate();
 }
 
+namespace
+{
 struct BeaconPower
 {
 	SpecialPowerType type;
@@ -71,6 +72,30 @@ Bool MaverickAI::isBeaconAttacker(const Object *o, const Player *player, const C
 	    maverickKnowsAbout(o, player->getPlayerIndex()) && !TheGameLogic->isNoRushProtected(o, player);
 }
 
+// A known enemy defense at the beacon, unless jets of our side already fly at it.
+Bool AIPlayer::isBeaconDefense(const Object *o) const
+{
+	if (!o->isKindOf(KINDOF_FS_BASE_DEFENSE) || o->isEffectivelyDead() || m_player->getRelationship(o->getTeam()) != ENEMIES ||
+	    wingDist(*o->getPosition(), m_beaconAt) >= sqr(BEACON_RANGE) || !maverickKnowsAbout(o, m_player->getPlayerIndex()) ||
+	    TheGameLogic->isNoRushProtected(o, m_player))
+		return FALSE;
+	const std::vector<const AIPlayer *> computers = computersOfOurSide();
+	return std::none_of(computers.begin(), computers.end(), [o](const AIPlayer *ai) { return ai->isVolleyTarget(o->getID()); });
+}
+
+std::vector<const AIPlayer *> AIPlayer::computersOfOurSide() const
+{
+	std::vector<const AIPlayer *> computers;
+	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+	{
+		const Player *player = ThePlayerList->getNthPlayer(i);
+		const Bool ours = player == m_player || (player->getDefaultTeam() && m_player->getRelationship(player->getDefaultTeam()) == ALLIES);
+		if (ours && player->getComputerController())
+			computers.push_back(player->getComputerController());
+	}
+	return computers;
+}
+
 // Closer to a building of our side than to one of the enemy's it asks for help, otherwise for the defenses there to go.
 AIPlayer::BeaconCall AIPlayer::readBeacon(const Object *beacon) const
 {
@@ -100,14 +125,14 @@ AIPlayer::BeaconCall AIPlayer::readBeacon(const Object *beacon) const
 	return enemy < sqr(BEACON_RANGE) && TheGameLogic->followsAIRules(AI_RULES_BEACON_GROUND) ? BeaconAttack : BeaconNone;
 }
 
-// Once a second: the newest beacon of a teammate that asks for something. The Raptor wing has 30 seconds to strike marked
-// defenses, then a general's power does it; against attackers both go at once. After 90 seconds it starts over.
+// The Raptor wing has 30 seconds to strike marked defenses, then a general's power does it. After 90 seconds it starts over.
 void AIPlayer::answerBeacon()
 {
 	const UnsignedInt now = TheGameLogic->getFrame();
 	const UnsignedInt second = LOGICFRAMES_PER_SECOND;
 	if (now % second != 0 || !TheGameLogic->followsAIRules(AI_RULES_BEACON_ON_DEFENSE) || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame())
 		return;
+	removeFinishedBeacon();
 	Object *newest = nullptr;
 	BeaconCall call = BeaconNone;
 	for (Object *beacon = TheGameLogic->getFirstObject(); beacon; beacon = beacon->getNextObject())
@@ -139,22 +164,18 @@ void AIPlayer::answerBeacon()
 		return ai->m_beaconID == m_beaconID && ((ai->m_beaconPowerFrame && now < ai->m_beaconPowerFrame + 40 * second) ||
 		    (call == BeaconDefenses && (ai->isWingPocket() || ai->raptorWing()) && ai->m_beaconCall == call && now < ai->m_beaconFrame + 30 * second));
 	};
-	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
-	{
-		const Player *ally = ThePlayerList->getNthPlayer(i);
-		const AIPlayer *ai = ally->getDefaultTeam() && (ally == m_player || m_player->getRelationship(ally->getDefaultTeam()) == ALLIES) ?
-		    ally->getComputerController() : nullptr;
-		if (ai && busy(ai))
+	for (const AIPlayer *ai : computersOfOurSide())
+		if (busy(ai))
 			return;
-	}
 	useBeaconPower();
 }
 
-// Where the ground army goes for a teammate's beacon: the attackers when it calls for help, otherwise the closest enemy building,
-// unless our side's computer players are far too weak for what guards it.
+// The attackers when a beacon calls for help, otherwise the closest enemy building, for three minutes and only with enough force.
 Object *AIPlayer::beaconWaveTarget() const
 {
 	if (m_beaconCall == BeaconNone || !TheGameLogic->followsAIRules(AI_RULES_BEACON_GROUND))
+		return nullptr;
+	if (m_beaconCall != BeaconHelp && m_beaconWaveID == m_beaconID && TheGameLogic->getFrame() > m_beaconWaveFrame + 180 * LOGICFRAMES_PER_SECOND)
 		return nullptr;
 	Object *target = nullptr;
 	Real nearest = 1.0e12f;
@@ -173,14 +194,9 @@ Object *AIPlayer::beaconWaveTarget() const
 	if (!target || m_beaconCall == BeaconHelp)
 		return target;
 	Real force = 0.0f;
-	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
-	{
-		const Player *ally = ThePlayerList->getNthPlayer(i);
-		const AIPlayer *ai = ally->getDefaultTeam() && (ally == m_player || m_player->getRelationship(ally->getDefaultTeam()) == ALLIES) ?
-		    ally->getComputerController() : nullptr;
-		if (ai && ai->isMaverickAI())
+	for (const AIPlayer *ai : computersOfOurSide())
+		if (ai->isMaverickAI())
 			force += ai->readyForce(*target->getPosition());
-	}
 	return force >= 0.6f * attackThreat(target) ? target : nullptr;
 }
 
@@ -198,10 +214,7 @@ Bool AIPlayer::useBeaconPower()
 			if ((o->isKindOf(KINDOF_STRUCTURE) || o->isKindOf(KINDOF_VEHICLE) || o->isKindOf(KINDOF_INFANTRY)) && !o->isAirborneTarget())
 				friends.push_back(o);
 		}
-		else if (help ? isBeaconAttacker(o, m_player, m_beaconAt) :
-		         o->isKindOf(KINDOF_FS_BASE_DEFENSE) && m_player->getRelationship(o->getTeam()) == ENEMIES &&
-		         wingDist(*o->getPosition(), m_beaconAt) < sqr(BEACON_RANGE) && maverickKnowsAbout(o, m_player->getPlayerIndex()) &&
-		         !TheGameLogic->isNoRushProtected(o, m_player) && !isVolleyTarget(o->getID()))
+		else if (help ? isBeaconAttacker(o, m_player, m_beaconAt) : isBeaconDefense(o))
 			targets.push_back(o);
 	}
 	Object *best = nullptr;
@@ -234,14 +247,73 @@ Bool AIPlayer::useBeaconPower()
 			const Coord3D at = *best->getPosition();
 			power->doSpecialPowerAtLocation(&at, INVALID_ANGLE, COMMAND_FIRED_BY_SCRIPT);
 			m_beaconPowerFrame = TheGameLogic->getFrame();
+			// Our side's other powers keep away from there for a while.
+			m_massStrikePos = at;
+			m_massStrikeFrame = m_beaconPowerFrame;
+			m_massStrikeRadius = 150.0f;
 			if (TheGlobalData->m_aiTrace)
 				printf("GX_BEACON_POWER %u %d %d %d %d %s %s\n", m_beaconPowerFrame, m_player->getPlayerIndex(), int(m_beaconID), int(help), most,
 				       best->getTemplate()->getName().str(), power->getSpecialPowerTemplate()->getName().str());
-			sayAtBeacon(choice.label, choice.text);
+			reportAtBeacon(choice.label, choice.text);
 			return TRUE;
 		}
 	}
 	return FALSE;
+}
+
+void AIPlayer::reportAtBeacon(const char *label, const WideChar *text)
+{
+	// Defenses it marked still have to go when our jets are at them and only the buildings are left to attack.
+	const Bool sameJob = m_beaconServedCall == m_beaconCall || (m_beaconServedCall == BeaconDefenses && m_beaconCall == BeaconAttack);
+	if (m_beaconServedID != m_beaconID || !sameJob)
+	{
+		m_beaconServedID = m_beaconID;
+		m_beaconServedCall = m_beaconCall;
+		m_beaconQuietFrame = 0;
+		m_beaconServedTarget = INVALID_ID;
+		Real nearest = sqr(BEACON_RANGE);
+		for (Object *o = TheGameLogic->getFirstObject(); o && m_beaconCall == BeaconAttack; o = o->getNextObject())
+			if (o->isKindOf(KINDOF_STRUCTURE) && !o->isEffectivelyDead() && m_player->getRelationship(o->getTeam()) == ENEMIES &&
+			    maverickKnowsAbout(o, m_player->getPlayerIndex()) && wingDist(*o->getPosition(), m_beaconAt) < nearest)
+			{
+				nearest = wingDist(*o->getPosition(), m_beaconAt);
+				m_beaconServedTarget = o->getID();
+			}
+	}
+	sayAtBeacon(label, text);
+}
+
+// A beacon we answered goes once the marked defenses or building are destroyed, or no attacker was left for 10 seconds.
+void AIPlayer::removeFinishedBeacon()
+{
+	Object *beacon = m_beaconServedID != INVALID_ID ? TheGameLogic->findObjectByID(m_beaconServedID) : nullptr;
+	if (!beacon || beacon->isDestroyed())
+	{
+		m_beaconServedID = INVALID_ID;
+		return;
+	}
+	const UnsignedInt now = TheGameLogic->getFrame();
+	const Coord3D &at = *beacon->getPosition();
+	const Object *target = TheGameLogic->findObjectByID(m_beaconServedTarget);
+	Bool unfinished = m_beaconServedCall == BeaconAttack && target && !target->isEffectivelyDead();
+	for (Object *o = TheGameLogic->getFirstObject(); o && !unfinished; o = o->getNextObject())
+		unfinished = m_beaconServedCall == BeaconHelp ? isBeaconAttacker(o, m_player, at) : m_beaconServedCall == BeaconDefenses &&
+		    o->isKindOf(KINDOF_FS_BASE_DEFENSE) && !o->isEffectivelyDead() && m_player->getRelationship(o->getTeam()) == ENEMIES &&
+		    wingDist(*o->getPosition(), at) < sqr(BEACON_RANGE) && maverickKnowsAbout(o, m_player->getPlayerIndex());
+	if (unfinished)
+	{
+		m_beaconQuietFrame = 0;
+		return;
+	}
+	if (!m_beaconQuietFrame)
+		m_beaconQuietFrame = now;
+	if (m_beaconServedCall == BeaconHelp && now < m_beaconQuietFrame + 10 * LOGICFRAMES_PER_SECOND)
+		return;
+	if (TheGlobalData->m_aiTrace)
+		printf("GX_BEACON_DONE %u %d %d %d\n", now, m_player->getPlayerIndex(), int(m_beaconServedID), int(m_beaconServedCall));
+	TheGameLogic->destroyObject(beacon);
+	TheControlBar->markUIDirty();	// its owner may place another
+	m_beaconServedID = INVALID_ID;
 }
 
 // The answer, as a message and on the beacon unless its owner wrote on it. Only shown on this screen, so it changes nothing in the match.
