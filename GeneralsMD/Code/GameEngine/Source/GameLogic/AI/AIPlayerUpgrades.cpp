@@ -456,8 +456,7 @@ Bool AIPlayer::armyCoversKnownEnemies()
 Bool AIPlayer::keepsIncomeHold(const ThingTemplate *tmpl) const
 {
 	const Bool oilHold = m_captureResearchHold > 0 && tmpl && !tmpl->isKindOf(KINDOF_FS_SUPPLY_CENTER);
-	return (m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stolenPlantHold > 0 || m_tunnelHold > 0 || m_heavyTankHold > 0 || m_styleHold > 0 || oilHold) && tmpl && tmpl != m_winnersHeldBuilding &&
-	    !(m_styleBuilding != KINDOF_INVALID && tmpl->isKindOf(m_styleBuilding)) && !tmpl->isKindOf(KINDOF_FS_SUPPLY_DROPZONE) && !tmpl->isKindOf(KINDOF_FS_BLACK_MARKET) &&
+	return (m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stolenPlantHold > 0 || m_tunnelHold > 0 || m_heavyTankHold > 0 || m_styleHold > 0 || oilHold) && tmpl && tmpl != m_winnersHeldBuilding && !tmpl->isKindOf(KINDOF_FS_SUPPLY_DROPZONE) && !tmpl->isKindOf(KINDOF_FS_BLACK_MARKET) &&
 	    !tmpl->isKindOf(KINDOF_FS_INTERNET_CENTER) && !tmpl->isKindOf(KINDOF_CASH_GENERATOR) && !tmpl->isKindOf(KINDOF_FS_POWER) &&
 	    !(tmpl->isKindOf(KINDOF_FS_BASE_DEFENSE) && defenseBelowShare());	// against computers the defenses come first
 }

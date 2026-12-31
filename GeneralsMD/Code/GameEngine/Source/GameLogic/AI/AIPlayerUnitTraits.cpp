@@ -63,6 +63,61 @@ Bool MaverickAI::maverickIsBound(Object *unit)
 			return slaved->getSlaverID() != INVALID_ID;
 	return FALSE;
 }
+// A base defense whose soldiers carry the anti-air missiles. A Fire Base spawns its gun too, but shoots itself.
+Bool MaverickAI::isStingerSite(const Object *o)
+{
+	return o->isKindOf(KINDOF_FS_BASE_DEFENSE) && o->isKindOf(KINDOF_SPAWNS_ARE_THE_WEAPONS) && !o->isKindOf(KINDOF_CAN_ATTACK);
+}
+// Its howitzer only reaches ground units.
+Bool MaverickAI::isFireBase(const Object *o)
+{
+	return o->isKindOf(KINDOF_FS_BASE_DEFENSE) && o->getTemplate()->getName().endsWith("FireBase");
+}
+// Any finished defense but an empty Bunker.
+Bool MaverickAI::isMannedDefense(const Object *o)
+{
+	const ContainModuleInterface *contain = o->getContain();
+	return o->isKindOf(KINDOF_FS_BASE_DEFENSE) && wingFinished(o) &&
+	    (o->isKindOf(KINDOF_CAN_ATTACK) || isStingerSite(o) || !contain || !contain->isGarrisonable() || contain->getContainCount() > 0);
+}
+// A Humvee, Battle Bus or Listening Outpost: its dummy anti-air weapon only lets the passengers aim at aircraft.
+Bool MaverickAI::isFiringTransport(const Object *o)
+{
+	return o->isKindOf(KINDOF_VEHICLE) && !o->isKindOf(KINDOF_AIRCRAFT) && !isHeavyTank(o->getTemplate()) && o->getContain() &&
+	    o->getContain()->isPassengerAllowedToFire();
+}
+// Passengers count once one of them has shot in the last minute, so that we know of them.
+Int MaverickAI::priceWithPassengers(const Object *o, const Player *player)
+{
+	const Int price = o->getTemplate()->calcCostToBuild(player);
+	const ContainedItemsList *passengers = isFiringTransport(o) ? o->getContain()->getContainedItemsList() : nullptr;
+	if (!passengers)
+		return price;
+	Int inside = 0;
+	Bool shot = FALSE;
+	for (const Object *passenger : *passengers)
+	{
+		const UnsignedInt last = passenger->getLastShotFiredFrame();
+		shot = shot || (last && TheGameLogic->getFrame() < last + 60 * LOGICFRAMES_PER_SECOND);
+		inside += passenger->getTemplate()->calcCostToBuild(player);
+	}
+	return shot ? price + inside : price;
+}
+Real MaverickAI::stingerSiteRange(const Object *o)
+{
+	SpawnBehaviorInterface *spawn = o->getSpawnBehaviorInterface();
+	const Object *soldier = spawn ? spawn->getClosestSlave(o->getPosition()) : nullptr;
+	return soldier ? maverickTemplateMaxWeaponRange(soldier->getTemplate()) : 0.0f;
+}
+Bool MaverickAI::isHeavyTank(const ThingTemplate *tmpl)
+{
+	return tmpl->getName().endsWith("TankOverlord") || tmpl->getName().endsWith("TankEmperor");
+}
+// Its template lists the Gattling Cannon it can buy, so it looks like anti-air.
+Bool MaverickAI::isHeavyTankWithoutGattling(const Object *o)
+{
+	return isHeavyTank(o->getTemplate()) && !o->testWeaponSetFlag(WEAPONSET_PLAYER_UPGRADE);
+}
 // A unit of the field army whose only job is shooting at aircraft: no dozers, drones or a Stinger Site's soldiers.
 Bool MaverickAI::maverickIsMobileAA(Object *unit)
 {

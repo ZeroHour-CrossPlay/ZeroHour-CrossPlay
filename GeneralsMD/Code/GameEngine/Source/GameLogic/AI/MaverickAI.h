@@ -172,6 +172,14 @@ Real wingLaserRange(const ThingTemplate *type);
 Bool wingLaserCovered(const Object *target, const Player *player);
 constexpr Real BEACON_RANGE = 450.0f;	// what a teammate's beacon marks around it
 Bool isBeacon(const Object *o);
+Bool isStingerSite(const Object *o);
+Bool isFireBase(const Object *o);
+Bool isMannedDefense(const Object *o);
+Bool isFiringTransport(const Object *o);
+Int priceWithPassengers(const Object *o, const Player *player);
+Real stingerSiteRange(const Object *o);
+Bool isHeavyTank(const ThingTemplate *tmpl);
+Bool isHeavyTankWithoutGattling(const Object *o);
 Bool isBeaconAttacker(const Object *o, const Player *player, const Coord3D &at);
 Object *wingPartialTarget(Object *jet, Player *player, Object *const *guns, Int gunCount, Bool routes);
 Int wingJetsFor( Object *jet, const Object *target, Int fewest, Real share );

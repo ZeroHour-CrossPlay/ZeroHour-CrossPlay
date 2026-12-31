@@ -46,8 +46,8 @@ Bool AIPlayer::wingEmergency()
 			continue;
 		}
 		if (relation != ENEMIES || !maverickKnowsAbout(o, m_player->getPlayerIndex()) || TheGameLogic->isNoRushProtected(o, m_player)) continue;
-		if (o->isKindOf(KINDOF_CAN_ATTACK) && !o->isKindOf(KINDOF_AIRCRAFT) && maverickTemplateCanAttackAir(o->getTemplate()) &&
-		    !(m_player->getSide() == "AmericaAirForceGeneral" && maverickTemplateMissileAA(o->getTemplate()))) guns.push_back(o);
+		if (o->isKindOf(KINDOF_CAN_ATTACK) && !o->isKindOf(KINDOF_AIRCRAFT) &&
+		    (m_player->getSide() == "AmericaAirForceGeneral" ? endangersKingRaptors(o) : maverickTemplateCanAttackAir(o->getTemplate()))) guns.push_back(o);
 		if (isSneakAttackTunnel(o) && o->getContain()) exits.push_back(o);
 	}
 	Real nearestExit = sqr(1000.0f);
@@ -177,11 +177,14 @@ void AIPlayer::wingSorties()
 	Int raidCount = 0;
 	Int ready = 0, fighters = 0, stealth = 0, fields = 0, guns = 0, orphaned = 0;
 	Bool gla = FALSE, stealthGla = FALSE;
-	std::vector<Object *> missileDefenses;	// their missiles cannot hurt King Raptors
+	std::vector<Object *> missileDefenses;	// their missiles cannot hurt King Raptors; Fire Bases too
 	// GeneralsX @tweak ClaudeCode 20/12/2026 Janis: the King Raptors' laser shoots down missiles, so the Air Force
 	// General's wing only avoids guns that fire bullets or lasers.
 	const Bool laserJets = TheGameLogic->followsAIRules(AI_RULES_FIELD_FIXES) && m_player->getSide() == "AmericaAirForceGeneral";
 	const Bool strikesMissileDefenses = laserJets && TheGameLogic->followsAIRules(AI_RULES_RAPTORS_VS_PATRIOTS) && !wingBaseAttacked();
+	const Bool stingerSites = TheGameLogic->followsAIRules(AI_RULES_STRIKE_STINGER_SITES);
+	const Bool fireBases = TheGameLogic->followsAIRules(AI_RULES_STRIKE_ALL_DEFENSES);
+	const Bool backsGround = laserJets && TheGameLogic->followsAIRules(AI_RULES_RAPTORS_BACK_GROUND_FIGHT);
 	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
 	{
 		if (o->isEffectivelyDead() || o->isContained() || o->isKindOf(KINDOF_PROJECTILE))
@@ -198,9 +201,10 @@ void AIPlayer::wingSorties()
 				    strstr(o->getTemplate()->getName().str(), "SneakAttack"))
 					m_tunnelUseSeen = now;
 				if (guns < 64 && !o->isKindOf(KINDOF_AIRCRAFT) && o->isKindOf(KINDOF_CAN_ATTACK) &&
-				    maverickTemplateCanAttackAir(o->getTemplate()) && !(laserJets && maverickTemplateMissileAA(o->getTemplate())))
+				    (laserJets ? endangersKingRaptors(o) : maverickTemplateCanAttackAir(o->getTemplate())))
 					aa[guns++] = o;
-				else if (strikesMissileDefenses && o->isKindOf(KINDOF_FS_BASE_DEFENSE) && wingFinished(o) && maverickTemplateMissileAA(o->getTemplate()) &&
+				else if (strikesMissileDefenses && o->isKindOf(KINDOF_FS_BASE_DEFENSE) && wingFinished(o) &&
+				         (maverickTemplateMissileAA(o->getTemplate()) || (stingerSites && isStingerSite(o)) || (fireBases && isFireBase(o))) &&
 				         !wingLaserCovered(o, m_player))
 					missileDefenses.push_back(o);
 			}
@@ -421,14 +425,21 @@ void AIPlayer::wingSorties()
 			ai->aiMoveToPosition(&m_wingPocket, CMD_FROM_AI);
 			continue;
 		}
+		const Bool armyStrike = backsGround && isArmyStrikeTarget(field);
+		Int threats = 0;
 		for (Int j = 0; j < guns; ++j)
 		{
 			const Coord3D &gun = *aa[j]->getPosition();
+			if (backsGround && (shootsAtOurGroundUnits(aa[j]) || (armyStrike && toleratesAntiAir(aa[j]->getID()))))
+				continue;
 			if (formation && (aa[j] == field || isVolleyTarget(aa[j]->getID()) ||
 			                  !wingRouteUnsafe(*jet->getPosition(), *field->getPosition(), gun, routes)))
 				continue;
 			if (!formation && wingDist(gun, *field->getPosition()) > sqr(510.0f) &&
 			    wingDist(gun, *jet->getPosition()) > sqr(390.0f))
+				continue;
+			// A strike on an army goes on while there are four jets for every gun.
+			if (armyStrike && 4 * ++threats <= m_bigStrikeJets)
 				continue;
 			if (TheGlobalData->m_aiTrace)
 				printf("GX_ABORT %u %d %d %d %d\n", now, m_player->getPlayerIndex(), int(jet->getID()), int(field->getID()), int(aa[j]->getID()));
@@ -608,6 +619,8 @@ void AIPlayer::wingSorties()
 			return;
 		}
 	}
+	if (backsGround && volleys && support && strikeEnemyArmy(flight, ready, fighters, aa, guns, missions, missionCount))
+		return;
 	if (volleys && support && planRaptorVolley(flight, ready, aa, guns, missions, missionCount, missileDefenses, nullptr, fighters))
 		return;
 

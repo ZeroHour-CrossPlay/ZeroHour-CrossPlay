@@ -686,7 +686,11 @@ void AIPlayer::launchDueRaptorPairs()
 		}
 	}
 	if (m_volleySize && now >= m_volleyEnd)
+	{
 		m_volleySize = 0;
+		m_bigStrikeJets = 0;
+		m_toleratedAntiAir.clear();
+	}
 }
 
 // The groups of air defenses worth most that the wing destroys whole, one target per pair. Only the first guns can hurt the jets.
@@ -711,7 +715,7 @@ Int AIPlayer::pickDefenseGroups(const std::vector<Object *> &guns, const std::ve
 	{
 		const Object *o = allGuns && !beaconAt && s.id != INVALID_ID && TheGameLogic->getFrame() < s.seen + 60 * LOGICFRAMES_PER_SECOND ?
 		    TheGameLogic->findObjectByID(s.id) : nullptr;
-		if (o && !(s.kinds & SEEN_AIRCRAFT) && maverickTemplateCanAttackAir(o->getTemplate()) && !maverickTemplateMissileAA(o->getTemplate()) &&
+		if (o && !(s.kinds & SEEN_AIRCRAFT) && endangersKingRaptors(o) &&
 		    std::find(guns.begin(), guns.end(), o) == guns.end())
 			hidden.emplace_back(s.pos, maverickTemplateMaxWeaponRange(o->getTemplate()));
 	}
@@ -780,7 +784,7 @@ Int AIPlayer::pickDefenseGroups(const std::vector<Object *> &guns, const std::ve
 		struck = best;
 	}
 	if (TheGlobalData->m_aiTrace && used)
-		printf("GX_SPOT %u %d struck %d %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), used, available);
+		printf("GX_DEFENSE_GROUPS %u %d struck %d %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), used, available);
 	return used;
 }
 
@@ -809,7 +813,6 @@ Bool AIPlayer::gatherForDefenseGroup(Int pairs, Int wing)
 Bool AIPlayer::planRaptorVolley(Object **flight, Int ready, Object **aa, Int guns, const ObjectID *missions, Int missionCount,
                                 const std::vector<Object *> &missileDefenses, const Coord3D *beaconAt, Int wing)
 {
-	constexpr Real raptorSpeed = 175.0f;
 	constexpr Int fullGunList = 64;
 	if (m_volleySize || guns >= fullGunList)
 		return FALSE;
@@ -911,23 +914,36 @@ Bool AIPlayer::planRaptorVolley(Object **flight, Int ready, Object **aa, Int gun
 	if (count < 2 && !lonePairAllowed)
 		return FALSE;
 
+	Int jetsFor[maxRaptorPairs];
+	std::fill(jetsFor, jetsFor + count, 2);
+	launchVolley(jets, assembled, targets, jetsFor, count);
+	m_strategy = "Raptor volley";
+	return TRUE;
+}
+
+// The closest jets for each target, one or two of them, timed to arrive together.
+void AIPlayer::launchVolley(Object **jets, Int assembled, Object *const *targets, const Int *jetsFor, Int count)
+{
+	constexpr Real raptorSpeed = 175.0f;
 	Real distance[maxRaptorPairs];
 	Real longest = 0;
+	Int taken = 0;
 	for (Int t = 0; t < count; ++t)
 	{
 		RaptorPair &pair = m_volley[t];
+		pair.jet[1] = INVALID_ID;
 		pair.target = targets[t]->getID();
 		distance[t] = 0;
-		for (Int k = 0; k < 2; ++k)
+		for (Int k = 0; k < jetsFor[t]; ++k, ++taken)
 		{
-			Int pick = t * 2 + k;
+			Int pick = taken;
 			for (Int j = pick + 1; j < assembled; ++j)
 				if (wingDist(*jets[j]->getPosition(), *targets[t]->getPosition()) <
 				    wingDist(*jets[pick]->getPosition(), *targets[t]->getPosition()))
 					pick = j;
 			Object *jet = jets[pick];
-			jets[pick] = jets[t * 2 + k];
-			jets[t * 2 + k] = jet;
+			jets[pick] = jets[taken];
+			jets[taken] = jet;
 			pair.jet[k] = jet->getID();
 			distance[t] = max(distance[t], WWMath::Sqrtf(wingDist(*jet->getPosition(), *targets[t]->getPosition())));
 		}
@@ -942,8 +958,6 @@ Bool AIPlayer::planRaptorVolley(Object **flight, Int ready, Object **aa, Int gun
 		printf("GX_VOLLEY %u %d %d\n", now, m_player->getPlayerIndex(), count);
 	launchDueRaptorPairs();
 	m_wingNext = now + 2 * LOGICFRAMES_PER_SECOND;
-	m_strategy = "Raptor volley";
-	return TRUE;
 }
 
 // Scan a hidden tunnel entrance and send the flight back at it once it shows.
@@ -986,8 +1000,8 @@ void AIPlayer::followBunkerBusterSurvivors(ObjectID target, ObjectID launcher, c
 	std::vector<Object *> guns;
 	for (Object *gun = TheGameLogic->getFirstObject(); gun; gun = gun->getNextObject())
 		if (wingFinished(gun) && m_player->getRelationship(gun->getTeam()) == ENEMIES &&
-		    !gun->isKindOf(KINDOF_AIRCRAFT) && maverickKnowsAbout(gun, me) && maverickTemplateCanAttackAir(gun->getTemplate()) &&
-		    !(m_player->getSide() == "AmericaAirForceGeneral" && maverickTemplateMissileAA(gun->getTemplate())))
+		    !gun->isKindOf(KINDOF_AIRCRAFT) && maverickKnowsAbout(gun, me) &&
+		    (m_player->getSide() == "AmericaAirForceGeneral" ? endangersKingRaptors(gun) : maverickTemplateCanAttackAir(gun->getTemplate())))
 			guns.push_back(gun);
 	for (Object *jet = TheGameLogic->getFirstObject(); jet; jet = jet->getNextObject())
 	{
@@ -1169,8 +1183,7 @@ Bool AIPlayer::followStagedTunnelStrike()
 			if (o != target && wingFinished(o) && !o->isKindOf(KINDOF_AIRCRAFT) &&
 			    m_player->getRelationship(o->getTeam()) == ENEMIES &&
 			    maverickKnowsAbout(o, m_player->getPlayerIndex()) &&
-			    maverickTemplateCanAttackAir(o->getTemplate()) &&
-			    !(m_player->getSide() == "AmericaAirForceGeneral" && maverickTemplateMissileAA(o->getTemplate())) &&
+			    (m_player->getSide() == "AmericaAirForceGeneral" ? endangersKingRaptors(o) : maverickTemplateCanAttackAir(o->getTemplate())) &&
 			    wingRouteUnsafe(m_busterStage, *target->getPosition(), *o->getPosition(), TRUE))
 				{ cancel("new-aa"); return TRUE; }
 		if (lead->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, target, CMD_FROM_AI) < ATTACKRESULT_POSSIBLE_AFTER_MOVING)

@@ -644,6 +644,15 @@ protected:
 	                      const std::vector<Object *> &missileDefenses, const Coord3D *beaconAt, Int wing);
 	Int pickDefenseGroups(const std::vector<Object *> &guns, const std::vector<Int> &pairs, Int harmfulCount, const Coord3D *beaconAt, Int available,
 	                    Object **targets, Int *fewestPairs) const;
+	void launchVolley(Object **jets, Int assembled, Object *const *targets, const Int *jetsFor, Int count);
+	Bool strikeEnemyArmy(Object **flight, Int ready, Int wing, Object *const *aa, Int guns, const ObjectID *missions, Int missionCount);
+	Bool shootsAtOurGroundUnits(const Object *gun) const;
+	Bool isArmyStrikeTarget(const Object *target) const;
+	Bool toleratesAntiAir(ObjectID gun) const;
+	Bool endangersKingRaptors(const Object *o) const;
+	Int m_bigStrikeJets = 0;	///< not saved, like the rest: jets of the strike on an enemy army under way
+	std::vector<ObjectID> m_toleratedAntiAir;	///< idle anti-air that strike leaves alone
+	UnsignedInt m_bigStrikeGatherFrame = 0;	///< since when the wing gathers for the next one; 0 = it does not
 	Bool wingBaseAttacked() const;
 	Bool gatherForDefenseGroup(Int pairs, Int wing);
 	UnsignedInt m_gatherFrame = 0;	///< not saved: since when the Raptors gather for a group of air defenses
@@ -658,11 +667,13 @@ protected:
 	void reportAtBeacon(const char *label, const WideChar *text);
 	void sayAtBeacon(const char *label, const WideChar *text);
 	void removeFinishedBeacon();
-	ObjectID m_beaconServedID = INVALID_ID;	///< not saved: the beacon we answered last
-	BeaconCall m_beaconServedCall = BeaconNone;
-	ObjectID m_beaconServedTarget = INVALID_ID;	///< the building it marks, when it asks for an attack
-	UnsignedInt m_beaconQuietFrame = 0;	///< since when no attacker is left there; 0 = there are some
-	UnsignedInt m_beaconWaveFrame = 0;	///< not saved: our first ground wave to m_beaconWaveID
+	Bool isKnownDefenseAt(const Object *o, const Coord3D &at) const;
+	Object *closestBuildingAtBeacon() const;
+	ObjectID m_answeredBeaconID = INVALID_ID;	///< not saved: the beacon we answered last
+	BeaconCall m_answeredCall = BeaconNone;
+	std::vector<ObjectID> m_answeredTargets;	///< the defenses or the building it marks
+	UnsignedInt m_noAttackersSince = 0;	///< at a beacon that calls for help; 0 = there are some
+	UnsignedInt m_beaconWaveFrame = 0;	///< not saved: our first ground wave that attacks at m_beaconWaveID; 0 = none yet
 	BeaconCall m_beaconCall = BeaconNone;	///< not saved, like the rest: what a teammate's beacon asks for
 	ObjectID m_beaconID = INVALID_ID;
 	Coord3D m_beaconAt = { 0.0f, 0.0f, 0.0f };
@@ -714,15 +725,16 @@ protected:
 	Bool holdDefenseForFactory(const ThingTemplate *plan) const;
 	Bool playsOnlineArmy() const;
 	Int armyStyle() const;
+	Bool facesHuman() const;
+	Int drawForMatch(UnsignedInt topic, Int choices) const;
+	Bool makesBigStrikes() const;
 	Bool isStyleMainUnit(const ThingTemplate *unit) const;
 	Bool wantsStyleUpgrade(const UpgradeTemplate *upgrade) const;
 	const char *styleScience() const;
 	Bool needsSalvageForGun(const Object *unit) const;
 	void followArmyStyle();
 	Int m_styleHold = 0;	///< not saved: price of the next building or main unit of the army style
-	KindOfType m_styleBuilding = KINDOF_INVALID;	///< the building it is kept for, if any
-	KindOfType m_styleBuildingLast = KINDOF_INVALID;
-	UnsignedInt m_styleBuildingSince = 0;	///< since when we want m_styleBuildingLast
+	Int m_styleSavedSeconds[3] = {};	///< how long we saved for its Airfield, tech building and Black Market
 	const ThingTemplate *m_styleMainUnit = nullptr;	///< the style unit that gets the next free factory
 	UnsignedInt m_auroraWaitFrame = 0;	///< not saved: since when Auroras wait for the rest of their group
 	Coord3D m_invisibleShotFrom = { 0.0f, 0.0f, 0.0f };	///< not saved: where an invisible enemy last shot from

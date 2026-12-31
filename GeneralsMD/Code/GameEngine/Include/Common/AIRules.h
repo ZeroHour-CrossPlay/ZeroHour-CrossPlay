@@ -539,7 +539,7 @@ enum AIRules
 	AI_RULES_SCAN_INVISIBLE_ATTACKERS,
 	// @bugfix TigerWare 31/12/2026 A Rocket Buggy that pulls back to reload does so: its move became an attack-move, or other orders sent it back.
 	AI_RULES_BUGGIES_BREAK_OFF,
-	// @feature TigerWare 31/12/2026 A unit told to pull back drops its target first: the move used to drive at the target. The Rush AI too.
+	// @feature TigerWare 31/12/2026 A unit told to pull back drops its target first: the move used to drive at the target.
 	AI_RULES_RETREATS_DROP_TARGET,
 	// @feature TigerWare 31/12/2026 Humvees keep their distance driving forwards, sideways or away, no longer in reverse.
 	AI_RULES_HUMVEES_DRIVE_FORWARD,
@@ -551,7 +551,7 @@ enum AIRules
 	AI_RULES_SAFE_FLIGHT_HOME,
 	// @feature TigerWare 31/12/2026 The Air Force General's Raptor wing destroys defenses that fire missiles, which its lasers shoot down.
 	AI_RULES_RAPTORS_VS_PATRIOTS,
-	// @feature TigerWare 31/12/2026 A teammate's beacon brings the Raptor wing or a general's power against the defenses or attackers there, and goes when they are gone.
+	// @feature TigerWare 31/12/2026 The Raptor wing or a general's power answers a teammate's beacon, which goes when the job is done.
 	AI_RULES_BEACON_ON_DEFENSE,
 	// @feature TigerWare 31/12/2026 The ground army answers a teammate's beacon too: an attack wave there, or help against the attackers.
 	AI_RULES_BEACON_GROUND,
@@ -559,5 +559,15 @@ enum AIRules
 	AI_RULES_RAPTORS_COUNT_ALL_GUNS,
 	// @feature TigerWare 31/12/2026 The Raptor wing gathers up to 20 seconds for a group of air defenses it has enough jets for.
 	AI_RULES_RAPTORS_GATHER,
-	AI_RULES_CURRENT = AI_RULES_RAPTORS_GATHER
+	// @feature TigerWare 31/12/2026 Aurora groups and the Air Force General's Raptors destroy Stinger Sites too, whose soldiers carry the weapon.
+	AI_RULES_STRIKE_STINGER_SITES,
+	// @feature TigerWare 31/12/2026 Where our side's ground forces fight, the Raptor wing takes the tanks and idle anti-air, and leaves them the busy anti-air.
+	AI_RULES_RAPTORS_BACK_GROUND_FIGHT,
+	// @feature TigerWare 31/12/2026 The Raptor wing gathers for one big strike on the enemy army worth most, also where no ground forces fight.
+	// Against people it stays with several small strikes in one match of three.
+	AI_RULES_RAPTORS_BIG_STRIKES,
+	// @feature TigerWare 31/12/2026 Where our side's ground forces fight, Raptors and Auroras strike every defense, and Fire Bases anywhere. Transports with
+	// passengers that shoot are no anti-air to the Raptor wing but targets, worth as much as vehicle and passengers.
+	AI_RULES_STRIKE_ALL_DEFENSES,
+	AI_RULES_CURRENT = AI_RULES_STRIKE_ALL_DEFENSES
 };

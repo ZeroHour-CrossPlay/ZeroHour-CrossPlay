@@ -941,6 +941,8 @@ void AIPlayer::doTactics()
 				if( beaconTarget )
 				{
 					if (m_beaconWaveID != m_beaconID)
+						m_beaconWaveFrame = 0;
+					if (!m_beaconWaveFrame && m_beaconCall != BeaconHelp)
 						m_beaconWaveFrame = now;
 					m_beaconWaveID = m_beaconID;
 					if (TheGlobalData->m_aiTrace)

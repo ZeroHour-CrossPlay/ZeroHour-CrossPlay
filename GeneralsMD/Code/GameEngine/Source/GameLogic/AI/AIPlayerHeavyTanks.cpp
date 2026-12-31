@@ -26,14 +26,6 @@
 
 using namespace MaverickAI;
 
-namespace
-{
-Bool isHeavyTank(const ThingTemplate *tmpl)
-{
-	return tmpl->getName().endsWith("TankOverlord") || tmpl->getName().endsWith("TankEmperor");
-}
-}
-
 // Cheaper units took every dollar before the price of one was together: top players put 15-32% into these tanks, we 1-2%.
 void AIPlayer::saveForHeavyTank()
 {
