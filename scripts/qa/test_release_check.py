@@ -1,6 +1,6 @@
 import unittest
 
-from release_check import first_difference, lan_problem, newest_per_version, trace, with_start_spot
+from release_check import first_difference, lan_problem, newest_per_version, playback_problem, trace, with_start_spot
 
 
 class ReleaseCheckTest(unittest.TestCase):
@@ -26,6 +26,12 @@ class ReleaseCheckTest(unittest.TestCase):
         self.assertIn("frame 60", lan_problem(host, host.replace("BB", "BC").replace("CC", "CD"), [0, 0]))
         self.assertIn("no frame", lan_problem(host, "", [0, 0]))
         self.assertIn("exit codes", lan_problem(host, host, [0, 1]))
+
+    def test_playing_back_commands_must_not_stop(self):
+        verified = "[GeneralsX] REPLAY_CRC_VERIFIED comparisons=9\n"
+        self.assertIsNone(playback_problem(verified, 0))
+        self.assertIn("STOPPED", playback_problem("[AIRecord] STOPPED frame=5\n" + verified, 0))
+        self.assertIn("exit code 1", playback_problem("", 1))
 
 
 if __name__ == "__main__":

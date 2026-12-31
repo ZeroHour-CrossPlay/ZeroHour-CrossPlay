@@ -168,7 +168,7 @@ public:
 public: // AIPlayer interface, may be overridden by AISkirmishPlayer.  jba.
 
 	virtual void update();											///< simulates the behavior of a player
-	void think() { m_thinking = TRUE; update(); m_thinking = FALSE; }
+	void think();	///< update(), or what it did in the replay
 	Bool isThinking() const { return m_thinking; }	///< orders given now come from the computer player
 
 	virtual void newMap();											///< New map loaded call.
@@ -203,6 +203,7 @@ public:
 	GameDifficulty getAIDifficulty() const;
 	void setAIDifficulty(GameDifficulty difficulty) {m_difficulty = difficulty;}
 	const char *getStrategy() const { return m_strategy; }
+	void showStrategy(const char *strategy) { m_strategy = strategy; }	///< of the replay
 	Bool holdsSneakAttack() const { return m_sneakLoading; }
 	Bool reservesSatellite(UnsignedInt frame) const { return (isWingPocket() || raptorWing()) && (frame < m_wingReserveUntil || frame < m_wingScanUntil); }
 	Bool isWingPocket() const { return m_wingRole == WingPocket; }

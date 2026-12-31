@@ -192,7 +192,10 @@ void AIPlayer::handleGarrisons()
 			    o->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, garrison, CMD_FROM_AI) < ATTACKRESULT_POSSIBLE_AFTER_MOVING)
 				continue;
 			if (slot > PRIMARY_WEAPON)
-				o->setWeaponLock((WeaponSlotType)slot, LOCKED_TEMPORARILY);
+				{
+					AIRecord::Act act(AIRecord::DID_WEAPON_LOCK, o, (WeaponSlotType)slot, LOCKED_TEMPORARILY);
+					o->setWeaponLock((WeaponSlotType)slot, LOCKED_TEMPORARILY);
+				}
 			ai->aiAttackObject(garrison, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
 			++clearing[nearest];
 			if (TheGlobalData->m_aiTrace)

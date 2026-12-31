@@ -278,7 +278,7 @@ void AIPlayer::commandTeams(const TacticsScan &scan)
 							}
 							if (TheActionManager->canCaptureBuilding(unit, victim, CMD_FROM_AI))
 							{
-								unit->findSpecialPowerModuleInterface(SPECIAL_INFANTRY_CAPTURE_BUILDING)->doSpecialPowerAtObject(victim, 0);
+								AIRecord::specialPowerAtObject(unit->findSpecialPowerModuleInterface(SPECIAL_INFANTRY_CAPTURE_BUILDING), victim, 0);
 								if (TheGlobalData->m_aiTrace)
 									printf("GX_RECAPTURE %u %d %d %d %s %d %s\n", now, me, int(unit->getID()), int(victim->getID()),
 									       victim->getTemplate()->getName().str(), victim->getControllingPlayer() ? victim->getControllingPlayer()->getPlayerIndex() : -1,

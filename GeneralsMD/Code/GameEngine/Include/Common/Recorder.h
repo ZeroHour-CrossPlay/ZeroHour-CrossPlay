@@ -28,6 +28,8 @@
 #include "Common/MessageStream.h"
 #include "GameNetwork/GameInfo.h"
 
+#include <vector>
+
 // TheSuperHackers @build fighter19 11/02/2026 Use time_compat.h for SYSTEMTIME on Linux
 #ifdef _WIN32
 	#include <windows.h>
@@ -209,9 +211,13 @@ public:
 	void setMatchLabel(const GameInfo &game);
 	void setArchiveEnabled(Bool enable) { m_archiveReplays = enable; } ///< Enable or disable replay archiving.
 	void stopRecording();															///< Stop recording and close m_file.
+	Bool saveWithComputerCommands();										///< After playing back an old replay with -addComputerCommands: saves a copy that contains them.
 protected:
 	void startRecording(GameDifficulty diff, GameMode originalGameMode, Int rankPoints, Int maxFPS);					///< Start recording to m_file.
 	void writeToFile(GameMessage *msg);								///< Write this GameMessage to m_file.
+	void writeComputerCommands();
+	void readComputerCommands();
+	void skipComputerCommands();
 	void archiveReplay(AsciiString fileName);					///< Move the specified replay file to the archive directory.
 
 	void logGameStart(AsciiString options);
@@ -246,6 +252,10 @@ protected:
 
 	ReplayGameInfo m_gameInfo;
 	Int m_replayAIRules = AI_RULES_RETAIL;
+	UnsignedInt m_computerCommandsFrame = 0;	///< when they were last written
+	std::vector<UnsignedByte> m_computerCommands;	///< recorded with -addComputerCommands
+	size_t m_recordsEnd = 0;	///< of the last complete record of the replay
+	UnsignedInt m_lastRecordFrame = 0;
 	AsciiString m_matchLabel;
 	Bool m_autoName = TRUE;
 	Bool m_wasDesync;

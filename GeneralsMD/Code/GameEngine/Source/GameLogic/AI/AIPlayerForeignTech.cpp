@@ -169,7 +169,7 @@ void AIPlayer::manEmptyVehicles()
 				}
 			if (ambush)
 			{
-				ambush->doSpecialPowerAtLocation(v->getPosition(), INVALID_ANGLE, CMD_FROM_AI);
+				AIRecord::specialPowerAtLocation(ambush, v->getPosition(), INVALID_ANGLE, CMD_FROM_AI);
 				if (TheGlobalData->m_aiTrace)
 					printf("GX_DOZER_AMBUSH %u %d %d %s\n", now, me, int(v->getID()), v->getTemplate()->getName().str());
 				continue;
@@ -359,7 +359,10 @@ void AIPlayer::doForeignTech()
 				// GeneralsX @feature ClaudeCode 22/12/2026 Janis: the foreign Dozer does not drive to its site; a worker of
 				// ours finishes it, and the Dozer is free for the next one. Without a worker of our own it builds itself.
 				if (homeSites && ownWorkers)
+				{
+					AIRecord::Act act(AIRecord::DID_CANCEL_TASK, o, DOZER_TASK_BUILD);
 					dozer->cancelTask(DOZER_TASK_BUILD);
+				}
 				if (TheGlobalData->m_aiTrace)
 					printf("GX_FOREIGN_BUILD %u %d %d %s\n", now, me, int(o->getID()), best->getName().str());
 				m_strategy = "Foreign tech";
@@ -515,7 +518,10 @@ Bool AIPlayer::layHomeSites(Object *dozer)
 			       site->getName().str(), m_player->getMoney()->countMoney());
 	}
 	if (placed)
+	{
+		AIRecord::Act act(AIRecord::DID_CANCEL_TASK, dozer, DOZER_TASK_BUILD);
 		dz->cancelTask(DOZER_TASK_BUILD);
+	}
 	return placed;
 }
 

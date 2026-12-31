@@ -29,6 +29,8 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "GameLogic/AIRecord.h"
+
 #define DEFINE_LOCOMOTORSET_NAMES					// for TheLocomotorSetNames[]
 #define DEFINE_AUTOACQUIRE_NAMES
 
@@ -2576,6 +2578,7 @@ Real AIUpdateInterface::getLocomotorDistanceToGoal()
  */
 void AIUpdateInterface::joinTeam()
 {
+	AIRecord::Act act(AIRecord::DID_JOIN_TEAM, getObject());
 	// the dead don't listen very well
 	if (isAiInDeadState())
 		return;
@@ -2757,7 +2760,7 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 		}
 	if (Player *owner = getObject()->getControllingPlayer())
 		if (AIPlayer *computer = owner->getComputerController())
-			computer->endPullBack(getObject()->getID(), *parms);
+			AIRecord::think(AIRecord::THINK_END_PULL_BACK, [&] { computer->endPullBack(getObject()->getID(), *parms); });
 #ifdef _WIN32
 	if (TheGlobalData->m_aiTrace && parms->m_cmdSource != CMD_FROM_PLAYER && getObject()->getControllingPlayer() &&
 	    getObject()->getControllingPlayer()->getPlayerType() == PLAYER_COMPUTER)
@@ -4809,7 +4812,7 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 	if (TheGameLogic->followsAIRules(AI_RULES_DEMO_HOLD_FIRE))
 		if (const Player *p=obj->getControllingPlayer())
 			if (const AIPlayer *controller=p->getComputerController())
-				if (controller->holdsDemoRaidFire(obj->getID())) return nullptr;
+				if (AIRecord::think(AIRecord::THINK_HOLDS_FIRE, [&] { return controller->holdsDemoRaidFire(obj->getID()); })) return nullptr;
 
 	// if we're dead, we can't attack
 	if (obj->isEffectivelyDead())

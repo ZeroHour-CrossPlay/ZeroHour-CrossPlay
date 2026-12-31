@@ -26,6 +26,8 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "GameLogic/AIRecord.h"
+
 #define DEFINE_LOCOMOTORSET_NAMES
 
 #include "Common/ActionManager.h"
@@ -374,8 +376,9 @@ public:
 		// parking search runs. Low fuel damage still applies normally.
 		const Player *owner = jet->getControllingPlayer();
 		const AIPlayer *controller = owner ? owner->getComputerController() : nullptr;
-		Coord3D hold;
-		if (controller && controller->isWingPocket() && controller->getBaseCenter(&hold))
+		Coord3D hold = { 0.0f, 0.0f, 0.0f };
+		if (controller && AIRecord::thinkOfPlace(AIRecord::THINK_WING_POCKET, &hold,
+			[&] { return controller->isWingPocket() && controller->getBaseCenter(&hold); }))
 		{
 			const UnsignedInt phase = TheGameLogic->getFrame() / (3u * LOGICFRAMES_PER_SECOND);
 			hold.x += (phase % 2) ? 195.0f : -195.0f;

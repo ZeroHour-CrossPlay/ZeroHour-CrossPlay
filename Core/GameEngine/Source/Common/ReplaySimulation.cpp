@@ -144,6 +144,13 @@ int ReplaySimulation::simulateReplaysInThisProcess(const std::vector<AsciiString
 				{
 					fprintf(stderr, "[GeneralsX] REPLAY_CRC_VERIFIED comparisons=%u\n", crcCompareCount);
 					fflush(stderr);
+#if RTS_ZEROHOUR
+					if (TheGlobalData->m_addComputerCommands && !TheRecorder->saveWithComputerCommands())
+					{
+						printf("Error: No copy with the commands of the computer players saved\n");
+						numErrors++;
+					}
+#endif
 				}
 			}
 			UnsignedInt gameTimeSec = TheGameLogic->getFrame() / LOGICFRAMES_PER_SECOND;
@@ -239,11 +246,16 @@ int ReplaySimulation::simulateReplaysInWorkerProcesses(const std::vector<AsciiSt
 			filenameWide.translate(filenames[filenamePositionStarted]);
 			UnicodeString command;
 			// Pass -useCwd, so that the worker keeps the working directory that it inherits from this process.
-			command.format(L"\"%s\"%s%s%s -useCwd -replay \"%s\"",
+			command.format(L"\"%s\"%s%s%s%s -useCwd -replay \"%s\"",
 				exePath,
 				TheGlobalData->m_windowed ? L" -win" : L"",
 				TheGlobalData->m_headless ? L" -headless" : L"",
 				TheDebugIgnoreReplaySyncErrors ? L" -ignoreReplaySyncErrors" : L"",
+#if RTS_ZEROHOUR
+				TheGlobalData->m_addComputerCommands ? L" -addComputerCommands" : L"",
+#else
+				L"",
+#endif
 				filenameWide.str());
 
 			processes.push_back(WorkerProcess());

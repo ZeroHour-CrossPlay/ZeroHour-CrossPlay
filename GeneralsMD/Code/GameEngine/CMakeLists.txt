@@ -609,6 +609,7 @@ set(GAMEENGINE_SRC
 #    Source/Common/PerfTimer.cpp
 #    Source/Common/RandomValue.cpp
     Source/Common/Recorder.cpp
+    Source/Common/ReplayRecords.cpp
 #    Source/Common/ReplaySimulation.cpp
 #    Source/Common/RTS/AcademyStats.cpp
     Source/Common/RTS/ActionManager.cpp
@@ -879,6 +880,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/AIPlayerUnitTraits.cpp
     Source/GameLogic/AI/AISkirmishMapData.cpp
     Source/GameLogic/AI/AISkirmishPlayer.cpp
+    Source/GameLogic/AI/AIRecord.cpp
     Source/GameLogic/AI/AIStates.cpp
     Source/GameLogic/AI/AITNGuard.cpp
     Source/GameLogic/AI/AIInfluenceMap.cpp

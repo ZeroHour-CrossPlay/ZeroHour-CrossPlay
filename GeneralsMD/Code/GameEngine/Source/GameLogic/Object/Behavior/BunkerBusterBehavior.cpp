@@ -29,6 +29,8 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"
+
+#include "GameLogic/AIRecord.h"
 #include "Common/Upgrade.h"
 #include "Common/Player.h"
 #include "Common/Xfer.h"
@@ -254,8 +256,8 @@ void BunkerBusterBehavior::bustTheBunker()
                  int(target->getID()), launcher, int(occupants.size()), Int(survivors.size()));
         if (recover && (!survivors.empty() || (TheGameLogic->followsAIRules(AI_RULES_BUSTER_RESERVE) && !TheGameLogic->followsAIRules(AI_RULES_FAST_RAID_CREWS))))
           if (AIPlayer *controller = getObject()->getControllingPlayer()->getComputerController())
-            controller->followBunkerBusterSurvivors(target->getID(), projectile ? projectile->projectileGetLauncherID() : INVALID_ID,
-                                                 survivors.data(), Int(survivors.size()));
+            AIRecord::think(AIRecord::THINK_BUSTER_SURVIVORS, [&] { controller->followBunkerBusterSurvivors(target->getID(), projectile ? projectile->projectileGetLauncherID() : INVALID_ID,
+                                                 survivors.data(), Int(survivors.size())); });
       }
 
       // GeneralsX @feature Codex 21/12/2026 Synchronize the wing to actual bunker-buster contact.
@@ -263,7 +265,7 @@ void BunkerBusterBehavior::bustTheBunker()
       {
         const auto *projectile = getObject()->getProjectileUpdateInterface();
         if (AIPlayer *controller = getObject()->getControllingPlayer()->getComputerController())
-          controller->noteBunkerBusterImpact(target->getID(), projectile ? projectile->projectileGetLauncherID() : INVALID_ID);
+          AIRecord::think(AIRecord::THINK_BUSTER_IMPACT, [&] { controller->noteBunkerBusterImpact(target->getID(), projectile ? projectile->projectileGetLauncherID() : INVALID_ID); });
       }
 
 

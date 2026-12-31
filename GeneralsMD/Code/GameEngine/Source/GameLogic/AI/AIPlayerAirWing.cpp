@@ -1109,7 +1109,7 @@ void AIPlayer::followTunnelStrike()
 				auto scan = obj->findSpecialPowerModuleInterface(SPECIAL_SPY_SATELLITE);
 				if (!scan || !scan->isReady())
 					continue;
-				scan->doSpecialPowerAtLocation(&m_wingScanPos, 0.0f, CMD_FROM_AI);
+				AIRecord::specialPowerAtLocation(scan, &m_wingScanPos, 0.0f, CMD_FROM_AI);
 				m_wingScanUntil = now + 12 * second;
 				m_strategy = "Scanning tunnel";
 				break;

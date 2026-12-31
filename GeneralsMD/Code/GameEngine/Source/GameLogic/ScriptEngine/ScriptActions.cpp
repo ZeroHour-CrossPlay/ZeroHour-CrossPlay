@@ -29,6 +29,8 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "GameLogic/AIRecord.h"
+
 #include "Common/AudioAffect.h"
 #include "Common/AudioHandleSpecialValues.h"
 #include "Common/FramePacer.h"
@@ -3515,7 +3517,7 @@ void ScriptActions::doTeamGarrisonNearestBuilding(const AsciiString& teamName)
 			continue;
 		}
 		const AIPlayer *controller = theTeam->getControllingPlayer() ? theTeam->getControllingPlayer()->getComputerController() : nullptr;
-		if (controller && !controller->scriptGarrisonAllowed(leader, theBuilding)) {
+		if (controller && !AIRecord::think(AIRecord::THINK_GARRISON, [&] { return controller->scriptGarrisonAllowed(leader, theBuilding); })) {
 			continue;
 		}
 
@@ -4309,10 +4311,10 @@ void ScriptActions::doSkirmishFireSpecialPowerAtMostCost( const AsciiString &pla
 
 	// This generic skirmish action otherwise spends the pocket's scan on cooldown.
 	if (power->getSpecialPowerType() == SPECIAL_SPY_SATELLITE && pPlayer->getComputerController() &&
-		pPlayer->getComputerController()->reservesSatellite(TheGameLogic->getFrame()))
+		AIRecord::think(AIRecord::THINK_SATELLITE, [&] { return pPlayer->getComputerController()->reservesSatellite(TheGameLogic->getFrame()); }))
 		return;
 	if (power->getSpecialPowerType() == SPECIAL_SNEAK_ATTACK && pPlayer->getComputerController() &&
-		pPlayer->getComputerController()->holdsSneakAttack())
+		AIRecord::think(AIRecord::THINK_SNEAK_ATTACK, [&] { return pPlayer->getComputerController()->holdsSneakAttack(); }))
 		return;
 
 	for (it = pPlayer->getPlayerTeams()->begin(); it != pPlayer->getPlayerTeams()->end(); ++it)

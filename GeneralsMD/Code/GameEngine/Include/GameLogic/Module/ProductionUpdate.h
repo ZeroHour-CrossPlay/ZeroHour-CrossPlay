@@ -29,6 +29,7 @@
 
 #pragma once
 
+#include "GameLogic/AIRecord.h"
 #include "Common/SimulationValue.h"
 
 // USER INCLUDES //////////////////////////////////////////////////////////////////////////////////
@@ -208,7 +209,7 @@ public:
 	/** this method is used to request a unique ID to assign to the production of a single
 	unit.  It is unique to all units that can be created from this source object, but is
 	not unique among multiple source objects */
-	virtual ProductionID requestUniqueUnitID() override { ProductionID tmp = m_uniqueID; m_uniqueID = (ProductionID)(m_uniqueID+1); return tmp; }
+	virtual ProductionID requestUniqueUnitID() override { AIRecord::Act act(AIRecord::DID_UNIQUE_ID, getObject()); ProductionID tmp = m_uniqueID; m_uniqueID = (ProductionID)(m_uniqueID+1); return tmp; }
 
 	virtual Bool queueUpgrade( const UpgradeTemplate *upgrade ) override;				///< queue upgrade "research"
 	virtual Bool cancelUpgrade( const UpgradeTemplate *upgrade ) override;				///< cancel upgrade "research"

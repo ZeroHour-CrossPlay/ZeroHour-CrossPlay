@@ -27,6 +27,8 @@
 // Author: Michael S. Booth, January 2002
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "GameLogic/AIRecord.h"
+
 
 #include "Common/ActionManager.h"
 #include "Common/AudioHandleSpecialValues.h"
@@ -2108,7 +2110,8 @@ StateReturnType AIMoveToState::update()
 
 	UnsignedInt adjustment = ai->getMoodMatrixActionAdjustment(MM_Action_Move);
 	const Player *owner = getMachineOwner()->getControllingPlayer();
-	const Bool pulledBack = owner && owner->getComputerController() && owner->getComputerController()->isPulledBack(getMachineOwner()->getID());
+	const Bool pulledBack = owner && owner->getComputerController() &&
+		AIRecord::think(AIRecord::THINK_PULLED_BACK, [&] { return owner->getComputerController()->isPulledBack(getMachineOwner()->getID()); });
 	if (m_isMoveTo && (adjustment & MAA_Action_To_AttackMove) && !pulledBack && !ai->isSteered())
 		ai->aiAttackMoveToPosition(&m_goalPosition, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
 

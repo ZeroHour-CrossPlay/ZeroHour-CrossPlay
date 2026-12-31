@@ -29,6 +29,8 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+
+#include "GameLogic/AIRecord.h"
 #include "Common/GameState.h"
 #include "Common/Team.h"
 #include "Common/ThingFactory.h"
@@ -338,6 +340,7 @@ Team *TeamFactory::findTeamByID( TeamID teamID )
 Call team->setActive() when all members are added. */
 Team *TeamFactory::createInactiveTeam(const AsciiString& name)
 {
+	AIRecord::Act act(AIRecord::DID_CREATE_INACTIVE_TEAM, name);
 	TeamPrototype *tp = findTeamPrototype(name);
 	if (!tp) {
 		DEBUG_CRASH(( "Team prototype '%s' does not exist", name.str() ));
@@ -373,6 +376,7 @@ Team *TeamFactory::createInactiveTeam(const AsciiString& name)
 // ------------------------------------------------------------------------
 Team *TeamFactory::createTeam(const AsciiString& name)
 {
+	AIRecord::Act act(AIRecord::DID_CREATE_TEAM, name);
 	Team *t = createInactiveTeam(name);
 
 	if (t)
@@ -2314,6 +2318,7 @@ void Team::deleteTeam(Bool ignoreDead)
 /* Transfer our units to new team. */
 void Team::transferUnitsTo(Team *newTeam)
 {
+	AIRecord::Act act(AIRecord::DID_MOVE_TEAM, this, newTeam);
 	if (this == newTeam) return;
 	if (newTeam == nullptr) return;
 	Object *obj;

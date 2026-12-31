@@ -477,7 +477,7 @@ void AIPlayer::doCapture()
 	{
 		// A completed approach can leave a stale goal while the infantry is idle.
 		// Issue the capture at the derrick even if the path already ended there.
-		mod->doSpecialPowerAtObject( target, 0 );
+		AIRecord::specialPowerAtObject(mod, target, 0);
 	}
 	else
 		ai->aiMoveToObject( target, CMD_FROM_AI );

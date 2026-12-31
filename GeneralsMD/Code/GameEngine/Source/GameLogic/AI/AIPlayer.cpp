@@ -575,6 +575,7 @@ Object *AIPlayer::buildStructureNow(const ThingTemplate *bldgPlan, BuildListInfo
 			if (gotOffset) {
 				rallyPoint.x += info->getRallyOffset()->x;
 				rallyPoint.y += info->getRallyOffset()->y;
+				AIRecord::Act act(AIRecord::DID_RALLY_POINT, bldg, rallyPoint);
 				exitInterface->setRallyPoint(&rallyPoint);
 			}
 		}
@@ -742,7 +743,10 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 		AsciiString bldgName = bldgPlan->getName();
 		bldgName.concat(" - Dozer unable to reach building.  Teleporting.");
 		TheScriptEngine->AppendDebugMessage(bldgName, false);
-		dozer->setPosition(&pos);
+		{
+			AIRecord::Act act(AIRecord::DID_PLACE, dozer, pos);
+			dozer->setPosition(&pos);
+		}
 	}
 
 	if (expansion)
@@ -879,6 +883,7 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 			if (gotOffset) {
 				rallyPoint.x += info->getRallyOffset()->x;
 				rallyPoint.y += info->getRallyOffset()->y;
+				AIRecord::Act act(AIRecord::DID_RALLY_POINT, bldg, rallyPoint);
 				exitInterface->setRallyPoint(&rallyPoint);
 			}
 		}
@@ -1024,7 +1029,10 @@ void AIPlayer::processBaseBuilding()
 						if (m_player->getMoney()->countMoney() >= cost)
 						{
 							// we have the money, deduct it
-							m_player->getMoney()->withdraw( cost );
+							{
+								AIRecord::Act act(AIRecord::DID_WITHDRAW, m_player, UnsignedInt(cost));
+								m_player->getMoney()->withdraw( cost );
+							}
 
 							// inst-construct the building
 							bldg = buildStructureNow(bldgPlan, info);
@@ -1100,15 +1108,6 @@ void AIPlayer::guardSupplyCenter( Team *team, Int minSupplies )
 	}
 	if (warehouse) {
 
-		AIGroupPtr theGroup = TheAI->createGroup();
-		if (!theGroup) {
-			return;
-		}
-#if RETAIL_COMPATIBLE_AIGROUP
-		team->getTeamAsAIGroup(theGroup);
-#else
-		team->getTeamAsAIGroup(theGroup.Peek());
-#endif
 		Coord3D location = *warehouse->getPosition();
 		// It's probably a defensive move - position towards the enemy.
 		// GeneralsX @bugfix ClaudeCode 24/12/2026 With no enemy left to pick and no human player (AI-only games), the
@@ -1126,6 +1125,16 @@ void AIPlayer::guardSupplyCenter( Team *team, Int minSupplies )
 
 		location.x -= offset.x*radius;
 		location.y -= offset.y*radius;
+		AIRecord::Act act(AIRecord::DID_GUARD_SUPPLY, team, location);
+		AIGroupPtr theGroup = TheAI->createGroup();
+		if (!theGroup) {
+			return;
+		}
+#if RETAIL_COMPATIBLE_AIGROUP
+		team->getTeamAsAIGroup(theGroup);
+#else
+		team->getTeamAsAIGroup(theGroup.Peek());
+#endif
 		theGroup->groupGuardPosition( &location, GUARDMODE_NORMAL, CMD_FROM_SCRIPT );
 
 	}
@@ -1345,7 +1354,10 @@ void AIPlayer::onUnitProduced( Object *factory, Object *unit )
 						} else {
 							supplyTruck = false;
 						}
-						supplyTruckAI->setForceWantingState(supplyTruck);
+						{
+							AIRecord::Act act(AIRecord::DID_WANTING_STATE, unit, Bool(supplyTruck));
+							supplyTruckAI->setForceWantingState(supplyTruck);
+						}
 						if (supplyTruck) {
 							// assign to a supply depot.
 							for( BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext() )
@@ -3122,6 +3134,7 @@ void AIPlayer::buildSpecificAITeam( TeamPrototype *teamProto, Bool priorityBuild
 			if (team->m_team->getPrototype()->getTemplateInfo()->m_executeActions) {
 				const Script *script = TheScriptEngine->findScriptByName(team->m_team->getPrototype()->getTemplateInfo()->m_productionCondition);
 				if (script && script->getAction()) {
+					AIRecord::Act act(AIRecord::DID_TEAM_SCRIPT, script->getName(), team->m_team);
 					TheScriptEngine->friend_executeAction(script->getAction(), team->m_team);
 				}
 			}
@@ -3230,6 +3243,7 @@ void AIPlayer::recruitSpecificAITeam(TeamPrototype *teamProto, Real recruitRadiu
 		}	else {
 			//disband.
 			if (!theTeam->getPrototype()->getIsSingleton()) {
+				AIRecord::Act act(AIRecord::DID_DELETE_TEAM, theTeam);
 				deleteInstance(theTeam);
 				theTeam = nullptr;
 			}
@@ -3432,7 +3446,10 @@ void AIPlayer::checkReadyTeams()
 					}
 				} else {
 					// mark our completed team as "active" - this will invoke any OnCreate scripts, etc.
-					team->m_team->setActive();
+					{
+						AIRecord::Act act(AIRecord::DID_ACTIVATE_TEAM, team->m_team);
+						team->m_team->setActive();
+					}
 					if (isMaverickAI() && TheGameLogic->followsAIRules(AI_RULES_INCOME_RAIDS) && isAttackTeam(team->m_team))
 						raidFromTeam(team->m_team);
 					if (isMaverickAI() && TheGameLogic->followsAIRules(AI_RULES_WAVES_FROM_RESULTS))
@@ -3514,6 +3531,7 @@ void AIPlayer::checkQueuedTeams()
 				if (team->m_team->getPrototype()->getTemplateInfo()->m_executeActions) {
 					const Script *script = TheScriptEngine->findScriptByName(team->m_team->getPrototype()->getTemplateInfo()->m_productionCondition);
 					if (script) {
+						AIRecord::Act act(AIRecord::DID_TEAM_SCRIPT, script->getName(), team->m_team);
 						TheScriptEngine->friend_executeAction(script->getAction(), team->m_team);
 					}
 				}
@@ -3684,6 +3702,23 @@ void AIPlayer::doUpgradesAndSkills()
 	}
 
 
+}
+
+void AIPlayer::think()
+{
+	m_thinking = TRUE;
+	AIRecord::think(AIRecord::THINK_UPDATE, [&]
+	{
+		const char *strategy = m_strategy;
+		const Int qaRules = TheGameLogic->qaPlayerRules(m_player->getPlayerIndex());
+		const Int gameRules = qaRules >= 0 ? TheGameLogic->swapAIRules(qaRules) : 0;
+		update();
+		if (qaRules >= 0)
+			TheGameLogic->swapAIRules(gameRules);
+		if (strategy != m_strategy)
+			AIRecord::Act act(AIRecord::DID_CHOOSE_STRATEGY, m_player, AsciiString(m_strategy));
+	});
+	m_thinking = FALSE;
 }
 
 //----------------------------------------------------------------------------------------------------------
@@ -4761,7 +4796,11 @@ TeamInQueue::~TeamInQueue()
 		deleteInstance(order);
 	}
 	// If we have a team, activate it.  If it is empty, Team.cpp will remove empty active teams.
-	if (m_team) m_team->setActive();
+	if (m_team)
+	{
+		AIRecord::Act act(AIRecord::DID_ACTIVATE_TEAM, m_team);
+		m_team->setActive();
+	}
 	m_workOrders = nullptr;
 }
 
@@ -4855,6 +4894,7 @@ void TeamInQueue::disband()
 	if (m_team != newTeam) {
 		m_team->transferUnitsTo(newTeam);
 		if (!m_team->getPrototype()->getIsSingleton()) {
+			AIRecord::Act act(AIRecord::DID_DELETE_TEAM, m_team);
 			deleteInstance(m_team);
 		}
 		m_team = nullptr;

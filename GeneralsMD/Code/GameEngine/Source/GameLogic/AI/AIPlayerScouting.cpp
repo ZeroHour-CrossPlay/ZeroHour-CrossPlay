@@ -626,7 +626,7 @@ void AIPlayer::doScouting()
 			}
 			if( hasReconTarget )
 			{
-				mod->doSpecialPowerAtLocation( &reconTarget, 0.0f, CMD_FROM_AI );
+				AIRecord::specialPowerAtLocation(mod, &reconTarget, 0.0f, CMD_FROM_AI );
 			}
 		}
 	}

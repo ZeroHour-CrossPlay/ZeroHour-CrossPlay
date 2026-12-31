@@ -341,7 +341,7 @@ Bool AIPlayer::runFocusedScenario()
 				SpecialPowerModuleInterface *power = unit->findSpecialPowerModuleInterface(SPECIAL_INFANTRY_CAPTURE_BUILDING);
 				if (power && TheActionManager->canCaptureBuilding(unit, target, CMD_FROM_AI))
 				{
-					power->doSpecialPowerAtObject(target, 0);
+					AIRecord::specialPowerAtObject(power, target, 0);
 					printf("GX_QA_OIL_ORDER %u %d %d %d\n", now, me, int(unit->getID()), int(target->getID()));
 				}
 			}

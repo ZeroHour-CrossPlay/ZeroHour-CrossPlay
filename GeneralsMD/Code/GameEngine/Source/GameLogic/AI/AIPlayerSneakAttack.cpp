@@ -87,7 +87,7 @@ void AIPlayer::fireSneakAttack(SpecialPowerModuleInterface *power)
 		return;
 	if (TheGlobalData->m_aiTrace)
 		printf("GX_SNEAK_FIRE %u %d %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), m_player->getTunnelSystem()->getContainCount());
-	power->doSpecialPowerAtLocation(&location, INVALID_ANGLE, COMMAND_FIRED_BY_SCRIPT);
+	AIRecord::specialPowerAtLocation(power, &location, INVALID_ANGLE, COMMAND_FIRED_BY_SCRIPT);
 	// Keep the load for the new exit instead of the old raid.
 	m_sneakOrders = TheGameLogic->getFrame() + 15 * LOGICFRAMES_PER_SECOND;
 }
