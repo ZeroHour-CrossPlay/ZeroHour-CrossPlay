@@ -470,6 +470,7 @@ void AIPlayer::steerCombatTransport(Object *transport, const std::vector<NearbyE
 	Real bestCost = standing + planner.corneredPenalty(pos);
 	Coord3D goal = pos;
 	Bool drives = FALSE, reverses = FALSE;
+	const Bool mayReverse = !TheGameLogic->followsAIRules(AI_RULES_HUMVEES_DRIVE_FORWARD);
 	const Coord3D *current = ai->isSteered() && ai->isMoving() ? ai->getGoalPosition() : nullptr;
 	const Real currentDirection = current ? WWMath::Atan2(current->y - pos.y, current->x - pos.x) : 0.0f;
 	for (Int i = 0; bestCost > 0.0f && i < DIRECTIONS; ++i)
@@ -483,6 +484,8 @@ void AIPlayer::steerCombatTransport(Object *transport, const std::vector<NearbyE
 		const Bool sameDirection = current && fabsf(stdAngleDiff(direction, currentDirection)) < PI / DIRECTIONS;
 		for (const Bool reverse : { FALSE, TRUE })
 		{
+			if (reverse && !mayReverse)
+				break;
 			Real cost = planner.maneuverCost(TRUE, reverse, direction) + 0.1f - (sameDirection && ai->isReversing() == reverse ? 0.3f : 0.0f);
 			if (cost < bestCost)
 				cost += planner.corneredPenalty(planner.end);

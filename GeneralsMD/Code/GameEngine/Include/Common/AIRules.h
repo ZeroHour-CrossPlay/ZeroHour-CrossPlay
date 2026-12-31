@@ -541,5 +541,7 @@ enum AIRules
 	AI_RULES_BUGGIES_BREAK_OFF,
 	// @feature TigerWare 31/12/2026 A unit told to pull back drops its target first: the move used to drive at the target.
 	AI_RULES_RETREATS_DROP_TARGET,
-	AI_RULES_CURRENT = AI_RULES_RETREATS_DROP_TARGET
+	// @feature TigerWare 31/12/2026 Humvees keep their distance driving forwards, sideways or away, no longer in reverse.
+	AI_RULES_HUMVEES_DRIVE_FORWARD,
+	AI_RULES_CURRENT = AI_RULES_HUMVEES_DRIVE_FORWARD
 };
