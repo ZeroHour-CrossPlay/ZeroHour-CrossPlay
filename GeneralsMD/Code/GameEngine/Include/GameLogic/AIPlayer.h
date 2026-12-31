@@ -691,12 +691,14 @@ protected:
 	void buildForStyle();
 	Int m_styleHold = 0;	///< not saved: price of the next building or main unit of the army style
 	const ThingTemplate *m_styleLead = nullptr;	///< the style unit that gets the next free factory
+	UnsignedInt m_auroraWaitFrame = 0;	///< not saved: since when Auroras wait for the rest of their group
 	void noteArmySpending(const Object *unit);
 	Real onlineArmyGap(const ThingTemplate *unit) const;
 	Int onlineArmyPoints(const ThingTemplate *unit) const;
 	Bool swapForOnlineArmy(const ThingTemplate *asked);
 	Bool inAirStrike(ObjectID id) const;
 	void doAirStrikes();
+	Bool strikeAirDefenses(Object **ready, Int *readyCount);
 	struct UnitSpend
 	{
 		AsciiString name;

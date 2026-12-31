@@ -533,5 +533,7 @@ enum AIRules
 	AI_RULES_USA_GLA_STYLES,
 	// @feature TigerWare 31/12/2026 One salvage crate per vehicle at a time, none for a Battle Bus that became a bunker.
 	AI_RULES_ONE_SALVAGE_CRATE_EACH,
-	AI_RULES_CURRENT = AI_RULES_ONE_SALVAGE_CRATE_EACH
+	// @feature TigerWare 31/12/2026 Auroras, which every shot misses on their attack run, bomb all air defenses of a spot at once.
+	AI_RULES_AURORA_GROUP_STRIKES,
+	AI_RULES_CURRENT = AI_RULES_AURORA_GROUP_STRIKES
 };

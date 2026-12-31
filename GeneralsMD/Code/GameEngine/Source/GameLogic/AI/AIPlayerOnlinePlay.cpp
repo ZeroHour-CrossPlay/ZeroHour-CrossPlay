@@ -451,6 +451,16 @@ Int strikeSize(const Object *aircraft)
 	return strstr(name, "Comanche") ? 3 : 2;
 }
 
+// Known defenses of a player that need power.
+Int poweredDefenses(const Player *owner, Int me)
+{
+	Int count = 0;
+	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+		count += o->getControllingPlayer() == owner && !o->isEffectivelyDead() && o->isKindOf(KINDOF_FS_BASE_DEFENSE) &&
+		    o->isKindOf(KINDOF_POWERED) && maverickKnowsAbout(o, me);
+	return count;
+}
+
 Real healthOf(const Object *o)
 {
 	const BodyModuleInterface *body = o->getBodyModule();
@@ -1026,6 +1036,107 @@ Bool AIPlayer::inAirStrike(ObjectID id) const
 	return FALSE;
 }
 
+// Enough Auroras for every air defense that covers one spot leave together, so none is left to shoot at them on the way home
+// or at the Raptors and Comanches that come next. TRUE when they left; Auroras waiting for the others leave 'ready'.
+Bool AIPlayer::strikeAirDefenses(Object **ready, Int *readyCount)
+{
+	const Int me = m_player->getPlayerIndex();
+	const UnsignedInt now = TheGameLogic->getFrame();
+	Object *flight[8];
+	Int size = 0;
+	for (Int i = 0; i < *readyCount && size < 8; ++i)
+		if (strstr(ready[i]->getTemplate()->getName().str(), "JetAurora"))
+			flight[size++] = ready[i];
+	if (!size)
+		return FALSE;
+	Int owned = 0, followers = 0;
+	std::vector<Object *> guns;
+	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+	{
+		if (o->isEffectivelyDead() || o->isContained())
+			continue;
+		if (o->getControllingPlayer() == m_player)
+		{
+			const char *name = o->getTemplate()->getName().str();
+			owned += strstr(name, "JetAurora") && healthOf(o) >= 0.7f;
+			followers += strstr(name, "JetRaptor") || strstr(name, "VehicleComanche");
+		}
+		else if ((o->isKindOf(KINDOF_STRUCTURE) || (o->isKindOf(KINDOF_VEHICLE) && !(o->getAI() && o->getAI()->isMoving()))) &&
+		         !o->isKindOf(KINDOF_AIRCRAFT) && o->isKindOf(KINDOF_CAN_ATTACK) && !o->isDisabled() &&
+		         m_player->getRelationship(o->getTeam()) == ENEMIES && maverickTemplateCanAttackAir(o->getTemplate()) &&
+		         maverickKnowsAbout(o, me) && !TheGameLogic->isNoRushProtected(o, m_player))
+			guns.push_back(o);
+	}
+	if (followers < 2 || guns.empty())
+		return FALSE;
+
+	Weapon *bomb = flight[0]->getCurrentWeapon();
+	const Bool fuelBomb = flight[0]->getTemplate()->getName().startsWith("SupW_");
+	std::vector<Int> bombs;
+	for (Object *gun : guns)
+	{
+		const Real damage = bomb ? bomb->estimateWeaponDamage(flight[0], gun) : 0.0f;
+		const BodyModuleInterface *body = gun->getBodyModule();
+		bombs.push_back(fuelBomb ? 1 : damage > 0.0f && body ? max(1, Int(ceilf(body->getHealth() / damage))) : 99);
+	}
+	size_t best = guns.size();
+	Int bestNeed = 0;
+	Real bestScore = 0.0f;
+	for (size_t g = 0; g < guns.size(); ++g)
+	{
+		if (!guns[g]->isKindOf(KINDOF_STRUCTURE))
+			continue;
+		Int need = 0;
+		Real worth = 0.0f;
+		for (size_t n = 0; n < guns.size(); ++n)
+			if (n == g || wingDist(*guns[n]->getPosition(), *guns[g]->getPosition()) < sqr(maverickTemplateMaxWeaponRange(guns[n]->getTemplate())))
+			{
+				need += bombs[n];
+				worth += costOf(guns[n]);
+			}
+		if (need > min(owned, 8))
+			continue;
+		const Real score = worth / need / (1.0f + sqrtf(wingDist(*guns[g]->getPosition(), m_baseCenter)) / 4000.0f);
+		if (score > bestScore)
+		{
+			best = g;
+			bestNeed = need;
+			bestScore = score;
+		}
+	}
+	if (best == guns.size())
+	{
+		m_auroraWaitFrame = 0;
+		return FALSE;
+	}
+	if (size < bestNeed)
+	{
+		// The others are still reloading: wait for them, half a minute at most, then bomb buildings instead.
+		if (m_auroraWaitFrame == 0)
+			m_auroraWaitFrame = now;
+		if (now < m_auroraWaitFrame + 30u * LOGICFRAMES_PER_SECOND)
+		{
+			Int kept = 0;
+			for (Int i = 0; i < *readyCount; ++i)
+				if (!strstr(ready[i]->getTemplate()->getName().str(), "JetAurora"))
+					ready[kept++] = ready[i];
+			*readyCount = kept;
+		}
+		else if (now > m_auroraWaitFrame + 90u * LOGICFRAMES_PER_SECOND)
+			m_auroraWaitFrame = 0;
+		return FALSE;
+	}
+	m_auroraWaitFrame = 0;
+	Int next = 0;
+	for (size_t n = 0; n < guns.size(); ++n)
+		if (n == best || wingDist(*guns[n]->getPosition(), *guns[best]->getPosition()) < sqr(maverickTemplateMaxWeaponRange(guns[n]->getTemplate())))
+			for (Int b = 0; b < bombs[n] && next < size; ++b)
+				flight[next++]->getAI()->aiAttackObject(guns[n], NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
+	if (TheGlobalData->m_aiTrace)
+		printf("GX_AURORA_GROUP %u %d %d %s %.0f\n", now, me, next, guns[best]->getTemplate()->getName().str(), bestScore);
+	return TRUE;
+}
+
 // Aircraft of the default team (trained for the army mix; the skirmish scripts' teams fly their own missions) strike
 // known targets on the way with the fewest known anti-air guns, and helicopters below 40% health fly home round them.
 void AIPlayer::doAirStrikes()
@@ -1108,6 +1219,9 @@ void AIPlayer::doAirStrikes()
 			continue;
 		ready[readyCount++] = o;
 	}
+	const Bool auroraGroups = TheGameLogic->followsAIRules(AI_RULES_AURORA_GROUP_STRIKES);
+	if (auroraGroups && strikeAirDefenses(ready, &readyCount))
+		return;
 	if (!readyCount)
 		return;
 
@@ -1169,6 +1283,9 @@ void AIPlayer::doAirStrikes()
 					     e->isKindOf(KINDOF_FS_SUPPLY_CENTER)) ? 1.5f : 1.0f);
 				else if (!structure && maverickIsArtilleryTemplate(e->getTemplate()))
 					worth = 1.5f * costOf(e);
+				// Without power its Patriots stop firing, and one bomb destroys a USA power plant.
+				if (auroraGroups && structure && e->isKindOf(KINDOF_FS_POWER) && poweredDefenses(e->getControllingPlayer(), me) >= 2)
+					worth *= 3.0f;
 			}
 			else if (!structure && (e->isKindOf(KINDOF_VEHICLE) || e->isKindOf(KINDOF_INFANTRY)))
 			{
@@ -1217,7 +1334,9 @@ void AIPlayer::doAirStrikes()
 				continue;
 			Coord3D turn = from;
 			Bool turned = FALSE;
-			const Real exposure = airWay(guns, from, *candidates[i]->getPosition(), dwell, &turn, &turned);
+			// Every shot misses an Aurora on its attack run, but not on a flight to a turn.
+			const Real exposure = auroraGroups && kind == STRIKE_BUILDINGS ? dwell * gunsAt(guns, candidates[i]->getPosition()->x, candidates[i]->getPosition()->y) :
+			    airWay(guns, from, *candidates[i]->getPosition(), dwell, &turn, &turned);
 			if (exposure / size > perAircraftLimit)
 				continue;
 			const Real score = worths[i] / (1.0f + (helicopter ? 0.5f : 0.15f) * exposure / size);
