@@ -89,7 +89,7 @@ static Int clearingSlot(const Object *o)
 static Bool trainedClearer(const ThingTemplate *tmpl)
 {
 	const char *name = tmpl->getName().str();
-	if (strstr(name, "Tomahawk") || strstr(name, "InfernoCannon") || strstr(name, "NukeCannon") ||
+	if (strstr(name, "Tomahawk") || strstr(name, "InfernoCannon") || maverickIsNukeCannon(name) ||
 	    strstr(name, "SCUDLauncher") || strstr(name, "ScudLauncher") || strstr(name, "RocketBuggy"))
 		return TRUE;
 	const WeaponTemplateSetVector &sets = tmpl->getWeaponTemplateSets();

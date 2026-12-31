@@ -146,6 +146,7 @@ Bool maverickKnowsAbout( const Object *obj, Int observerNdx );
 Bool maverickHasPropagandaBehavior( const Object *obj );
 Bool maverickIsMobileHealer( const Object *obj );
 Bool maverickCanAutoHealUnit( const Object *healer, const Object *unit );
+Bool maverickIsNukeCannon( const char *name );
 Bool maverickTemplateHasPropagandaBehavior( const ThingTemplate *tmpl );
 Bool maverickIsSafeHub( const Object *hub, const AIInfluenceMap &influence );
 Real maverickCombatPower( const Object *obj );

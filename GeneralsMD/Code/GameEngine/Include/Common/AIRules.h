@@ -523,6 +523,8 @@ enum AIRules
 	AI_RULES_FLASH_BANGS_VS_INFANTRY,
 	// @feature TigerWare 31/12/2026 The Infantry General buys upgrades with a smaller army; Nationalism and Fanaticism count the units they help.
 	AI_RULES_INFANTRY_GENERAL_UPGRADES,
+	// @bugfix TigerWare 31/12/2026 The Nuke Cannon counts as artillery: the game calls it NukeLauncher.
+	AI_RULES_NUKE_CANNON_ARTILLERY,
 	// @feature TigerWare 31/12/2026 Rangers stay on Flash-Bang Grenades against garrisoned buildings and infantry beyond rifle range.
 	AI_RULES_HOLD_FLASH_BANGS,
 	AI_RULES_CURRENT = AI_RULES_HOLD_FLASH_BANGS
