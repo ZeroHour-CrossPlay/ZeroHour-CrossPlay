@@ -44,6 +44,8 @@ void AIPlayer::saveForHeavyTank()
 	if ((TheGameLogic->getFrame() + 5 * m_player->getPlayerIndex()) % LOGICFRAMES_PER_SECOND != 0)
 		return;
 	m_heavyTankHold = 0;
+	if (armyStyle() != 0)
+		return;	// buildForStyle() saves for the style's main units
 	const ThingTemplate *tank = nullptr;
 	Bool idle = FALSE;
 	for (Object *factory = TheGameLogic->getFirstObject(); factory; factory = factory->getNextObject())

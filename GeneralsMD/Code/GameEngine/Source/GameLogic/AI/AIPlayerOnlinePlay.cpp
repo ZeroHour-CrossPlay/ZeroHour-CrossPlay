@@ -185,8 +185,114 @@ const GeneralShares kAllPlayersArmy[] =
 		{"GLAInfantryStingerSoldier", 3}, {"GLAVehicleBattleBus", 3} } },
 };
 
-const GeneralShares *sharesFor(const AsciiString &side)
+// Armies China wins with online besides its usual one, about as often: Overlords or Emperors, MiGs, light tanks, or the
+// usual army with either Nuke Cannons or Infernos behind it: alone they are killed too easily. The Infantry General lost
+// more with either in tests.
+enum ArmyStyle { STYLE_USUAL, STYLE_HEAVY_TANKS, STYLE_MIGS, STYLE_NUKE_CANNONS, STYLE_INFERNOS, STYLE_LIGHT_TANKS,
+	STYLE_HUMVEES, STYLE_COMANCHES, STYLE_AURORAS, STYLE_TANKS, STYLE_BUGGIES, STYLE_QUADS,
+	STYLE_RAPTORS, STYLE_SCUDS, STYLE_MARAUDERS, STYLE_COUNT };
+
+struct StyleShares
 {
+	Int style;
+	GeneralShares army;
+};
+
+const StyleShares kArmyStyles[] =
+{
+	{ STYLE_HEAVY_TANKS, { "China", { {"ChinaTankOverlord", 36}, {"ChinaJetMIG", 14}, {"ChinaInfantryHacker", 14}, {"ChinaTankGattling", 13},
+		{"ChinaVehicleInfernoCannon", 8}, {"ChinaTankECM", 5}, {"ChinaInfantryTankHunter", 5} } } },
+	{ STYLE_MIGS, { "China", { {"ChinaJetMIG", 38}, {"ChinaInfantryHacker", 14}, {"ChinaTankOverlord", 13}, {"ChinaInfantryTankHunter", 13},
+		{"ChinaTankGattling", 10}, {"ChinaTankDragon", 5} } } },
+	{ STYLE_LIGHT_TANKS, { "China", { {"ChinaTankGattling", 24}, {"ChinaTankBattleMaster", 20}, {"ChinaInfantryHacker", 14},
+		{"ChinaTankOverlord", 12}, {"ChinaJetMIG", 12}, {"ChinaInfantryTankHunter", 8}, {"ChinaVehicleInfernoCannon", 5} } } },
+
+	{ STYLE_HEAVY_TANKS, { "ChinaNukeGeneral", { {"ChinaTankOverlord", 36}, {"ChinaInfantryHacker", 14}, {"ChinaTankGattling", 13},
+		{"ChinaJetMIG", 10}, {"ChinaInfantryTankHunter", 10}, {"ChinaVehicleHelix", 6}, {"ChinaTankECM", 5} } } },
+	{ STYLE_MIGS, { "ChinaNukeGeneral", { {"ChinaJetMIG", 36}, {"ChinaTankOverlord", 14}, {"ChinaInfantryHacker", 14},
+		{"ChinaInfantryTankHunter", 13}, {"ChinaTankGattling", 8}, {"ChinaVehicleNukeLauncher", 6}, {"ChinaTankDragon", 4} } } },
+	{ STYLE_LIGHT_TANKS, { "ChinaNukeGeneral", { {"ChinaTankBattleMaster", 22}, {"ChinaTankGattling", 16}, {"ChinaInfantryHacker", 14},
+		{"ChinaTankOverlord", 12}, {"ChinaVehicleInfernoCannon", 10}, {"ChinaJetMIG", 10}, {"ChinaTankDragon", 8}, {"ChinaInfantryTankHunter", 6} } } },
+
+	{ STYLE_HEAVY_TANKS, { "ChinaTankGeneral", { {"ChinaTankEmperor", 40}, {"ChinaInfantryHacker", 14}, {"ChinaTankGattling", 10},
+		{"ChinaInfantryTankHunter", 8}, {"ChinaVehicleHelix", 7}, {"ChinaTankDragon", 6}, {"ChinaTankECM", 5}, {"ChinaJetMIG", 5} } } },
+	{ STYLE_MIGS, { "ChinaTankGeneral", { {"ChinaJetMIG", 36}, {"ChinaTankEmperor", 14}, {"ChinaInfantryHacker", 14}, {"ChinaTankGattling", 12},
+		{"ChinaInfantryTankHunter", 11}, {"ChinaTankBattleMaster", 7} } } },
+	{ STYLE_LIGHT_TANKS, { "ChinaTankGeneral", { {"ChinaTankGattling", 31}, {"ChinaInfantryHacker", 14}, {"ChinaTankBattleMaster", 14},
+		{"ChinaJetMIG", 12}, {"ChinaTankEmperor", 11}, {"ChinaInfantryTankHunter", 9} } } },
+
+	{ STYLE_NUKE_CANNONS, { "China", { {"ChinaTankOverlord", 22}, {"ChinaVehicleNukeLauncher", 16}, {"ChinaInfantryHacker", 13},
+		{"ChinaTankGattling", 12}, {"ChinaTankBattleMaster", 10}, {"ChinaInfantryTankHunter", 9}, {"ChinaJetMIG", 8}, {"ChinaVehicleHelix", 4} } } },
+	{ STYLE_INFERNOS, { "China", { {"ChinaTankOverlord", 22}, {"ChinaVehicleInfernoCannon", 18}, {"ChinaInfantryHacker", 13},
+		{"ChinaTankGattling", 12}, {"ChinaTankBattleMaster", 10}, {"ChinaInfantryTankHunter", 9}, {"ChinaJetMIG", 8}, {"ChinaVehicleHelix", 4} } } },
+	{ STYLE_NUKE_CANNONS, { "ChinaNukeGeneral", { {"ChinaTankOverlord", 21}, {"ChinaVehicleNukeLauncher", 18}, {"ChinaInfantryHacker", 13},
+		{"ChinaJetMIG", 12}, {"ChinaTankGattling", 12}, {"ChinaTankBattleMaster", 10}, {"ChinaInfantryTankHunter", 8} } } },
+	{ STYLE_INFERNOS, { "ChinaNukeGeneral", { {"ChinaTankOverlord", 21}, {"ChinaVehicleInfernoCannon", 18}, {"ChinaInfantryHacker", 13},
+		{"ChinaJetMIG", 12}, {"ChinaTankGattling", 12}, {"ChinaTankBattleMaster", 10}, {"ChinaInfantryTankHunter", 8} } } },
+
+	// The same for USA and GLA, for each general the armies that general wins with online.
+	{ STYLE_HUMVEES, { "America", { {"AmericaVehicleHumvee", 48}, {"AmericaInfantryMissileDefender", 18}, {"AmericaTankAvenger", 8}, {"AmericaJetAurora", 8},
+		{"AmericaVehicleComanche", 5} } } },
+	{ STYLE_COMANCHES, { "America", { {"AmericaVehicleComanche", 46}, {"AmericaInfantryMissileDefender", 15}, {"AmericaVehicleHumvee", 14}, {"AmericaTankAvenger", 8},
+		{"AmericaJetAurora", 8} } } },
+	{ STYLE_AURORAS, { "America", { {"AmericaJetAurora", 44}, {"AmericaInfantryMissileDefender", 15}, {"AmericaVehicleHumvee", 14}, {"AmericaVehicleComanche", 10},
+		{"AmericaTankAvenger", 7} } } },
+	{ STYLE_TANKS, { "America", { {"AmericaTankPaladin", 20}, {"AmericaTankCrusader", 16}, {"AmericaVehicleComanche", 14}, {"AmericaTankAvenger", 12},
+		{"AmericaVehicleTomahawk", 12}, {"AmericaVehicleHumvee", 10}, {"AmericaInfantryMissileDefender", 10} } } },
+	{ STYLE_HUMVEES, { "AmericaAirForceGeneral", { {"AmericaVehicleHumvee", 48}, {"AmericaInfantryMissileDefender", 18}, {"AmericaJetRaptor", 8}, {"AmericaJetAurora", 8},
+		{"AmericaVehicleComanche", 5}, {"AmericaTankAvenger", 4} } } },
+	{ STYLE_COMANCHES, { "AmericaAirForceGeneral", { {"AmericaVehicleComanche", 54}, {"AmericaInfantryMissileDefender", 14}, {"AmericaJetRaptor", 12}, {"AmericaVehicleHumvee", 8},
+		{"AmericaJetAurora", 5} } } },
+	{ STYLE_AURORAS, { "AmericaAirForceGeneral", { {"AmericaJetAurora", 40}, {"AmericaVehicleComanche", 18}, {"AmericaInfantryMissileDefender", 15}, {"AmericaVehicleHumvee", 14},
+		{"AmericaTankAvenger", 5} } } },
+	{ STYLE_RAPTORS, { "AmericaAirForceGeneral", { {"AmericaJetRaptor", 36}, {"AmericaVehicleHumvee", 18}, {"AmericaVehicleComanche", 16}, {"AmericaInfantryMissileDefender", 15},
+		{"AmericaInfantryRanger", 8}, {"AmericaJetAurora", 4} } } },
+	{ STYLE_HUMVEES, { "AmericaLaserGeneral", { {"AmericaVehicleHumvee", 48}, {"AmericaInfantryMissileDefender", 18}, {"AmericaTankAvenger", 8}, {"AmericaJetAurora", 8},
+		{"AmericaVehicleComanche", 5} } } },
+	{ STYLE_TANKS, { "AmericaLaserGeneral", { {"AmericaTankCrusader", 36}, {"AmericaTankAvenger", 16}, {"AmericaVehicleHumvee", 14}, {"AmericaInfantryMissileDefender", 14},
+		{"AmericaVehicleTomahawk", 8}, {"AmericaInfantryPathfinder", 5} } } },
+	{ STYLE_HUMVEES, { "AmericaSuperWeaponGeneral", { {"AmericaVehicleHumvee", 48}, {"AmericaInfantryMissileDefender", 18}, {"AmericaTankAvenger", 8}, {"AmericaJetAurora", 8},
+		{"AmericaVehicleComanche", 5} } } },
+	{ STYLE_AURORAS, { "AmericaSuperWeaponGeneral", { {"AmericaJetAurora", 44}, {"AmericaInfantryMissileDefender", 15}, {"AmericaVehicleHumvee", 14}, {"AmericaVehicleComanche", 10},
+		{"AmericaTankAvenger", 7} } } },
+	{ STYLE_BUGGIES, { "GLA", { {"GLAVehicleRocketBuggy", 46}, {"GLAVehicleQuadCannon", 20}, {"GLAInfantryTunnelDefender", 17}, {"GLATankScorpion", 7},
+		{"GLAVehicleScudLauncher", 5} } } },
+	{ STYLE_QUADS, { "GLA", { {"GLAVehicleQuadCannon", 50}, {"GLAInfantryTunnelDefender", 17}, {"GLAVehicleRocketBuggy", 14}, {"GLATankScorpion", 9},
+		{"GLAVehicleScudLauncher", 4} } } },
+	{ STYLE_TANKS, { "GLA", { {"GLATankScorpion", 42}, {"GLAVehicleQuadCannon", 22}, {"GLAInfantryTunnelDefender", 16}, {"GLAVehicleRocketBuggy", 9},
+		{"GLAVehicleScudLauncher", 4} } } },
+	{ STYLE_SCUDS, { "GLA", { {"GLAVehicleScudLauncher", 30}, {"GLAVehicleQuadCannon", 30}, {"GLAInfantryTunnelDefender", 18}, {"GLATankScorpion", 12} } } },
+	{ STYLE_BUGGIES, { "GLADemolitionGeneral", { {"GLAVehicleRocketBuggy", 46}, {"GLAVehicleQuadCannon", 20}, {"GLAInfantryTunnelDefender", 17}, {"GLATankScorpion", 7},
+		{"GLAVehicleScudLauncher", 5} } } },
+	{ STYLE_QUADS, { "GLADemolitionGeneral", { {"GLAVehicleQuadCannon", 50}, {"GLAInfantryTunnelDefender", 17}, {"GLAVehicleRocketBuggy", 14}, {"GLATankScorpion", 9},
+		{"GLAVehicleScudLauncher", 4} } } },
+	{ STYLE_TANKS, { "GLADemolitionGeneral", { {"GLATankScorpion", 42}, {"GLAVehicleQuadCannon", 22}, {"GLAInfantryTunnelDefender", 16}, {"GLAVehicleRocketBuggy", 9},
+		{"GLAVehicleScudLauncher", 4} } } },
+	{ STYLE_SCUDS, { "GLADemolitionGeneral", { {"GLAVehicleScudLauncher", 32}, {"GLAVehicleQuadCannon", 20}, {"GLAInfantryTunnelDefender", 18}, {"GLAVehicleCombatBike", 16},
+		{"GLATankScorpion", 8} } } },
+	{ STYLE_QUADS, { "GLAStealthGeneral", { {"GLAVehicleQuadCannon", 50}, {"GLAInfantryTunnelDefender", 17}, {"GLAVehicleRocketBuggy", 14} } } },
+	{ STYLE_BUGGIES, { "GLAToxinGeneral", { {"GLAVehicleRocketBuggy", 46}, {"GLAVehicleQuadCannon", 20}, {"GLAInfantryTunnelDefender", 17}, {"GLATankScorpion", 7},
+		{"GLAVehicleScudLauncher", 5} } } },
+	{ STYLE_QUADS, { "GLAToxinGeneral", { {"GLAVehicleQuadCannon", 50}, {"GLAInfantryTunnelDefender", 17}, {"GLAVehicleRocketBuggy", 14}, {"GLATankScorpion", 9},
+		{"GLAVehicleScudLauncher", 4} } } },
+	{ STYLE_TANKS, { "GLAToxinGeneral", { {"GLATankScorpion", 42}, {"GLAVehicleQuadCannon", 22}, {"GLAInfantryTunnelDefender", 16}, {"GLAVehicleRocketBuggy", 9},
+		{"GLAVehicleScudLauncher", 4} } } },
+	{ STYLE_MARAUDERS, { "GLAToxinGeneral", { {"GLAVehicleQuadCannon", 28}, {"GLATankMarauder", 22}, {"GLAVehicleRocketBuggy", 14}, {"GLAInfantryTunnelDefender", 14},
+		{"GLATankScorpion", 11}, {"GLAVehicleScudLauncher", 4} } } },
+};
+
+const GeneralShares *styleShares(const AsciiString &side, Int style)
+{
+	for (const StyleShares &shares : kArmyStyles)
+		if (shares.style == style && side == shares.army.side)
+			return &shares.army;
+	return nullptr;
+}
+
+const GeneralShares *sharesFor(const AsciiString &side, Int style = STYLE_USUAL)
+{
+	if (const GeneralShares *shares = styleShares(side, style))
+		return shares;
 	for (const GeneralShares &general : playsLikeWinners() ? kOnlineArmy : kAllPlayersArmy)
 		if (side == general.side)
 			return &general;
@@ -623,7 +729,7 @@ Bool AIPlayer::overArmyMix(const ThingTemplate *unit, const char **instead) cons
 				*instead = "VehicleComanche";
 			return now < 600u * LOGICFRAMES_PER_SECOND || ownedAndQueued(m_player, unit) >= 2;
 		}
-		if (!strstr(name, "JetRaptor"))
+		if (!strstr(name, "JetRaptor") || armyStyle() == STYLE_RAPTORS)
 			return FALSE;
 		// A 1v1 against China or GLA: anti-air guns and few aircraft to hunt.
 		Int enemies = 0;
@@ -660,6 +766,176 @@ Bool AIPlayer::playsOnlineArmy() const
 	    !TheGameLogic->isInSinglePlayerGame() && sharesFor(m_player->getSide()) != nullptr;
 }
 
+// The same for the whole game. GLA armies shoot down MiGs and Comanches too well for those styles.
+Int AIPlayer::armyStyle() const
+{
+	if (!TheGameLogic->followsAIRules(m_player->getSide().startsWith("China") ? AI_RULES_ARMY_STYLES : AI_RULES_USA_GLA_STYLES))
+		return STYLE_USUAL;
+	if (TheGlobalData->m_aiTrace)
+	{
+		static const char *forced = getenv("GX_QA_ARMY_STYLE");
+		if (forced)
+			return atoi(forced);
+	}
+	Bool vsHuman = FALSE, vsGLA = FALSE, vsLaser = FALSE;
+	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+	{
+		const Player *p = ThePlayerList->getNthPlayer(i);
+		if (!p || p == m_player || !p->isPlayableSide() || m_player->getRelationship(p->getDefaultTeam()) != ENEMIES)
+			continue;
+		vsHuman = vsHuman || p->getPlayerType() == PLAYER_HUMAN;
+		vsGLA = vsGLA || p->getSide().startsWith("GLA");
+		vsLaser = vsLaser || p->getSide() == "AmericaLaserGeneral";
+	}
+	if (!vsHuman)
+		return STYLE_USUAL;
+	Int choices[STYLE_COUNT] = { STYLE_USUAL };
+	Int count = 1;
+	// The Air Force's Raptors only shoot down missiles, not the Laser General's beams: Auroras there.
+	const Bool airForce = m_player->getSide() == "AmericaAirForceGeneral";
+	for (Int style = STYLE_USUAL + 1; style < STYLE_COUNT; ++style)
+		if (!(airForce && ((style == STYLE_RAPTORS && vsLaser) || (style == STYLE_AURORAS && !vsLaser))) && styleShares(m_player->getSide(), style) && !((style == STYLE_MIGS || style == STYLE_COMANCHES || style == STYLE_RAPTORS) && vsGLA))
+			choices[count++] = style;
+	const UnsignedInt mix = (GetGameLogicRandomSeed() ^ (0x7F4A7C15u * UnsignedInt(m_player->getPlayerIndex() + 1))) * 2654435761u;
+	return choices[(mix >> 16) % UnsignedInt(count)];
+}
+
+// The units a style is named after, which cheaper ones would crowd out.
+Bool AIPlayer::leadsStyle(const ThingTemplate *unit) const
+{
+	const GeneralShares *army = styleShares(m_player->getSide(), armyStyle());
+	const UnitShare *share = army && !unit->isKindOf(KINDOF_INFANTRY) ? shareOf(army, unit->getName()) : nullptr;
+	return share && share->percent >= 14;
+}
+
+Bool AIPlayer::wantsStyleUpgrade(const UpgradeTemplate *upgrade) const
+{
+	static const struct { Int style; const char *upgrade; } kStyleUpgrades[] = { { STYLE_INFERNOS, "ChinaBlackNapalm" },
+		{ STYLE_COMANCHES, "ComancheRocketPods" }, { STYLE_COMANCHES, "StealthComanche" }, { STYLE_RAPTORS, "AmericaLaserMissiles" },
+		{ STYLE_BUGGIES, "GLABuggyAmmo" } };
+	const Int style = armyStyle();
+	for (const auto &wanted : kStyleUpgrades)
+		if (wanted.style == style && strstr(upgrade->getUpgradeName().str(), wanted.upgrade))
+			return playsOnlineArmy();
+	return FALSE;
+}
+
+// The general's power that unlocks the style's main unit, or null.
+const char *AIPlayer::styleScience() const
+{
+	static const char *const kUnlocks[][2] = { { "ChinaVehicleNukeLauncher", "SCIENCE_NukeLauncher" },
+		{ "GLAVehicleScudLauncher", "SCIENCE_ScudLauncher" }, { "GLATankMarauder", "SCIENCE_MarauderTank" } };
+	const GeneralShares *army = styleShares(m_player->getSide(), armyStyle());
+	for (const auto &unlock : kUnlocks)
+	{
+		const UnitShare *share = shareOf(army, unlock[0]);
+		if (share && share->percent >= 14)
+			return unlock[1];
+	}
+	return nullptr;
+}
+
+// A Marauder grows a second gun with its first two salvage crates.
+Bool AIPlayer::wantsSalvage(const Object *unit) const
+{
+	return armyStyle() == STYLE_MARAUDERS && playsOnlineArmy() && endsWith(unit->getTemplate()->getName(), "GLATankMarauder") &&
+	    !unit->testWeaponSetFlag(WEAPONSET_CRATEUPGRADE_TWO);
+}
+
+// The Airfields and the Strategy Center, Propaganda Center or Palace the style's units need, a Black Market for the Buggies'
+// rockets, then the main unit furthest below its share.
+void AIPlayer::buildForStyle()
+{
+	if (!TheGameLogic->followsAIRules(AI_RULES_ARMY_STYLES) || !playsOnlineArmy() ||
+	    (TheGameLogic->getFrame() + 5 * m_player->getPlayerIndex()) % LOGICFRAMES_PER_SECOND != 0)
+		return;
+	m_styleHold = 0;
+	m_styleLead = nullptr;
+	const Int style = armyStyle();
+	if (!styleShares(m_player->getSide(), style))
+		return;
+	// Under attack USA and GLA still train the style's units, but save for nothing.
+	const Bool attacked = armedValueNear(m_baseCenter, max(300.0f, 1.5f * m_baseRadius), FALSE) > 0;
+	if (attacked && m_player->getSide().startsWith("China"))
+		return;
+	const UnsignedInt minute = TheGameLogic->getFrame() / (60u * LOGICFRAMES_PER_SECOND);
+	const auto owns = [this](KindOfType kind) { return m_player->countObjects(MAKE_KINDOF_MASK(kind), KINDOFMASK_NONE); };
+	// Online the Air Force has its Airfield before the War Factory.
+	const Bool airfieldFirst = m_player->getSide() == "AmericaAirForceGeneral" && (style == STYLE_COMANCHES || style == STYLE_RAPTORS) &&
+	    minute >= 1 && owns(KINDOF_FS_AIRFIELD) == 0;
+	if (!airfieldFirst && (owns(KINDOF_FS_WARFACTORY) == 0 || minute < 3))
+		return;
+	const Int airfields = style == STYLE_MIGS || style == STYLE_AURORAS || style == STYLE_RAPTORS ? (minute < 6 ? 1 : 2) : (style == STYLE_COMANCHES ? 1 : 0);
+	const Bool needsCenter = style == STYLE_NUKE_CANNONS || style == STYLE_AURORAS || style == STYLE_BUGGIES || style == STYLE_SCUDS;
+	const Int centers = needsCenter && minute >= 5 ? 1 : 0;
+	if (!attacked && owns(KINDOF_FS_AIRFIELD) < airfields)
+	{
+		m_styleHold = 1000;
+		queueRushStructure(KINDOF_FS_AIRFIELD, airfields);
+		return;
+	}
+	if (!attacked && owns(KINDOF_FS_ADVANCED_TECH) < centers)
+	{
+		m_styleHold = m_player->getSide().startsWith("China") ? 2000 : 2500;
+		queueRushStructure(KINDOF_FS_ADVANCED_TECH, centers);
+		return;
+	}
+	if (!attacked && style == STYLE_BUGGIES && minute >= 8 && owns(KINDOF_FS_BLACK_MARKET) == 0)
+	{
+		m_styleHold = 2500;
+		queueRushStructure(KINDOF_FS_BLACK_MARKET, 1);
+		return;
+	}
+	const ThingTemplate *lead = nullptr;
+	Real gap = 4.0f;
+	Bool idle = FALSE;
+	const Bool keepsFactory = !m_player->getSide().startsWith("China");
+	for (Object *factory = TheGameLogic->getFirstObject(); factory; factory = factory->getNextObject())
+	{
+		const ProductionUpdateInterface *production = factory->getProductionUpdateInterface();
+		if (factory->getControllingPlayer() != m_player || !production || factory->isEffectivelyDead() ||
+		    !(factory->isKindOf(KINDOF_FS_WARFACTORY) || factory->isKindOf(KINDOF_FS_AIRFIELD)) || (!keepsFactory && production->getProductionCount() > 0))
+			continue;
+		const CommandSet *set = TheControlBar->findCommandSet(factory->getCommandSetString());
+		for (Int i = 0; set && i < MAX_COMMANDS_PER_SET; ++i)
+		{
+			const CommandButton *button = set->getCommandButton(i);
+			const ThingTemplate *unit = button && button->getCommandType() == GUI_COMMAND_UNIT_BUILD ? button->getThingTemplate() : nullptr;
+			if (!unit || !leadsStyle(unit) || onlineArmyGap(unit) < gap)
+				continue;
+			if (unit == lead)
+			{
+				idle = idle || production->getProductionCount() == 0;
+				continue;
+			}
+			if (onlineArmyGap(unit) <= gap)
+				continue;
+			const CanMakeType can = TheBuildAssistant->canMakeUnit(factory, unit);
+			if (can != CANMAKE_OK && can != CANMAKE_NO_MONEY)
+				continue;
+			lead = unit;
+			gap = onlineArmyGap(unit);
+			idle = production->getProductionCount() == 0;
+		}
+	}
+	if (!lead)
+		return;
+	const Int price = lead->calcCostToBuild(m_player);
+	// Other units would take every free slot of a busy factory.
+	if (keepsFactory && gap > 10.0f && (!attacked || spendableCash() >= UnsignedInt(price)))
+		m_styleLead = lead;
+	if (!idle)
+		return;
+	if (spendableCash() >= UnsignedInt(price) && queueMaverickDefaultTeamUnit(lead, FALSE))
+	{
+		if (TheGlobalData->m_aiTrace)
+			printf("GX_STYLE_UNIT %u %d %d %s %.0f\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), style, lead->getName().str(), gap);
+		return;
+	}
+	if (!attacked)
+		m_styleHold = price;
+}
+
 // What we spent on each army unit, kept as the online shares were measured: money for units we trained.
 void AIPlayer::noteArmySpending(const Object *unit)
 {
@@ -690,7 +966,7 @@ void AIPlayer::noteArmySpending(const Object *unit)
 // The online share of a unit minus ours, in percentage points: above 0 the online players spend more on it.
 Real AIPlayer::onlineArmyGap(const ThingTemplate *unit) const
 {
-	const UnitShare *share = shareOf(sharesFor(m_player->getSide()), unit->getName());
+	const UnitShare *share = shareOf(sharesFor(m_player->getSide(), armyStyle()), unit->getName());
 	const Real target = share ? Real(share->percent) : 0.0f;
 	// The first few units say little about a mix: until $3k the online shares alone decide.
 	if (m_armySpend < 3000.0f)
@@ -716,7 +992,7 @@ Bool AIPlayer::swapForOnlineArmy(const ThingTemplate *asked)
 	if (!asked || !playsOnlineArmy() || m_armySpend < 5000.0f || !asked->isKindOf(KINDOF_CAN_ATTACK) ||
 	    asked->isKindOf(KINDOF_DOZER) || asked->isKindOf(KINDOF_HARVESTER) || onlineArmyGap(asked) > -10.0f)
 		return FALSE;
-	const GeneralShares *general = sharesFor(m_player->getSide());
+	const GeneralShares *general = sharesFor(m_player->getSide(), armyStyle());
 	const ThingTemplate *best = nullptr;
 	Real bestGap = 5.0f;
 	for (const ThingTemplate *t = TheThingFactory->firstTemplate(); t; t = t->friend_getNextTemplate())

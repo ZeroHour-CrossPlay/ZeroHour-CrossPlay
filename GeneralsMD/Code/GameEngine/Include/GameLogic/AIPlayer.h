@@ -683,6 +683,14 @@ protected:
 	Int onlineDueRank(const ThingTemplate *plan, UnsignedInt due) const;
 	Bool holdDefenseForFactory(const ThingTemplate *plan) const;
 	Bool playsOnlineArmy() const;
+	Int armyStyle() const;
+	Bool leadsStyle(const ThingTemplate *unit) const;
+	Bool wantsStyleUpgrade(const UpgradeTemplate *upgrade) const;
+	const char *styleScience() const;
+	Bool wantsSalvage(const Object *unit) const;
+	void buildForStyle();
+	Int m_styleHold = 0;	///< not saved: price of the next building or main unit of the army style
+	const ThingTemplate *m_styleLead = nullptr;	///< the style unit that gets the next free factory
 	void noteArmySpending(const Object *unit);
 	Real onlineArmyGap(const ThingTemplate *unit) const;
 	Int onlineArmyPoints(const ThingTemplate *unit) const;

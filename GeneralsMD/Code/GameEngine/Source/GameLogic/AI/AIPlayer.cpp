@@ -1888,7 +1888,7 @@ Bool AIPlayer::isPossibleToBuildTeam( TeamPrototype *proto, Bool requireIdleFact
 		}
 	}
 	cost *= TheAI->getAiData()->m_teamResourcesToBuild;
-	if (m_player->getMoney()->countMoney() < cost || ((m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stolenPlantHold > 0 || m_tunnelHold > 0 || m_captureResearchHold > 0 || m_heavyTankHold > 0) && spendableCash() < cost))	{
+	if (m_player->getMoney()->countMoney() < cost || ((m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stolenPlantHold > 0 || m_tunnelHold > 0 || m_captureResearchHold > 0 || m_heavyTankHold > 0 || m_styleHold > 0) && spendableCash() < cost))	{
 		notEnoughMoney = true;
 		++m_traceTeamPoor;
 		if (m_traceTeamPoorCost == 0 || Int(cost) < m_traceTeamPoorCost)
@@ -3632,6 +3632,14 @@ void AIPlayer::doUpgradesAndSkills()
 				break;
 			}
 		}
+		if (TheGameLogic->followsAIRules(AI_RULES_ARMY_STYLES) && playsOnlineArmy() && armyStyle() != 0)
+		{
+			const char *name = styleScience();
+			const ScienceType science = name ? TheScienceStore->getScienceFromInternalName(name) : SCIENCE_INVALID;
+			if (science != SCIENCE_INVALID && !m_player->hasScience(science) && m_player->isCapableOfPurchasingScience(science) &&
+			    m_player->attemptToPurchaseScience(science) && TheGlobalData->m_aiTrace)
+				printf("GX_SCIENCE %u %d %s\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), name);
+		}
 		// GeneralsX @feature ClaudeCode 19/12/2026 EA's GLA skill sets never take the Scud Launcher, so the
 		// tunnel tactic in AIPlayerHitAndRun.cpp had no launchers. From 183 the second point buys it, if the
 		// Arms Dealer offers Scuds at all: the Stealth General has none.
@@ -3984,6 +3992,7 @@ void AIPlayer::update()
 		doTechnicalSafety();
 		doAirStrikes();
 		saveForHeavyTank();
+		buildForStyle();
 		fitTankAddons();
 		buyUpgradesThatPay();
 		trainInIdleFactories();

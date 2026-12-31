@@ -527,5 +527,9 @@ enum AIRules
 	AI_RULES_NUKE_CANNON_ARTILLERY,
 	// @feature TigerWare 31/12/2026 Rangers stay on Flash-Bang Grenades against garrisoned buildings and infantry beyond rifle range.
 	AI_RULES_HOLD_FLASH_BANGS,
-	AI_RULES_CURRENT = AI_RULES_HOLD_FLASH_BANGS
+	// @feature TigerWare 31/12/2026 Against humans China draws one of several armies top players win with.
+	AI_RULES_ARMY_STYLES,
+	// @feature TigerWare 31/12/2026 USA and GLA draw one of several armies against humans too.
+	AI_RULES_USA_GLA_STYLES,
+	AI_RULES_CURRENT = AI_RULES_USA_GLA_STYLES
 };

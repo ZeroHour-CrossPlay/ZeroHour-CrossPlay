@@ -209,7 +209,7 @@ void AIPlayer::buyUpgradesThatPay()
 			for (size_t s = 0; s < button->getScienceVec().size() && sciences; ++s)
 				sciences = m_player->hasScience(button->getScienceVec()[s]);
 			const Real price = (Real)upgrade->calcCostToBuild(m_player);
-			if (!sciences || price <= 0.0f || cash < UnsignedInt(price) || army < armyPerPrice * price || rarelyBought(upgrade))
+			if (!sciences || price <= 0.0f || cash < UnsignedInt(price) || army < (wantsStyleUpgrade(upgrade) ? 4.0f : armyPerPrice) * price || rarelyBought(upgrade))
 				continue;
 			Real improved = 0.0f, margin = army / (kArmyPerPriceNoUnit * price);
 			if (improvesArmy(upgrade))
@@ -217,7 +217,7 @@ void AIPlayer::buyUpgradesThatPay()
 				for (size_t u = 0; u < units.size(); ++u)
 					if (improvedBy(units[u].first, upgrade))
 						improved += units[u].second;
-				margin = improved / (improvedPerPrice * price);
+				margin = improved / ((wantsStyleUpgrade(upgrade) ? 0.5f : improvedPerPrice) * price);
 			}
 			if (margin >= bestMargin)
 			{
@@ -405,7 +405,7 @@ Int AIPlayer::winnersIncomeDue(Bool hackers) const
 UnsignedInt AIPlayer::spendableCash() const
 {
 	const UnsignedInt cash = m_player->getMoney()->countMoney();
-	const UnsignedInt held = UnsignedInt(max(0, m_winnersIncomeHold) + max(0, m_claimHold) + max(0, m_stolenPlantHold) + max(0, m_tunnelHold) + max(0, m_captureResearchHold) + max(0, m_heavyTankHold));
+	const UnsignedInt held = UnsignedInt(max(0, m_winnersIncomeHold) + max(0, m_claimHold) + max(0, m_stolenPlantHold) + max(0, m_tunnelHold) + max(0, m_captureResearchHold) + max(0, m_heavyTankHold) + max(0, m_styleHold));
 	return cash > held ? cash - held : 0;
 }
 
@@ -448,7 +448,7 @@ Bool AIPlayer::armyCoversKnownEnemies()
 Bool AIPlayer::keepsIncomeHold(const ThingTemplate *tmpl) const
 {
 	const Bool oilHold = m_captureResearchHold > 0 && tmpl && !tmpl->isKindOf(KINDOF_FS_SUPPLY_CENTER);
-	return (m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stolenPlantHold > 0 || m_tunnelHold > 0 || m_heavyTankHold > 0 || oilHold) && tmpl && tmpl != m_winnersHeldBuilding && !tmpl->isKindOf(KINDOF_FS_SUPPLY_DROPZONE) && !tmpl->isKindOf(KINDOF_FS_BLACK_MARKET) &&
+	return (m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stolenPlantHold > 0 || m_tunnelHold > 0 || m_heavyTankHold > 0 || m_styleHold > 0 || oilHold) && tmpl && tmpl != m_winnersHeldBuilding && !tmpl->isKindOf(KINDOF_FS_SUPPLY_DROPZONE) && !tmpl->isKindOf(KINDOF_FS_BLACK_MARKET) &&
 	    !tmpl->isKindOf(KINDOF_FS_INTERNET_CENTER) && !tmpl->isKindOf(KINDOF_CASH_GENERATOR) && !tmpl->isKindOf(KINDOF_FS_POWER) &&
 	    !(tmpl->isKindOf(KINDOF_FS_BASE_DEFENSE) && defenseBelowShare());	// against computers the defenses come first
 }
@@ -458,6 +458,9 @@ Bool AIPlayer::trainsBesideIncomeHold(const ThingTemplate *unit) const
 {
 	if (!unit || unit->isKindOf(KINDOF_DOZER) || unit->isKindOf(KINDOF_HARVESTER) || unit->isKindOf(KINDOF_MONEY_HACKER))
 		return TRUE;
+	if (m_styleLead && unit != m_styleLead && !unit->isKindOf(KINDOF_INFANTRY) &&
+	    unit->isKindOf(KINDOF_AIRCRAFT) == m_styleLead->isKindOf(KINDOF_AIRCRAFT))
+		return FALSE;
 	if (m_oilCapturersFirst && unit->isKindOf(KINDOF_INFANTRY) && !isOilCapturerType(unit))
 		return FALSE;
 	// Leave the first War Factory's price.
@@ -483,7 +486,7 @@ Bool AIPlayer::trainsBesideIncomeHold(const ThingTemplate *unit) const
 	Int planned = 0;
 	if (m_defenseToppedUpAt && TheGameLogic->getFrame() < m_defenseToppedUpAt + 60u * LOGICFRAMES_PER_SECOND && defenseBelowShare())
 		defenseWorth(&planned);
-	if (m_winnersIncomeHold <= 0 && m_claimHold <= 0 && m_stolenPlantHold <= 0 && m_tunnelHold <= 0 && m_captureResearchHold <= 0 && m_heavyTankHold <= 0 && planned <= 0)
+	if (m_winnersIncomeHold <= 0 && m_claimHold <= 0 && m_stolenPlantHold <= 0 && m_tunnelHold <= 0 && m_captureResearchHold <= 0 && m_heavyTankHold <= 0 && m_styleHold <= 0 && planned <= 0)
 		return TRUE;
 	return spendableCash() >= UnsignedInt(unit->calcCostToBuild(m_player) + planned);
 }

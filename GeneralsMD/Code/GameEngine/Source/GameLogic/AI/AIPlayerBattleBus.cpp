@@ -361,7 +361,7 @@ void AIPlayer::doSalvage()
 		AIUpdateInterface *ai = o->getAI();
 		for (Int c = 0; c < numCrates; ++c)
 		{
-			const Real d = wingDist(*crates[c]->getPosition(), *o->getPosition());
+			Real d = wingDist(*crates[c]->getPosition(), *o->getPosition());
 			// One already on its way there keeps it.
 			if (ai->isMoving() && d < sqr(400.0f) && wingDist(*ai->getGoalPosition(), *crates[c]->getPosition()) < sqr(30.0f))
 			{
@@ -369,7 +369,12 @@ void AIPlayer::doSalvage()
 				fetchDist[c] = -1.0f;
 				continue;
 			}
-			if (!ai->isIdle() || d > sqr(400.0f) || (fetcher[c] && d >= fetchDist[c]))
+			// A Marauder short of its guns goes first and from further away, also from a march past the crate.
+			const Bool wants = wantsSalvage(o);
+			const Bool free = ai->isIdle() || (wants && ai->isMoving() && !ai->isAttacking() && d < sqr(350.0f));
+			if (wants)
+				d *= 0.25f;
+			if (!free || d > sqr(400.0f) || (fetcher[c] && d >= fetchDist[c]))
 				continue;
 			fetcher[c] = o;
 			fetchDist[c] = d;
