@@ -329,6 +329,7 @@ TEST(AIRules, OnlyOurOwnReplayTagsCount)
 		return number;
 	};
 	EXPECT_EQ(333, rules("TW=333;US=1;M=00maps/a;SD=1;S=X:;"));
+	EXPECT_EQ(333, rules("TW=333;TWV=1.6.28;US=1;M=00maps/a;SD=1;S=X:;"));
 	EXPECT_EQ(281, rules("GX=281;US=1;M=00maps/a;SD=1;S=X:;"));
 	EXPECT_EQ(AI_RULES_RETAIL, rules("GX=400;US=1;M=00maps/a;SD=1;S=X:;"));
 	EXPECT_EQ(AI_RULES_RETAIL, rules("AI=7;US=1;M=00maps/a;SD=1;S=X:;"));

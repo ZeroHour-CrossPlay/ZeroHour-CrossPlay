@@ -688,7 +688,7 @@ void RecorderClass::startRecording(GameDifficulty diff, GameMode originalGameMod
 	DEBUG_LOG(("RecorderClass::startRecording - theSlotList = %s", theSlotList.str()));
 
 	// write slot list (starting spots, color, alliances, etc
-	m_file->writeFormat("TW=%d;%s", AI_RULES_CURRENT, theSlotList.str());
+	m_file->writeFormat("TW=%d;TWV=%s;%s", AI_RULES_CURRENT, GitReleaseVersion, theSlotList.str());
 	m_file->writeChar("\0");
 
 	m_file->writeFormat("%d", localIndex);

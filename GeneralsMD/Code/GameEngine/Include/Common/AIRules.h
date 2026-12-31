@@ -3,7 +3,8 @@
 
 // The replay header starts with "TW=<rules>;", up to 1.6.26 with "GX=<rules>;". Without either it is a replay of the
 // original game or another release, and follows the retail rules.
-// Since 1.6.28 a replay also contains what the computer players did (AIRecord.h) and they don't think during playback.
+// Since 1.6.28 "TWV=<version>;" follows, for finding the game a replay was recorded with. Nothing reads it yet.
+// Since then a replay also contains what the computer players did (AIRecord.h) and they don't think during playback.
 // The rules still count for older replays, and for units that don't ask their computer player.
 enum AIRules
 {
