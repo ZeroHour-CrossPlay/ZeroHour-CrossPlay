@@ -47,7 +47,7 @@ It is a free, open-source and independent fork of [GeneralsX](https://github.com
 ### Download & Play
 * 📦 **[Download the latest release](../../releases/latest)** for Windows (x64), macOS (Apple Silicon), Linux (x64, Flatpak) or Android (APK)
 * 🎮 **[Get the original game on Steam](https://store.steampowered.com/app/2732960/Command__Conquer_Generals_Zero_Hour/)**, its game files are required (The First Decade, the EA App and retail CDs work too)
-* 📖 **[Installation guide](docs/HOWTO/INSTALLATION.md)** for Windows, macOS, Linux and Android
+* 📖 **[Installation guide](docs/HOWTO/INSTALLATION.md)** for Windows, macOS, Linux, Android, iPhone and iPad (test version)
 * 🛡️ **Checked for viruses**: We scan every Windows version with Microsoft Defender before we release it. If your antivirus still reports something, [let us know](../../issues) and we'll look into it right away. The source code is public, so anyone can check what's inside.
 * 🌐 **[zerohour.tigerware.eu](https://zerohour.tigerware.eu)**, the project page
 * 🐞 **[Report a problem](../../issues)**, with your version from the options menu
