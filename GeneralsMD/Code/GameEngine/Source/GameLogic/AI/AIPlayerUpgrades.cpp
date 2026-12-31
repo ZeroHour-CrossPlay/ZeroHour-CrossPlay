@@ -187,6 +187,7 @@ void AIPlayer::buyUpgradesThatPay()
 
 	const UpgradeTemplate *best = nullptr;
 	Real bestMargin = 1.0f, bestImproved = 0.0f;
+	const UpgradeTemplate *scan = nullptr;	// against units we cannot see
 	// The Infantry General's winners buy with an army of 3-5 times the price and few units that use it yet.
 	const Bool infantryGeneral = TheGameLogic->followsAIRules(AI_RULES_INFANTRY_GENERAL_UPGRADES) && m_player->getSide() == "ChinaInfantryGeneral";
 	const Real armyPerPrice = infantryGeneral ? 4.0f : kArmyPerPrice;
@@ -209,6 +210,12 @@ void AIPlayer::buyUpgradesThatPay()
 			for (size_t s = 0; s < button->getScienceVec().size() && sciences; ++s)
 				sciences = m_player->hasScience(button->getScienceVec()[s]);
 			const Real price = (Real)upgrade->calcCostToBuild(m_player);
+			if (m_invisibleAttacks >= 3 && sciences && strstr(upgrade->getUpgradeName().str(), "GLARadarVanScan") && cash >= UnsignedInt(price))
+			{
+				if (std::any_of(units.begin(), units.end(), [](const std::pair<const ThingTemplate *, Real> &u) { return isRadarVan(u.first); }))
+					scan = upgrade;
+				continue;
+			}
 			if (!sciences || price <= 0.0f || cash < UnsignedInt(price) || army < (wantsStyleUpgrade(upgrade) ? 4.0f : armyPerPrice) * price || rarelyBought(upgrade))
 				continue;
 			Real improved = 0.0f, margin = army / (kArmyPerPriceNoUnit * price);
@@ -227,6 +234,8 @@ void AIPlayer::buyUpgradesThatPay()
 			}
 		}
 	}
+	if (scan)
+		best = scan;
 	if (!best || !buildUpgrade(best->getUpgradeName()))
 		return;
 	if (TheGlobalData->m_aiTrace)

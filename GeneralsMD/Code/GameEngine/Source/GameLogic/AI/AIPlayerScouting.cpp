@@ -580,6 +580,8 @@ void AIPlayer::doScouting()
 			SpecialPowerModuleInterface *mod = obj->findSpecialPowerModuleInterface( kReconPowers[p] );
 			if( mod == nullptr || !mod->isReady() )
 				continue;
+			if (kReconPowers[p] == SPECIAL_RADAR_VAN_SCAN && TheGameLogic->followsAIRules(AI_RULES_SCAN_INVISIBLE_ATTACKERS))
+				continue;
 
 			Coord3D reconTarget;
 			Bool hasReconTarget = FALSE;
@@ -810,4 +812,76 @@ Bool AIPlayer::scoutTurnsBack( Object *scout, Int slot )
 				scout->getTemplate()->getName().str(), defense->getTemplate()->getName().str(), int( lookout.x ), int( lookout.y ),
 				shelter ? shelter->getTemplate()->getName().str() : "home", shelterFires ? " fires" : "" );
 	return TRUE;
+}
+
+// Pathfinders stay invisible while they shoot. A player sees where the shots come from.
+void AIPlayer::noteInvisibleAttack(const Object *victim, ObjectID attacker)
+{
+	if (!TheGameLogic->followsAIRules(AI_RULES_SCAN_INVISIBLE_ATTACKERS) || !victim || !m_player->getSide().startsWith("GLA"))
+		return;
+	const Object *enemy = TheGameLogic->findObjectByID(attacker);
+	if (!enemy || enemy->isEffectivelyDead() || enemy->isKindOf(KINDOF_STRUCTURE) || enemy->isKindOf(KINDOF_AIRCRAFT) ||
+	    m_player->getRelationship(enemy->getTeam()) != ENEMIES || !enemy->testStatus(OBJECT_STATUS_STEALTHED) ||
+	    enemy->testStatus(OBJECT_STATUS_DETECTED))
+		return;
+	const UnsignedInt now = TheGameLogic->getFrame();
+	if (m_invisibleFrame == 0 || now >= m_invisibleFrame + LOGICFRAMES_PER_SECOND)
+		++m_invisibleAttacks;
+	m_invisibleAt = *enemy->getPosition();
+	m_invisibleFrame = now;
+}
+
+// Scans the spot an invisible enemy shot from in the last seconds, and sends idle units near it at what shows up.
+void AIPlayer::scanInvisibleAttackers()
+{
+	const UnsignedInt now = TheGameLogic->getFrame();
+	const Int me = m_player->getPlayerIndex();
+	if (!TheGameLogic->followsAIRules(AI_RULES_SCAN_INVISIBLE_ATTACKERS) || !isMaverickAI() || !m_player->getSide().startsWith("GLA") ||
+	    TheGameLogic->isInSinglePlayerGame() || (now + 5 * me) % LOGICFRAMES_PER_SECOND != 11)
+		return;
+	if (m_invisibleAttacks > 0 && now % (60u * LOGICFRAMES_PER_SECOND) < LOGICFRAMES_PER_SECOND)
+		--m_invisibleAttacks;
+	Object *van = nullptr;
+	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+	{
+		if (o->getControllingPlayer() != m_player || o->isEffectivelyDead())
+			continue;
+		const BodyModuleInterface *body = o->getBodyModule();
+		const DamageInfo *hit = body ? body->getLastDamageInfo() : nullptr;
+		if (hit && body->getLastDamageTimestamp() && *body->getLastDamageTimestamp() + LOGICFRAMES_PER_SECOND > now)
+			noteInvisibleAttack(o, hit->in.m_sourceID);
+		SpecialPowerModuleInterface *scan = van ? nullptr : o->findSpecialPowerModuleInterface(SPECIAL_RADAR_VAN_SCAN);
+		if (scan && scan->isReady())
+			van = o;
+	}
+	if (m_invisibleFrame == 0 || now > m_invisibleFrame + 12u * LOGICFRAMES_PER_SECOND)
+		return;
+	if (van && now <= m_invisibleFrame + 4u * LOGICFRAMES_PER_SECOND)
+	{
+		van->findSpecialPowerModuleInterface(SPECIAL_RADAR_VAN_SCAN)->doSpecialPowerAtLocation(&m_invisibleAt, 0.0f, CMD_FROM_AI);
+		m_invisibleScanFrame = now;
+		if (TheGlobalData->m_aiTrace)
+			printf("GX_STEALTH_SCAN %u %d %.0f %.0f %d\n", now, me, m_invisibleAt.x, m_invisibleAt.y, m_invisibleAttacks);
+	}
+	// Only what a scan shows, for the 10 seconds it lasts.
+	if (m_invisibleScanFrame == 0 || now > m_invisibleScanFrame + 10u * LOGICFRAMES_PER_SECOND)
+		return;
+	Object *shown = nullptr;
+	for (Object *o = TheGameLogic->getFirstObject(); o && !shown; o = o->getNextObject())
+		if (!o->isEffectivelyDead() && o->testStatus(OBJECT_STATUS_STEALTHED) && o->testStatus(OBJECT_STATUS_DETECTED) &&
+		    m_player->getRelationship(o->getTeam()) == ENEMIES && wingDist(*o->getPosition(), m_invisibleAt) < sqr(150.0f))
+			shown = o;
+	Int sent = 0;
+	for (Object *o = TheGameLogic->getFirstObject(); shown && o && sent < 6; o = o->getNextObject())
+	{
+		if (o->getControllingPlayer() != m_player || o->isEffectivelyDead() || o->isContained() || o->isKindOf(KINDOF_STRUCTURE) ||
+		    !o->isKindOf(KINDOF_CAN_ATTACK) || !o->getAI() || !o->getAI()->isIdle() || o->isKindOf(KINDOF_DOZER) || o->isKindOf(KINDOF_HARVESTER) ||
+		    wingDist(*o->getPosition(), *shown->getPosition()) > sqr(500.0f) ||
+		    o->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, shown, CMD_FROM_AI) < ATTACKRESULT_POSSIBLE_AFTER_MOVING)
+			continue;
+		o->getAI()->aiAttackObject(shown, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
+		++sent;
+	}
+	if (sent > 0 && TheGlobalData->m_aiTrace)
+		printf("GX_STEALTH_SHOWN %u %d %s %d\n", now, me, shown->getTemplate()->getName().str(), sent);
 }

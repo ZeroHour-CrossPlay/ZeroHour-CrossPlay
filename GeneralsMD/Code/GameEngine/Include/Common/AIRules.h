@@ -535,5 +535,7 @@ enum AIRules
 	AI_RULES_ONE_SALVAGE_CRATE_EACH,
 	// @feature TigerWare 31/12/2026 Auroras, which every shot misses on their attack run, bomb all air defenses of a spot at once.
 	AI_RULES_AURORA_GROUP_STRIKES,
-	AI_RULES_CURRENT = AI_RULES_AURORA_GROUP_STRIKES
+	// @feature TigerWare 31/12/2026 GLA buys the Radar Van's scan once invisible units shoot at it, and keeps it to reveal them.
+	AI_RULES_SCAN_INVISIBLE_ATTACKERS,
+	AI_RULES_CURRENT = AI_RULES_SCAN_INVISIBLE_ATTACKERS
 };

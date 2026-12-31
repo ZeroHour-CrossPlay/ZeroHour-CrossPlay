@@ -3994,6 +3994,7 @@ void AIPlayer::update()
 		saveForHeavyTank();
 		buildForStyle();
 		fitTankAddons();
+		scanInvisibleAttackers();
 		buyUpgradesThatPay();
 		trainInIdleFactories();
 		if (m_player->getSide().startsWith("GLA"))

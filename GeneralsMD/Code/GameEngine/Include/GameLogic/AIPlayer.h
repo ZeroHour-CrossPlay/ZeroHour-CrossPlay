@@ -692,12 +692,17 @@ protected:
 	Int m_styleHold = 0;	///< not saved: price of the next building or main unit of the army style
 	const ThingTemplate *m_styleLead = nullptr;	///< the style unit that gets the next free factory
 	UnsignedInt m_auroraWaitFrame = 0;	///< not saved: since when Auroras wait for the rest of their group
+	Coord3D m_invisibleAt = { 0.0f, 0.0f, 0.0f };	///< not saved: where an invisible enemy last shot from
+	UnsignedInt m_invisibleFrame = 0;	///< not saved: when; 0 = never
+	UnsignedInt m_invisibleScanFrame = 0;	///< not saved: last Radar Van Scan there; 0 = never
+	Int m_invisibleAttacks = 0;	///< not saved: seconds with such an attack, fading by one a minute
 	void noteArmySpending(const Object *unit);
 	Real onlineArmyGap(const ThingTemplate *unit) const;
 	Int onlineArmyPoints(const ThingTemplate *unit) const;
 	Bool swapForOnlineArmy(const ThingTemplate *asked);
 	Bool inAirStrike(ObjectID id) const;
 	void doAirStrikes();
+	void scanInvisibleAttackers();
 	Bool strikeAirDefenses(Object **ready, Int *readyCount);
 	struct UnitSpend
 	{
@@ -761,6 +766,7 @@ public:
 	Bool isPulledBack(ObjectID unit) const;	///< its move stays a move (AI_RULES_PLAIN_RETREATS)
 	void endPullBack(ObjectID unit, const AICommandParms &command);
 	void noteIdleFactory(const Object *factory);	///< AI_RULES_IDLE_FACTORY_UNITS: an event left this factory with nothing to train
+	void noteInvisibleAttack(const Object *victim, ObjectID attacker);	///< an attack by an enemy we cannot see
 protected:
 	void expandWithRichBank(Int idleWar, Int idleBarracks);
 	void trainInIdleFactories();	///< AI_RULES_IDLE_FACTORY_UNITS
