@@ -539,5 +539,7 @@ enum AIRules
 	AI_RULES_SCAN_INVISIBLE_ATTACKERS,
 	// @bugfix TigerWare 31/12/2026 A Rocket Buggy that pulls back to reload does so: its move became an attack-move, or other orders sent it back.
 	AI_RULES_BUGGIES_BREAK_OFF,
-	AI_RULES_CURRENT = AI_RULES_BUGGIES_BREAK_OFF
+	// @feature TigerWare 31/12/2026 A unit told to pull back drops its target first: the move used to drive at the target.
+	AI_RULES_RETREATS_DROP_TARGET,
+	AI_RULES_CURRENT = AI_RULES_RETREATS_DROP_TARGET
 };

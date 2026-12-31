@@ -214,8 +214,12 @@ Bool AIPlayer::fallbackPoint(const Object *unit, const Coord3D &home, Coord3D *o
 // A move that the unit's mood does not turn into an attack-move.
 void AIPlayer::pullBack(Object *unit, const Coord3D &to)
 {
+	const Bool dropsTarget = TheGameLogic->followsAIRules(AI_RULES_RETREATS_DROP_TARGET) && isMaverickAI() && !TheGameLogic->isInSinglePlayerGame();
+	// A move given during an attack runs inside it, and heads for the goal object as long as there is one.
+	if (dropsTarget && unit->getAI()->getGoalObject())
+		unit->getAI()->aiIdle(CMD_FROM_AI);
 	unit->getAI()->aiMoveToPosition(&to, CMD_FROM_AI);
-	if (!TheGameLogic->followsAIRules(AI_RULES_PLAIN_RETREATS) || !isMaverickAI() || isRushAI() || TheGameLogic->isInSinglePlayerGame())
+	if (!dropsTarget && (!TheGameLogic->followsAIRules(AI_RULES_PLAIN_RETREATS) || !isMaverickAI() || isRushAI() || TheGameLogic->isInSinglePlayerGame()))
 		return;
 	for (auto it = m_pulledBack.begin(); it != m_pulledBack.end();)
 		it = TheGameLogic->findObjectByID(it->first) ? std::next(it) : m_pulledBack.erase(it);
