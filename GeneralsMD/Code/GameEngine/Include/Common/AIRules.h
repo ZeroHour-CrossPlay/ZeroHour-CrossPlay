@@ -547,5 +547,18 @@ enum AIRules
 	AI_RULES_RAPTOR_SPOT_STRIKES,
 	// @feature TigerWare 31/12/2026 The Infantry General's usual army fights from Listening Outposts.
 	AI_RULES_INFANTRY_OUTPOSTS,
-	AI_RULES_CURRENT = AI_RULES_INFANTRY_OUTPOSTS
+	// @feature TigerWare 31/12/2026 Jets fly home around known air defenses, as they already do on the way to their target.
+	AI_RULES_SAFE_FLIGHT_HOME,
+	// @feature TigerWare 31/12/2026 The Air Force General's Raptor wing destroys defenses that fire missiles, which its lasers shoot down.
+	AI_RULES_RAPTORS_VS_PATRIOTS,
+	// @feature TigerWare 31/12/2026 A teammate's beacon: the Raptor wing destroys all defenses there, gathering up to 30 seconds, else a general's power hits them.
+	// Next to a teammate's base it calls for help against the attackers. The answer shows as a message and on the beacon.
+	AI_RULES_BEACON_ON_DEFENSE,
+	// @feature TigerWare 31/12/2026 The ground army answers a teammate's beacon too: an attack wave there, or help against the attackers.
+	AI_RULES_BEACON_GROUND,
+	// @feature TigerWare 31/12/2026 Raptor group strikes count every gun by its real range, and those seen in the last minute.
+	AI_RULES_RAPTORS_COUNT_ALL_GUNS,
+	// @feature TigerWare 31/12/2026 The Raptor wing gathers up to 20 seconds for a group of air defenses it has enough jets for.
+	AI_RULES_RAPTORS_GATHER,
+	AI_RULES_CURRENT = AI_RULES_RAPTORS_GATHER
 };

@@ -204,6 +204,7 @@ public:
 	Bool holdsSneakAttack() const { return m_sneakLoading; }
 	Bool reservesSatellite(UnsignedInt frame) const { return (isWingPocket() || raptorWing()) && (frame < m_wingReserveUntil || frame < m_wingScanUntil); }
 	Bool isWingPocket() const { return m_wingRole == WingPocket; }
+	Bool safeWayHome(const Object *jet, const Coord3D &home, Coord3D *turn) const;
 	// A pocket Air Force with money its Raptor wing cannot use also builds ground units.
 	Bool pocketHasSurplus() const;
 	// A Sentry Drone beyond the stealth detectors the AI wants, also when a skirmish script orders it.
@@ -639,8 +640,27 @@ protected:
 	RaptorPair m_volley[maxRaptorPairs] = {};
 	Int m_volleySize = 0;
 	UnsignedInt m_volleyEnd = 0;
-	Bool planRaptorVolley(Object **flight, Int ready, Object **aa, Int guns, const ObjectID *missions, Int missionCount);
-	Int pickRaptorSpots(const std::vector<Object *> &guns, const std::vector<Int> &pairs, Int available, Object **targets) const;
+	Bool planRaptorVolley(Object **flight, Int ready, Object **aa, Int guns, const ObjectID *missions, Int missionCount,
+	                      const std::vector<Object *> &posts, const Coord3D *area, Int wing);
+	Int pickRaptorSpots(const std::vector<Object *> &guns, const std::vector<Int> &pairs, Int harmful, const Coord3D *area, Int available,
+	                    Object **targets, Int *shortest) const;
+	Bool wingBaseAttacked() const;
+	Bool gatherForSpot(Int pairs, Int wing);
+	UnsignedInt m_spotWaitFrame = 0;	///< not saved: since when the Raptors gather for a group of air defenses
+	enum BeaconCall { BeaconNone, BeaconDefenses, BeaconHelp, BeaconAttack };
+	BeaconCall readBeacon(const Object *beacon) const;
+	void answerBeacon();
+	Bool useBeaconPower();
+	Object *beaconWaveTarget() const;
+	ObjectID m_beaconWaveID = INVALID_ID;	///< not saved: the beacon our last ground wave went to
+	void sayAtBeacon(const char *label, const WideChar *text);
+	BeaconCall m_beaconCall = BeaconNone;	///< not saved, like the rest: what a teammate's beacon asks for
+	ObjectID m_beaconID = INVALID_ID;
+	Coord3D m_beaconAt = { 0.0f, 0.0f, 0.0f };
+	UnsignedInt m_beaconFrame = 0;	///< since when the Raptor wing has time for it
+	UnsignedInt m_beaconPowerFrame = 0;	///< our last general's power on one; 0 = never
+	ObjectID m_beaconSaidID = INVALID_ID;	///< the beacon the answers below are about
+	std::vector<const char *> m_beaconSaid;	///< answers given, so none is repeated
 	void launchDueRaptorPairs();
 	Bool waitsForVolley(ObjectID jet) const;
 	Bool isVolleyTarget(ObjectID target) const;

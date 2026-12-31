@@ -840,6 +840,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/AIPlayerAdaptiveEconomy.cpp
     Source/GameLogic/AI/AIPlayerAirWing.cpp
     Source/GameLogic/AI/AIPlayerBasePlanning.cpp
+    Source/GameLogic/AI/AIPlayerBeacons.cpp
     Source/GameLogic/AI/AIPlayerMassStrike.cpp
     Source/GameLogic/AI/AIPlayerOil.cpp
     Source/GameLogic/AI/AIPlayerOnlinePlay.cpp

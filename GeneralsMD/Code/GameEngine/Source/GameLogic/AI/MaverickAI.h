@@ -170,6 +170,8 @@ Bool wingIsHelicopter(const Object *target);
 Bool wingEligibleTarget(const Object *target);
 Real wingLaserRange(const ThingTemplate *type);
 Bool wingLaserCovered(const Object *target, const Player *player);
+constexpr Real BEACON_RANGE = 450.0f;	// what a teammate's beacon marks around it
+Bool isBeaconAttacker(const Object *o, const Player *player, const Coord3D &at);
 Object *wingPartialTarget(Object *jet, Player *player, Object *const *guns, Int gunCount, Bool routes);
 Int wingJetsFor( Object *jet, const Object *target, Int fewest, Real share );
 void wingSecondFactory( Player *player, Object **jets, Int count, Object *const *factories, const Int *need, const Real *score, Int factoryCount, const Object *first );

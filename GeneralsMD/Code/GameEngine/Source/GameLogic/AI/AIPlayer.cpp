@@ -3706,6 +3706,7 @@ void AIPlayer::update()
 
 	const Bool noRushMatch = TheGameLogic->getNoRushMinutes() != 0;
 	const Bool stalled = isRushAI() && !noRushMatch && rushIsStalled(m_player);
+	answerBeacon();
 	updateWing();
 	if (TheGlobalData->m_aiTrace && TheGameLogic->getFrame() == 10)
 		for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())

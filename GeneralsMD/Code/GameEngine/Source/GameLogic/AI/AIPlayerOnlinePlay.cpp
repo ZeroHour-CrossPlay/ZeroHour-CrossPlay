@@ -323,15 +323,15 @@ struct AirGuns
 	Int count = 0;
 };
 
-// Every known enemy gun that shoots at aircraft, with its reach.
-void gatherAirGuns(const Player *player, AirGuns *guns)
+// Every known enemy gun that shoots at aircraft, with its reach. 'lasers': without those whose missiles a King Raptor shoots down.
+void gatherAirGuns(const Player *player, AirGuns *guns, Bool lasers = FALSE)
 {
 	const Int me = player->getPlayerIndex();
 	for (Object *o = TheGameLogic->getFirstObject(); o && guns->count < MAX_AIR_GUNS; o = o->getNextObject())
 	{
 		if (o->isEffectivelyDead() || o->isContained() || o->isKindOf(KINDOF_AIRCRAFT) || !o->isKindOf(KINDOF_CAN_ATTACK) ||
 		    player->getRelationship(o->getTeam()) != ENEMIES || !maverickTemplateCanAttackAir(o->getTemplate()) ||
-		    !maverickKnowsAbout(o, me))
+		    !maverickKnowsAbout(o, me) || (lasers && maverickTemplateMissileAA(o->getTemplate())))
 			continue;
 		guns->at[guns->count] = *o->getPosition();
 		guns->reach[guns->count] = maverickTemplateMaxWeaponRange(o->getTemplate()) + 40.0f;
@@ -1032,6 +1032,23 @@ Bool AIPlayer::swapForOnlineArmy(const ThingTemplate *asked)
 }
 
 // ---- Air strikes --------------------------------------------------------------------------------
+
+// The turn a jet takes on its way home when the straight way leads past clearly more air defenses.
+Bool AIPlayer::safeWayHome(const Object *jet, const Coord3D &home, Coord3D *turn) const
+{
+	if (!TheGameLogic->followsAIRules(AI_RULES_SAFE_FLIGHT_HOME) || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame())
+		return FALSE;
+	AirGuns guns;
+	gatherAirGuns(m_player, &guns, wingLaserRange(jet->getTemplate()) > 0.0f);
+	const Coord3D &at = *jet->getPosition();
+	if (gunsAt(guns, at.x, at.y) > 0.0f)
+		return FALSE;	// out of the fire first, the way it came: a turn would keep it there
+	Bool turned = FALSE;
+	airWay(guns, at, home, 0.0f, turn, &turned);
+	if (turned && TheGlobalData->m_aiTrace)
+		printf("GX_WAY_HOME %u %d %d %.0f %.0f\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), int(jet->getID()), turn->x, turn->y);
+	return turned;
+}
 
 Bool AIPlayer::inAirStrike(ObjectID id) const
 {
