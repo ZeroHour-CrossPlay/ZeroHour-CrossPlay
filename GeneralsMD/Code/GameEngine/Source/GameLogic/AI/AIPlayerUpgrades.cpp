@@ -505,6 +505,19 @@ Bool AIPlayer::hasLastingIncome() const
 	    m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_MONEY_HACKER), KINDOFMASK_NONE) >= 4;
 }
 
+// Without lasting income an AI is broke by minute 12 and loses anyway: under pressure, too, it saves for the first three
+// sources, and for more once its supplies run low.
+Bool AIPlayer::incomeComesFirst() const
+{
+	if (!TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_PEOPLE) || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame() ||
+	    TheGameLogic->getFrame() < 300u * LOGICFRAMES_PER_SECOND)
+		return FALSE;
+	const Int sources = m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_BLACK_MARKET), KINDOFMASK_NONE) +
+	    m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_SUPPLY_DROPZONE), KINDOFMASK_NONE) +
+	    m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_MONEY_HACKER), KINDOFMASK_NONE) / 4;
+	return sources < 3 || suppliesLeft() < 10000;
+}
+
 // Defense share of all spending by minute 8-15 for the winners against Hard AI: USA 9-13%, China 8-9%, GLA 5-6%.
 Bool AIPlayer::defenseBelowShare() const
 {

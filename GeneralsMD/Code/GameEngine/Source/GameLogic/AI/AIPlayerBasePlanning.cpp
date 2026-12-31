@@ -616,6 +616,8 @@ Bool AIPlayer::baseQuietToSave() const
 {
 	const Real range = max(300.0f, 1.5f * m_baseRadius);
 	const Int theirs = armedValueNear(m_baseCenter, range, FALSE);
+	if (theirs > 0 && incomeComesFirst())
+		return theirs <= armedValueNear(m_baseCenter, range, TRUE);
 	return theirs <= 0 || (isRushAI() && TheGameLogic->followsAIRules(AI_RULES_RUSH_STRATEGY_CENTER) &&
 		m_player->getSide().startsWith("America") && theirs <= armedValueNear(m_baseCenter, range, TRUE));
 }
@@ -630,7 +632,7 @@ Bool AIPlayer::investInSecondaryIncome(Int *hold)
 	// Against computers, defenses at the winners' share are safety enough.
 	const Bool safe = TheGameLogic->followsAIRules(AI_RULES_INCOME_LIKE_WINNERS) && !TheGameLogic->isInSinglePlayerGame() &&
 		(armyCoversKnownEnemies() || (keepsDefenseShare() && TheGameLogic->getFrame() >= 120u * LOGICFRAMES_PER_SECOND &&
-		                              !defenseBelowShare()));
+		                              !defenseBelowShare()) || incomeComesFirst());
 	m_winnersIncomeHold = 0;
 	// The Rush AI saves for its tech building even when its army is behind.
 	const Bool rushTech = TheGameLogic->followsAIRules(AI_RULES_RUSH_TECH_BUILDING) && isRushAI();
@@ -820,7 +822,8 @@ Bool AIPlayer::investInSecondaryIncome(Int *hold)
 	// What the winners would own by now is saved for while our army is not behind, nothing attacks the base and a
 	// builder could put it down.
 	const Bool dueNow = safe && savingFor && (savingFor->isKindOf(KINDOF_MONEY_HACKER) ? hackerDue : isIncomeStructure(savingFor) && structureDue);
-	if (dueNow && armedValueNear(m_baseCenter, max(300.0f, 1.5f * m_baseRadius), FALSE) <= 0 &&
+	const Bool quiet = incomeComesFirst() ? baseQuietToSave() : armedValueNear(m_baseCenter, max(300.0f, 1.5f * m_baseRadius), FALSE) <= 0;
+	if (dueNow && quiet &&
 	    (savingFor->isKindOf(KINDOF_MONEY_HACKER) || m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_DOZER), KINDOFMASK_NONE) > 0))
 	{
 		m_winnersIncomeHold = savingFor->calcCostToBuild(m_player);

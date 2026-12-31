@@ -94,6 +94,15 @@ def missing_savings(lines, players):
     return [name for name, sign in signs.items() if not any(re.match(sign, line) for line in lines)]
 
 
+def restless_garrisons(lines):
+    """Buildings whose soldiers went out for an attack more than three times within 20 seconds."""
+    left = {}
+    for line in lines:
+        if match := re.match(r"GX_GARRISON_EVADE (\d+) (\d+ \d+) ", line):
+            left.setdefault(match[2], []).append(int(match[1]))
+    return [building for building, frames in left.items() if any(last - first < 600 for first, last in zip(frames, frames[3:]))]
+
+
 def checksums(text):
     return dict(re.findall(r"SYNC frame=(\d+) crc=([0-9A-F]+)", text))
 
@@ -182,7 +191,9 @@ class Check:
         lines, problem = self.play("person", data)
         # The person's enemies: the allies face only computers.
         missing = missing_savings(lines, ("5", "6", "7"))
-        return problem or (f"no computer saved for {' or '.join(missing)}" if missing else None)
+        restless = restless_garrisons(lines)
+        return problem or (f"no computer saved for {' or '.join(missing)}" if missing else
+                           f"soldiers in and out of buildings without end: {restless}" if restless else None)
 
     def lan_match(self, name, map_name, frames, guest_folder, *options):
         # Addresses that never leave this PC.

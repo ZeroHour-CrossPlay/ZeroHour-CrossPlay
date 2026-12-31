@@ -30,6 +30,7 @@
 
 #include "Common/GameMemory.h"
 #include "GameLogic/AILostAttacks.h"
+#include "GameLogic/AILostBuilders.h"
 #include "GameLogic/AIInfluenceMap.h"
 #include "Common/Snapshot.h"
 
@@ -732,6 +733,7 @@ protected:
 	Bool keepsDefenseShare() const;	///< we keep our defenses at a share of our spending
 	Int defenseWorth(Int *planned = nullptr) const;	///< price of our base defenses standing
 	Bool hasLastingIncome() const;
+	Bool incomeComesFirst() const;	///< too few sources of lasting income, or the supplies run low
 	Bool defenseBelowShare() const;	///< our defenses are worth less than the share of our spending wanted against AIs
 	UnsignedInt m_defenseToppedUpAt = 0;	///< frame we last planned a defense for that share (not saved)
 	void addWinnersSupplyStash(UnsignedInt cash);
@@ -780,6 +782,14 @@ public:
 protected:
 	void defendBuildings();
 	void protectWorkers();
+	struct BuilderTrip { ObjectID builder = INVALID_ID; Coord3D site = {}; };
+	BuilderTrip m_builderTrips[8];	///< not saved: builders on their way out of the base
+	AILostBuilders m_lostBuilders;	///< not saved
+	void watchBuilders();
+	void evadeGarrisonClearers();
+	struct GarrisonEvade { ObjectID building = INVALID_ID; ObjectID threat = INVALID_ID; ObjectID men[10] = {}; Int count = 0; Int inARow = 0; UnsignedInt leftAt = 0; Bool returning = FALSE; };
+	GarrisonEvade m_garrisonEvades[8];	///< not saved: soldiers out of their building for a moment
+	ObjectID m_heldBuildings[16] = {};	///< not saved: our garrisons that can be cleared
 	void garrisonInfantry();
 	void crewTransports();
 	void leaveCivilianBuildings();

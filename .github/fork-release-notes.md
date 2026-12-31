@@ -7,8 +7,8 @@ Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/
 - Replays now contain what the computer players did. They keep playing back correctly when a later version changes the AI. The files get larger, up to about 600 KB for a long match with many computer players.
 - Replays also name the version they were recorded with.
 - For older replays, `GeneralsXZH.exe -headless -replay <file> -addComputerCommands` saves a copy that contains it too, if the replay still plays back correctly.
-- Computer players against people now save for Black Markets, Supply Drop Zones and Internet Centers before the supplies run out, and keep part of their money for defenses, as they already did among themselves. A Rush AI starts with that once its rush is over.
-- Computer players keep their soldiers in captured buildings. Pathfinders or the soldiers of a Stinger Site no longer drive them out, and new attack groups don't take them from there.
+- Computer players against people now save for Black Markets, Supply Drop Zones and Internet Centers before the supplies run out, and keep part of their money for defenses, as they already did among themselves. A Rush AI starts with that once its rush is over. Under pressure, too, they save for the first three, and they stop sending builders to a place where they keep dying.
+- Computer players keep their soldiers in captured buildings. Pathfinders or the soldiers of a Stinger Site no longer drive them out, and new attack groups don't take them from there. They step out only at the last moment, when a Dragon Tank, Toxin Tractor or the like comes at the building or a flash-bang is on its way, and go straight back in.
 - Computer players remember where they lost an attack without doing much damage. They only return there with a clearly stronger army, and units still on the way turn back.
 
 ## Good to know

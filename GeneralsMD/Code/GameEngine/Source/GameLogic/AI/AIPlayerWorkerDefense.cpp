@@ -25,6 +25,7 @@
 #include "MaverickAI.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/Module/DozerAIUpdate.h"
 
 using namespace MaverickAI;
 
@@ -162,4 +163,48 @@ void AIPlayer::protectWorkers()
 			m_workersAway.erase(it++);
 		else
 			++it;
+}
+
+// Remembers where our builders were going when they died, see AILostBuilders.
+void AIPlayer::watchBuilders()
+{
+	if (!TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_PEOPLE) || !m_baseCenterSet)
+		return;
+	const UnsignedInt now = TheGameLogic->getFrame();
+	for (BuilderTrip &trip : m_builderTrips)
+	{
+		const Object *builder = trip.builder != INVALID_ID ? TheGameLogic->findObjectByID(trip.builder) : nullptr;
+		if (trip.builder == INVALID_ID || (builder && !builder->isEffectivelyDead()))
+			continue;
+		m_lostBuilders.add(trip.site.x, trip.site.y, now);
+		if (TheGlobalData->m_aiTrace)
+			printf("GX_BUILDER_LOST %u %d %d %.0f %.0f %d\n", now, m_player->getPlayerIndex(), int(trip.builder), trip.site.x, trip.site.y,
+			       int(m_lostBuilders.bars(trip.site.x, trip.site.y, now)));
+		trip.builder = INVALID_ID;
+	}
+	const Real base = sqr(1.2f * m_baseRadius);
+	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+	{
+		if (o->getControllingPlayer() != m_player || !o->isKindOf(KINDOF_DOZER) || o->isEffectivelyDead() || !o->getAI())
+			continue;
+		// A GLA worker fetching supplies is no builder.
+		DozerAIInterface *dozer = o->getAI()->getDozerAIInterface();
+		if (o->isKindOf(KINDOF_HARVESTER) && (!dozer || !dozer->isAnyTaskPending()))
+			continue;
+		BuilderTrip *trip = nullptr;
+		for (BuilderTrip &t : m_builderTrips)
+			if (t.builder == o->getID() || (t.builder == INVALID_ID && !trip))
+				trip = &t;
+		if (!trip)
+			continue;
+		const Bool known = trip->builder == o->getID();
+		const Coord3D *goal = o->getAI()->isMoving() ? o->getAI()->getGoalPosition() : nullptr;
+		if (goal && wingDist(*goal, m_baseCenter) > base)
+		{
+			trip->builder = o->getID();
+			trip->site = *goal;
+		}
+		else if (known && (goal || (wingDist(*o->getPosition(), m_baseCenter) <= base)))
+			trip->builder = INVALID_ID;	// back home
+	}
 }

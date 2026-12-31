@@ -1,7 +1,7 @@
 import unittest
 
-from release_check import (first_difference, lan_problem, missing_savings, newest_per_version, playback_problem, trace,
-                           with_person, with_start_spot)
+from release_check import (first_difference, lan_problem, missing_savings, newest_per_version, playback_problem,
+                           restless_garrisons, trace, with_person, with_start_spot)
 
 
 class ReleaseCheckTest(unittest.TestCase):
@@ -32,6 +32,12 @@ class ReleaseCheckTest(unittest.TestCase):
         self.assertEqual(missing_savings(lines, ("3", "5", "6")), [])
         # Without the person the enemies are only computers.
         self.assertEqual(len(missing_savings(["GX_DEATH 900 2 11 12 5 AmericaCommandCenter", *lines], ("3", "5", "6"))), 3)
+
+    def test_finds_soldiers_going_in_and_out_without_end(self):
+        lines = [f"GX_GARRISON_EVADE {frame} 8 149 WoodTower Ranger 1 0" for frame in (100, 130, 160)]
+        self.assertEqual(restless_garrisons([*lines, "GX_GARRISON_EVADE 800 8 149 WoodTower Ranger 1 0",
+                                             "GX_GARRISON_EVADE 190 8 150 WoodTower Ranger 1 0"]), [])
+        self.assertEqual(restless_garrisons([*lines, "GX_GARRISON_EVADE 190 8 149 WoodTower Ranger 1 0"]), ["8 149"])
 
     def test_finds_the_first_frame_that_differs_on_a_lan(self):
         host = "SYNC frame=30 crc=AA objects=1\nSYNC frame=60 crc=BB objects=1\nSYNC frame=900 crc=CC objects=1\n"

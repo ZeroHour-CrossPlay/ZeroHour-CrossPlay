@@ -239,6 +239,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/AIGuardRetaliate.h
 #    Include/GameLogic/AIPathfind.h
     Include/GameLogic/AILostAttacks.h
+    Include/GameLogic/AILostBuilders.h
     Include/GameLogic/AIPlayer.h
     Include/GameLogic/AISkirmishPlayer.h
     Include/GameLogic/AIStateMachine.h
@@ -857,6 +858,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/AIPlayerWaves.cpp
     Source/GameLogic/AI/AIPlayerWorkerDefense.cpp
     Source/GameLogic/AI/AIPlayerIncomeRaids.cpp
+    Source/GameLogic/AI/AIPlayerGarrisonEvade.cpp
     Source/GameLogic/AI/AIPlayerGarrisonInfantry.cpp
     Source/GameLogic/AI/AIPlayerClaimSupplies.cpp
     Source/GameLogic/AI/AIPlayerTeamTactics.cpp

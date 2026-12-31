@@ -103,6 +103,11 @@ Real squaredToPath(const Coord3D &p, const AsciiString &label)
 }
 }
 
+Bool MaverickAI::maverickIsSniper(const ThingTemplate *tmpl)
+{
+	return isSniperInfantry(tmpl);
+}
+
 // The way into our base (Center, Flank, Backdoor: the paths the map, or our own map data, lays for attackers) that
 // passes within reach of a point, the nearest if several do; -1 if none. On a map without them, any point toward an
 // enemy base counts as the first.
@@ -237,9 +242,9 @@ void AIPlayer::garrisonInfantry()
 		const Bool ours = b->getControllingPlayer() == m_player;
 		// Inside is safer than outside, even in a building about to fall (Janis); only an enemy that kills the
 		// people inside or outranges the building (flame, toxins, flash-bangs, Microwave, artillery) coming within
-		// its reach and 200 more empties it.
+		// its reach and 200 more empties it. From AI_RULES_GARRISONS_STAY evadeGarrisonClearers does this.
 		Object *clearer = nullptr;
-		for (Object *e = ours && contain->getContainCount() > 0 ? TheGameLogic->getFirstObject() : nullptr; e && !clearer; e = e->getNextObject())
+		for (Object *e = !TheGameLogic->followsAIRules(AI_RULES_GARRISONS_STAY) && ours && contain->getContainCount() > 0 ? TheGameLogic->getFirstObject() : nullptr; e && !clearer; e = e->getNextObject())
 			if (!e->isEffectivelyDead() && (e->isKindOf(KINDOF_INFANTRY) || e->isKindOf(KINDOF_VEHICLE)) && !e->isKindOf(KINDOF_AIRCRAFT) &&
 			    m_player->getRelationship(e->getTeam()) == ENEMIES &&
 			    maverickKnowsAbout(e, me) && maverickClearsGarrison(e) &&

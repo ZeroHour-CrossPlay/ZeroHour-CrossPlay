@@ -568,7 +568,10 @@ void AIPlayer::doTactics()
 	};
 	commandTeams(scan);
 	if (TheGameLogic->followsAIRules(AI_RULES_PROTECT_WORKERS) && (now / (LOGICFRAMES_PER_SECOND / 2)) % 2 == 0)
+	{
 		protectWorkers();
+		watchBuilders();
+	}
 	if (TheGameLogic->followsAIRules(AI_RULES_DEFEND_BUILDINGS))
 		defendBuildings();
 	if (TheGameLogic->followsAIRules(AI_RULES_INCOME_RAIDS))

@@ -117,6 +117,11 @@ static Bool garrisonClearer(const Object *o, Int *slot)
 	return *slot >= 0 || shellsGarrison(o);
 }
 
+Int MaverickAI::maverickClearingSlot(const Object *unit)
+{
+	return clearingSlot(unit);
+}
+
 Bool MaverickAI::maverickClearsGarrison(const Object *unit)
 {
 	return clearingSlot(unit) >= 0 || shellsGarrison(unit);

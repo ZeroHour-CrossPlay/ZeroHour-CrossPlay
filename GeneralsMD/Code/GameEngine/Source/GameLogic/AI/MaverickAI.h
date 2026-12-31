@@ -163,6 +163,8 @@ Bool maverickIsHeavyFrontliner( const Object *unit );
 Bool maverickIsBound( Object *unit );
 Bool maverickTakesOrders( const Object *unit );
 Bool maverickIsMobileAA( Object *unit );
+Bool maverickIsSniper( const ThingTemplate *tmpl );
+Int maverickClearingSlot( const Object *unit );	///< weapon slot that kills the people inside a building, or -1
 Bool maverickClearsGarrison( const Object *unit );	///< kills the people inside a building, or outranges it (artillery)
 Bool maverickTemplateMissileAA( const ThingTemplate *tmpl );
 Int wingWorth( const Object *target );

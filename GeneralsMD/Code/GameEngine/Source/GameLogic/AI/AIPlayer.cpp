@@ -1235,6 +1235,8 @@ Bool AIPlayer::isLocationSafe(const Coord3D *pos, const ThingTemplate *tthing )
 	if (tthing == nullptr) return 0;
 	if (TheGameLogic->isNoRushBase(m_player, *pos))
 		return TRUE;
+	if (m_lostBuilders.bars(pos->x, pos->y, TheGameLogic->getFrame()))
+		return FALSE;
 
 	// See if we have enemies.
 	Real radius = TheAI->getAiData()->m_supplyCenterSafeRadius;
@@ -4014,6 +4016,7 @@ void AIPlayer::update()
 		fetchCrates();
 		unloadDoomedTransports();
 		handleGarrisons();
+		evadeGarrisonClearers();
 		fixUnreachableGoals();
 		doTechnicalSafety();
 		doAirStrikes();
