@@ -675,11 +675,11 @@ void Player::update()
 		if (qaRules >= 0)
 		{
 			const Int gameRules = TheGameLogic->swapAIRules(qaRules);
-			m_ai->update();
+			m_ai->think();
 			TheGameLogic->swapAIRules(gameRules);
 		}
 		else
-			m_ai->update();
+			m_ai->think();
 	}
 
 	// Allow the teams this player owns to update themselves.

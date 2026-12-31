@@ -515,5 +515,7 @@ enum AIRules
 	AI_RULES_COMBAT_TRANSPORTS,
 	// @feature TigerWare 30/12/2026 Ambulances drive with the Humvees and heal them there; hurt vehicles without one dock at the War Factory.
 	AI_RULES_FIELD_REPAIRS,
-	AI_RULES_CURRENT = AI_RULES_FIELD_REPAIRS
+	// @bugfix TigerWare 30/12/2026 Computer players no longer order missiles, bombs, parachutes and drones.
+	AI_RULES_ORDER_ONLY_UNITS,
+	AI_RULES_CURRENT = AI_RULES_ORDER_ONLY_UNITS
 };

@@ -735,7 +735,7 @@ void AIPlayer::doTactics()
 				now < 300u * LOGICFRAMES_PER_SECOND && !rushIsStalled( m_player );
 			for( Object *ally = TheGameLogic->getFirstObject(); ally && numAvail < 64; ally = ally->getNextObject() )
 			{
-				if( ally->isEffectivelyDead() || ally->isContained() || ally->getControllingPlayer() != m_player )
+				if( ally->isEffectivelyDead() || ally->isContained() || ally->getControllingPlayer() != m_player || !maverickTakesOrders( ally ) )
 					continue;
 				const Bool gathering = maverickInTeamArray( ally->getTeam(), assemblingTeams, numAssembling );
 				if( gathering && !wholeArmy )

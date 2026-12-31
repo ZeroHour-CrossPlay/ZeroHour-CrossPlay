@@ -2,6 +2,11 @@ ZeroHour CrossPlay, an independent fork based on GeneralsX 1.5.1.
 
 Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/ZeroHour-CrossPlay/blob/main/CHANGELOG.md)
 
+## New in 1.6.27
+
+- The Maverick and Rush AI no longer redirect their own missiles, shells and bombs in flight.
+- They no longer send Spy Drones, which cannot move, to scout or attack.
+
 ## Good to know
 
 - Grid hotkeys and keyboard-layout-aware labels are enabled by default. Set `GridHotkeys = No` and `KeyboardOverlay = No` in `Options.ini` to turn them off.

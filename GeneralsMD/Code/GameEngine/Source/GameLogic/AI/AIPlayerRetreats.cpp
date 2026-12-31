@@ -139,7 +139,7 @@ void AIPlayer::doRetreats()
 			for( DLINK_ITERATOR<Object> objIter = team->iterate_TeamMemberList(); !objIter.done(); objIter.advance() )
 			{
 				Object *unit = objIter.cur();
-				if( unit == nullptr || unit->isEffectivelyDead() || unit->isContained() )
+				if( unit == nullptr || unit->isEffectivelyDead() || unit->isContained() || !maverickTakesOrders( unit ) )
 					continue;
 				if( unit->isKindOf( KINDOF_STRUCTURE ) || unit->isKindOf( KINDOF_DOZER ) || unit->isKindOf( KINDOF_HARVESTER ) || unit->isKindOf( KINDOF_AIRCRAFT ) )
 					continue;

@@ -168,6 +168,8 @@ public:
 public: // AIPlayer interface, may be overridden by AISkirmishPlayer.  jba.
 
 	virtual void update();											///< simulates the behavior of a player
+	void think() { m_thinking = TRUE; update(); m_thinking = FALSE; }
+	Bool isThinking() const { return m_thinking; }	///< orders given now come from the computer player
 
 	virtual void newMap();											///< New map loaded call.
 
@@ -866,6 +868,7 @@ protected:
 protected:
 
 	Player *m_player;									///< the Player we represent
+	Bool m_thinking = FALSE;	///< inside update()
 
 	Bool		m_readyToBuildTeam;				///< True if the team select timer has expired.
 	Bool		m_readyToBuildStructure;	///< True if the buildDelay timer has expired.

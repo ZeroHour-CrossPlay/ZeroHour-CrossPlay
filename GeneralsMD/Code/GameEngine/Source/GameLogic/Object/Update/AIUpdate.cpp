@@ -2704,6 +2704,20 @@ Bool AIUpdateInterface::isAllowedToRespondToAiCommands(const AICommandParms* par
   // ALLOWING ONLY THE SPECTREUPDATE TO COMMAND IT VIA CMD_FROM_AI
   // AUTHOR, LORENZEN... 5/15/03
 
+	// @bugfix TigerWare 30/12/2026 A computer player redirected its own missiles in flight. Idle ones still wait for their launch order.
+	if (TheGameLogic->followsAIRules(AI_RULES_ORDER_ONLY_UNITS) && (getObject()->isKindOf(KINDOF_NO_SELECT) ||
+	    (!isIdle() && (getObject()->isKindOf(KINDOF_PROJECTILE) || getObject()->isKindOf(KINDOF_PARACHUTE)))))
+	{
+		const Player *owner = getObject()->getControllingPlayer();
+		const AIPlayer *computer = owner ? owner->getComputerController() : nullptr;
+		if (computer && computer->isThinking())
+		{
+			if (TheGlobalData->m_aiTrace)
+				printf("GX_REFUSED %u %d %s %d\n", TheGameLogic->getFrame(), owner->getPlayerIndex(), getObject()->getTemplate()->getName().str(), int(parms->m_cmd));
+			return FALSE;
+		}
+	}
+
 	if (parms->m_cmdSource != CMD_FROM_PLAYER && TheGameLogic->isNoRushActive() && leadsIntoNoRushBase(getObject(), parms))
 		return FALSE;
 

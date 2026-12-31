@@ -277,7 +277,7 @@ Object *AIPlayer::findScout()
 	for( DLINK_ITERATOR<Object> iter = team->iterate_TeamMemberList(); !iter.done(); iter.advance() )
 	{
 		Object *obj = iter.cur();
-		if( obj == nullptr || obj->isEffectivelyDead() )
+		if( obj == nullptr || obj->isEffectivelyDead() || !maverickTakesOrders( obj ) )
 			continue;
 		if( !obj->isKindOf( KINDOF_INFANTRY ) && !obj->isKindOf( KINDOF_VEHICLE ) )
 			continue;

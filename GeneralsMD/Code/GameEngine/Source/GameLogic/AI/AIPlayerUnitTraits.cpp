@@ -63,6 +63,12 @@ Bool MaverickAI::maverickIsBound(Object *unit)
 			return slaved->getSlaverID() != INVALID_ID;
 	return FALSE;
 }
+// @bugfix TigerWare 30/12/2026 Missiles, bombs, parachutes and drones are members of teams too.
+Bool MaverickAI::maverickTakesOrders(const Object *unit)
+{
+	return !TheGameLogic->followsAIRules(AI_RULES_ORDER_ONLY_UNITS) ||
+	    (!unit->isKindOf(KINDOF_NO_SELECT) && !unit->isKindOf(KINDOF_PROJECTILE) && !unit->isKindOf(KINDOF_PARACHUTE));
+}
 // A unit of the field army whose only job is shooting at aircraft: no dozers, drones or a Stinger Site's soldiers.
 Bool MaverickAI::maverickIsMobileAA(Object *unit)
 {

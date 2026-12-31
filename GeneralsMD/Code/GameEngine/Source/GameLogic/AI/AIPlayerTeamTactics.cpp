@@ -167,7 +167,7 @@ void AIPlayer::commandTeams(const TacticsScan &scan)
 			for( DLINK_ITERATOR<Object> objIter = team->iterate_TeamMemberList(); !objIter.done(); objIter.advance() )
 			{
 				Object *unit = objIter.cur();
-				if( unit == nullptr || unit->isEffectivelyDead() || unit->isContained() )
+				if( unit == nullptr || unit->isEffectivelyDead() || unit->isContained() || !maverickTakesOrders( unit ) )
 					continue;
 				if (isRadarVan(unit->getTemplate()))
 					continue;
@@ -563,7 +563,7 @@ void AIPlayer::commandTeams(const TacticsScan &scan)
 						Real bestPartnerSqr = sqr( 350.0f );
 						for( Object *ally = TheGameLogic->getFirstObject(); ally; ally = ally->getNextObject() )
 						{
-							if( ally == unit || ally->isEffectivelyDead() || ally->isContained() || ally->getControllingPlayer() != m_player )
+							if( ally == unit || ally->isEffectivelyDead() || ally->isContained() || ally->getControllingPlayer() != m_player || !maverickTakesOrders( ally ) )
 								continue;
 							if( maverickInTeamArray( ally->getTeam(), assemblingTeams, numAssembling ) )
 								continue;

@@ -143,7 +143,8 @@ class Check:
             if problem:
                 return problem
             matches.append(lines)
-        return first_difference(*matches)
+        refused = next((line for line in matches[0] if line.startswith("GX_REFUSED ")), None)
+        return f"a computer orders a missile or drone: {refused}" if refused else first_difference(*matches)
 
     def lan_match(self, name, map_name, frames, guest_folder, *options):
         # Addresses that never leave this PC.
