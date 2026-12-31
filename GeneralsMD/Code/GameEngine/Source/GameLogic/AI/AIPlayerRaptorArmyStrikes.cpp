@@ -248,7 +248,7 @@ Bool AIPlayer::endangersKingRaptors(const Object *o) const
 	// Only the Infantry General has passengers that shoot down jets with bullets: Minigunners.
 	if (!o->getControllingPlayer() || o->getControllingPlayer()->getSide() != "ChinaInfantryGeneral")
 		return FALSE;
-	if (!areKnownPassengers(o))
+	if (!areKnownPassengers(o, m_player))
 		return TRUE;
 	const ContainedItemsList *passengers = o->getContain()->getContainedItemsList();
 	return std::any_of(passengers->begin(), passengers->end(), [this](const Object *passenger) { return endangersKingRaptors(passenger); });
@@ -343,14 +343,7 @@ Bool AIPlayer::strikeEnemyArmy(Object **flight, Int ready, Int wing, Object *con
 		if (std::find(idleAA.begin(), idleAA.end(), target) == idleAA.end())
 			addUnit(target, 1, TRUE);
 
-	const auto reaches = [&](const Coord3D &gun, Real range, const Coord3D &target) -> Bool {
-		if (wingDist(target, gun) < sqr(range + 150.0f))
-			return TRUE;
-		const Real dx = target.x - rally.x, dy = target.y - rally.y;
-		const Real along = max(0.0f, min(1.0f, ((gun.x - rally.x) * dx + (gun.y - rally.y) * dy) / max(1.0f, dx * dx + dy * dy)));
-		const Coord3D nearest = { rally.x + along * dx, rally.y + along * dy, 0.0f };
-		return wingDist(nearest, gun) < sqr(max(245.0f, range - 60.0f));
-	};
+	const auto reaches = [&](const Coord3D &gun, Real range, const Coord3D &target) { return gunReachesWing(gun, range, rally, target); };
 	const auto coverFrom = [&](const Coord3D &gun, Real range, const auto &mark) {
 		for (EnemyUnit &unit : army.units)
 			if (reaches(gun, range, *unit.object->getPosition()))

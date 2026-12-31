@@ -575,5 +575,7 @@ enum AIRules
 	AI_RULES_STRIKE_ALL_DEFENSES,
 	// @bugfix TigerWare 31/12/2026 Drones and missiles are left alone when units avoid mines or occupied buildings.
 	AI_RULES_DRONES_IGNORE_MINES,
-	AI_RULES_CURRENT = AI_RULES_DRONES_IGNORE_MINES
+	// @bugfix TigerWare 31/12/2026 The building an army style saves for starts once its price is there, not twice the price, and a Radar Van is still trained.
+	AI_RULES_STYLE_BUILDS_AT_PRICE,
+	AI_RULES_CURRENT = AI_RULES_STYLE_BUILDS_AT_PRICE
 };

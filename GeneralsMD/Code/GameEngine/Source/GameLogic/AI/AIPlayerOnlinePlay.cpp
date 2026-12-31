@@ -884,6 +884,7 @@ void AIPlayer::followArmyStyle()
 	    (TheGameLogic->getFrame() + 5 * m_player->getPlayerIndex()) % LOGICFRAMES_PER_SECOND != 0)
 		return;
 	m_styleHold = 0;
+	m_styleHeldKind = KINDOF_INVALID;
 	m_styleMainUnit = nullptr;
 	const Int style = armyStyle();
 	if (!styleShares(m_player->getSide(), style))
@@ -919,6 +920,8 @@ void AIPlayer::followArmyStyle()
 		if (++m_styleSavedSeconds[i] <= 120)
 		{
 			m_styleHold = buildings[i].price;
+			if (TheGameLogic->followsAIRules(AI_RULES_STYLE_BUILDS_AT_PRICE))
+				m_styleHeldKind = buildings[i].kind;
 			return;
 		}
 	}

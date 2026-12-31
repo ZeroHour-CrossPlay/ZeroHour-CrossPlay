@@ -7,12 +7,12 @@ Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/
 - Replays now contain what the computer players did. They keep playing back correctly when a later version changes the AI. The files get larger, up to about 600 KB for a long match with many computer players.
 - Replays also name the version they were recorded with.
 - For older replays, `GeneralsXZH.exe -headless -replay <file> -addComputerCommands` saves a copy that contains it too, if the replay still plays back correctly.
-- The Maverick and Rush AI vary more and work with their team:
-  - Against people, they pick one of several armies that top players win with, a new one each match: for example Comanches, Marauders, Overlords or Nuke Cannons.
+- The Maverick AI varies more, and Maverick and Rush work with their team:
+  - Against people, Maverick draws one of several armies that top players win with, for example Comanches, Marauders, Overlords or Nuke Cannons.
   - They answer the beacons of their teammates. Beside enemy defenses they attack with jets, a general's power and ground forces, beside an attacked base they help. They say what they do, and remove the beacon when it is done.
   - The Air Force General's Raptors gather for big strikes on tanks, troop transports and defenses, most of all where the team attacks, and fly home around air defenses.
-  - Auroras destroy all air defenses of a place at once.
-  - China saves for Overlords and Emperors and equips them. The Infantry General fights from Listening Outposts.
+  - Auroras can destroy all air defenses of a place at once.
+  - Maverick saves for Overlords and Emperors and equips them. The Infantry General fights from Listening Outposts.
   - Units that are told to retreat no longer drive at the enemy first, and Humvees no longer drive backwards.
   - GLA uses the scan of the Radar Van against invisible attackers.
 

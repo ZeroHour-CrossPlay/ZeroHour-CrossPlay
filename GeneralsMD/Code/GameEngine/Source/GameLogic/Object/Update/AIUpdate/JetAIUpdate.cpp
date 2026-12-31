@@ -1707,8 +1707,14 @@ public:
 		const Object *jet = getMachineOwner();
 		const AIPlayer *controller = m_mayTurn && TheGameLogic->followsAIRules(AI_RULES_SAFE_FLIGHT_HOME) && (TheGameLogic->getFrame() + jet->getID()) % (LOGICFRAMES_PER_SECOND / 2) == 0 && jet->getControllingPlayer() ?
 		    jet->getControllingPlayer()->getComputerController() : nullptr;
-		Coord3D turn = m_goalPosition;
-		if (controller && AIRecord::thinkOfPlace(AIRecord::THINK_WAY_HOME, &turn, [&] { return controller->turnOnWayHome(jet, m_goalPosition, &turn); }))
+		Coord3D turn = {};
+		const auto findTurn = [&]() -> Bool {
+			const Bool found = controller->turnOnWayHome(jet, m_goalPosition, &turn);
+			if (!found)
+				turn = {};	// all the same, so the record of the match stays small
+			return found;
+		};
+		if (controller && controller->isMaverickAI() && AIRecord::thinkOfPlace(AIRecord::THINK_WAY_HOME, &turn, findTurn))
 		{
 			m_home = m_goalPosition;
 			m_goalPosition = turn;

@@ -128,6 +128,7 @@ struct TacticsScan
 };
 
 Real wingDist(const Coord3D &a, const Coord3D &b);
+Bool gunReachesWing(const Coord3D &gun, Real range, const Coord3D &rally, const Coord3D &target);
 Bool wingAA(const Object *unit);
 Bool wingFinished(const Object *obj);
 Int openingStyle(const Player *player);
@@ -177,7 +178,7 @@ Bool isStingerSite(const Object *o);
 Bool isFireBase(const Object *o);
 Bool isMannedDefense(const Object *o, const Player *player);
 Bool isFiringTransport(const Object *o);
-Bool areKnownPassengers(const Object *transport);
+Bool areKnownPassengers(const Object *transport, const Player *player);
 Int priceWithPassengers(const Object *o, const Player *player);
 Real antiAirRange(const Object *o);
 Real stingerSiteRange(const Object *o);

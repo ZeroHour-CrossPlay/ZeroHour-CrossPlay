@@ -700,15 +700,7 @@ Int AIPlayer::pickDefenseGroups(const std::vector<Object *> &guns, const std::ve
 	const Coord3D rally = wingRallyPoint();
 	const Int total = Int(guns.size());
 	const Bool allGuns = TheGameLogic->followsAIRules(AI_RULES_RAPTORS_COUNT_ALL_GUNS);
-	// The jets fly on past the target before they turn home.
-	const auto reaches = [&](const Coord3D &gun, Real reach, const Coord3D &target) -> Bool {
-		if (wingDist(target, gun) < sqr(reach + 150.0f))
-			return TRUE;
-		const Real dx = target.x - rally.x, dy = target.y - rally.y;
-		const Real along = max(0.0f, min(1.0f, ((gun.x - rally.x) * dx + (gun.y - rally.y) * dy) / max(1.0f, dx * dx + dy * dy)));
-		const Coord3D nearest = { rally.x + along * dx, rally.y + along * dy, 0.0f };
-		return wingDist(nearest, gun) < sqr(max(245.0f, reach - 60.0f));
-	};
+	const auto reaches = [&](const Coord3D &gun, Real range, const Coord3D &target) { return gunReachesWing(gun, range, rally, target); };
 	// Guns out of sight now, but seen within the last minute. A teammate's beacon is worth that risk.
 	std::vector<std::pair<Coord3D, Real>> hidden;	// position and range
 	for (const ArmySighting &s : m_sightings)

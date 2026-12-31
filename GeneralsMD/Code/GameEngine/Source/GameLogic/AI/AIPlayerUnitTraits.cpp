@@ -88,9 +88,21 @@ Bool MaverickAI::isFiringTransport(const Object *o)
 	return o->isKindOf(KINDOF_VEHICLE) && o->isKindOf(KINDOF_TRANSPORT) && !o->isKindOf(KINDOF_AIRCRAFT) && o->getContain() &&
 	    o->getContain()->isPassengerAllowedToFire();
 }
-// One of them has shot in the last minute.
-Bool MaverickAI::areKnownPassengers(const Object *transport)
+// On the way to the target, or flying on past it before the jets turn home.
+Bool MaverickAI::gunReachesWing(const Coord3D &gun, Real range, const Coord3D &rally, const Coord3D &target)
 {
+	if (wingDist(target, gun) < sqr(range + 150.0f))
+		return TRUE;
+	const Real dx = target.x - rally.x, dy = target.y - rally.y;
+	const Real along = max(0.0f, min(1.0f, ((gun.x - rally.x) * dx + (gun.y - rally.y) * dy) / max(1.0f, dx * dx + dy * dy)));
+	const Coord3D nearest = { rally.x + along * dx, rally.y + along * dy, 0.0f };
+	return wingDist(nearest, gun) < sqr(max(245.0f, range - 60.0f));
+}
+// The player sees the transport, and one of them has shot in the last minute.
+Bool MaverickAI::areKnownPassengers(const Object *transport, const Player *player)
+{
+	if (transport->getShroudedStatus(player->getPlayerIndex()) > OBJECTSHROUD_PARTIAL_CLEAR)
+		return FALSE;
 	const ContainedItemsList *passengers = isFiringTransport(transport) ? transport->getContain()->getContainedItemsList() : nullptr;
 	return passengers && std::any_of(passengers->begin(), passengers->end(), [](const Object *passenger) {
 		const UnsignedInt last = passenger->getLastShotFiredFrame();
@@ -100,7 +112,7 @@ Bool MaverickAI::areKnownPassengers(const Object *transport)
 Int MaverickAI::priceWithPassengers(const Object *o, const Player *player)
 {
 	Int price = o->getTemplate()->calcCostToBuild(player);
-	if (areKnownPassengers(o))
+	if (areKnownPassengers(o, player))
 		for (const Object *passenger : *o->getContain()->getContainedItemsList())
 			price += passenger->getTemplate()->calcCostToBuild(player);
 	return price;

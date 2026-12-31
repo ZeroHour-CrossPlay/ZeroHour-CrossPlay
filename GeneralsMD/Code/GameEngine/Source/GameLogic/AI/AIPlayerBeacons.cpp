@@ -147,7 +147,7 @@ AIPlayer::BeaconCall AIPlayer::readBeacon(const Object *beacon) const
 	return enemy < sqr(BEACON_RANGE) && TheGameLogic->followsAIRules(AI_RULES_BEACON_GROUND) ? BeaconAttack : BeaconNone;
 }
 
-// The Raptor wing has 30 seconds to strike marked defenses, then a general's power does it. After 90 seconds it starts over.
+// The Raptor wing has 30 seconds to strike marked defenses, then a general's power does it. It starts over after 90 seconds, or 60 when the wing is too small.
 void AIPlayer::answerBeacon()
 {
 	const UnsignedInt now = TheGameLogic->getFrame();

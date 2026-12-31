@@ -738,6 +738,7 @@ protected:
 	Bool needsSalvageForGun(const Object *unit) const;
 	void followArmyStyle();
 	Int m_styleHold = 0;	///< not saved: price of the next building or main unit of the army style
+	Int m_styleHeldKind = KINDOF_INVALID;	///< the building that money is for
 	Int m_styleSavedSeconds[3] = {};	///< how long we saved for its Airfield, tech building and Black Market
 	const ThingTemplate *m_styleMainUnit = nullptr;	///< the style unit that gets the next free factory
 	UnsignedInt m_auroraWaitFrame = 0;	///< not saved: since when Auroras wait for the rest of their group

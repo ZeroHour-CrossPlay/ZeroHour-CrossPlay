@@ -455,6 +455,8 @@ Bool AIPlayer::armyCoversKnownEnemies()
 // TRUE when building this has to leave the money kept for income in the bank: everything but income and power.
 Bool AIPlayer::keepsIncomeHold(const ThingTemplate *tmpl) const
 {
+	if (m_styleHeldKind != KINDOF_INVALID && tmpl && tmpl->isKindOf(KindOfType(m_styleHeldKind)))
+		return FALSE;
 	const Bool oilHold = m_captureResearchHold > 0 && tmpl && !tmpl->isKindOf(KINDOF_FS_SUPPLY_CENTER);
 	return (m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stolenPlantHold > 0 || m_tunnelHold > 0 || m_heavyTankHold > 0 || m_styleHold > 0 || oilHold) && tmpl && tmpl != m_winnersHeldBuilding && !tmpl->isKindOf(KINDOF_FS_SUPPLY_DROPZONE) && !tmpl->isKindOf(KINDOF_FS_BLACK_MARKET) &&
 	    !tmpl->isKindOf(KINDOF_FS_INTERNET_CENTER) && !tmpl->isKindOf(KINDOF_CASH_GENERATOR) && !tmpl->isKindOf(KINDOF_FS_POWER) &&
@@ -467,6 +469,7 @@ Bool AIPlayer::trainsBesideIncomeHold(const ThingTemplate *unit) const
 	if (!unit || unit->isKindOf(KINDOF_DOZER) || unit->isKindOf(KINDOF_HARVESTER) || unit->isKindOf(KINDOF_MONEY_HACKER))
 		return TRUE;
 	if (m_styleMainUnit && unit != m_styleMainUnit && !unit->isKindOf(KINDOF_INFANTRY) &&
+	    !(isRadarVan(unit) && TheGameLogic->followsAIRules(AI_RULES_STYLE_BUILDS_AT_PRICE)) &&
 	    unit->isKindOf(KINDOF_AIRCRAFT) == m_styleMainUnit->isKindOf(KINDOF_AIRCRAFT))
 		return FALSE;
 	if (m_oilCapturersFirst && unit->isKindOf(KINDOF_INFANTRY) && !isOilCapturerType(unit))
