@@ -5,13 +5,23 @@
 #include "Common/GameCommon.h"
 #include "GameLogic/AILostBuilders.h"
 
-TEST(AILostBuilders, NoThirdBuilderForFourMinutes)
+TEST(AILostBuilders, NoSecondBuilderForFiveMinutes)
+{
+	AILostBuilders lost;
+	EXPECT_FALSE(lost.isNear(250.0f, 1577.0f, 100));
+	lost.add(250.0f, 1577.0f, 100);
+	EXPECT_TRUE(lost.isNear(188.0f, 1602.0f, 101));
+	EXPECT_FALSE(lost.isNear(900.0f, 1577.0f, 101));
+	EXPECT_FALSE(lost.isNear(250.0f, 1577.0f, 100 + 300 * LOGICFRAMES_PER_SECOND));
+}
+
+TEST(AILostBuilders, OnceThePlaceIsOursTheyMayGo)
 {
 	AILostBuilders lost;
 	lost.add(250.0f, 1577.0f, 100);
-	EXPECT_FALSE(lost.bars(250.0f, 1577.0f, 101));
-	lost.add(188.0f, 1602.0f, 200);
-	EXPECT_TRUE(lost.bars(250.0f, 1577.0f, 201));
-	EXPECT_FALSE(lost.bars(900.0f, 1577.0f, 201));
-	EXPECT_FALSE(lost.bars(250.0f, 1577.0f, 101 + 240 * LOGICFRAMES_PER_SECOND));
+	lost.add(2000.0f, 1577.0f, 100);
+	EXPECT_TRUE(lost.isNear(250.0f, 1577.0f, 101));
+	lost.forget(300.0f, 1500.0f);
+	EXPECT_FALSE(lost.isNear(250.0f, 1577.0f, 101));
+	EXPECT_TRUE(lost.isNear(2000.0f, 1577.0f, 101));
 }

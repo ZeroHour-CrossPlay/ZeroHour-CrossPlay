@@ -527,5 +527,7 @@ enum AIRules
 	AI_RULES_GARRISONS_STAY,
 	// @feature TigerWare 30/12/2026 Where an attack was lost for little, the next has to be much stronger.
 	AI_RULES_LEARN_FROM_LOST_ATTACKS,
-	AI_RULES_CURRENT = AI_RULES_LEARN_FROM_LOST_ATTACKS
+	// @feature TigerWare 31/12/2026 Builders go to safe supplies, or behind an army, and a defense follows at once.
+	AI_RULES_SAFE_SUPPLIES,
+	AI_RULES_CURRENT = AI_RULES_SAFE_SUPPLIES
 };

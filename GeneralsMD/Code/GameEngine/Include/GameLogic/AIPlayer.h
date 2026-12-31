@@ -733,12 +733,21 @@ protected:
 	Bool keepsDefenseShare() const;	///< we keep our defenses at a share of our spending
 	Int defenseWorth(Int *planned = nullptr) const;	///< price of our base defenses standing
 	Bool hasLastingIncome() const;
+	void defendExpansions();
+	UnsignedInt m_outpostDefenseAt = 0;	///< not saved: since when a defense beside a supply center outside the base goes first
+	Coord3D m_outpostDefenseSite = {};	///< not saved
+	Bool outpostDefenseOrdered() const;	///< less than a minute ago
+	Bool isNextOutpostDefense(const BuildListInfo &planned) const;
+	Bool humveesHold() const;	///< USA with three Humvees
 	Bool incomeComesFirst() const;	///< too few sources of lasting income, or the supplies run low
 	Bool defenseBelowShare() const;	///< our defenses are worth less than the share of our spending wanted against AIs
 	UnsignedInt m_defenseToppedUpAt = 0;	///< frame we last planned a defense for that share (not saved)
 	void addWinnersSupplyStash(UnsignedInt cash);
 	void claimSupplies(UnsignedInt cash);
 	Real shareTowardEnemy(const Coord3D &pos);
+	Bool isOnOurSide(const Coord3D &pos) const;	///< closer to our base than to any enemy base
+	Bool isDeadlyForWorkers(const Coord3D &pos) const;	///< the enemy fighters there outweigh ours
+	Bool isFleeing(const Object *worker) const;
 	Bool holdExtraFactory(const ThingTemplate *plan);
 	Bool supplyCenterSpot(const Object *pile, const ThingTemplate *center, Real towardBase, Bool ownBaseOnly, Coord3D *spot);
 	ObjectID m_expansionWalker = INVALID_ID;	///< not saved: builder on its way to a far supply pile
@@ -786,8 +795,20 @@ protected:
 	BuilderTrip m_builderTrips[8];	///< not saved: builders on their way out of the base
 	AILostBuilders m_lostBuilders;	///< not saved
 	void watchBuilders();
+	void secureSupplies(const MaverickAI::TacticsScan &scan);
+	const Object *enemyAtSupplySite();
+	UnsignedInt m_supplyClearedAt = 0;	///< not saved: frame our last attack on such an enemy left
+	Real outpostDistance() const { return min(1.2f * m_baseRadius, 600.0f); }	///< farther from the base center the defenses of the base do not reach
+	Bool armyHolds(const Coord3D &site) const;	///< enough of our units there for a builder to work
+	Bool isSupplyGuard(ObjectID id) const;
+	struct SupplyGuard { Coord3D site = {}; ObjectID members[8] = {}; Int count = 0; UnsignedInt centerSince = 0; };
+	SupplyGuard m_supplyGuard;	///< not saved: units that clear and hold the next supply site (count 0: none)
+	UnsignedInt m_supplyGuardWait = 0;	///< not saved: no new one before this frame
+	UnsignedInt m_supplyUnsafeSince = 0;	///< not saved: since when the planned supply center cannot be built
 	void evadeGarrisonClearers();
-	struct GarrisonEvade { ObjectID building = INVALID_ID; ObjectID threat = INVALID_ID; ObjectID men[10] = {}; Int count = 0; Int inARow = 0; UnsignedInt leftAt = 0; Bool returning = FALSE; };
+	struct GarrisonSiege { ObjectID building = INVALID_ID; UnsignedInt since = 0; UnsignedInt last = 0; };
+	GarrisonSiege m_garrisonSieges[4];	///< not saved: garrisons one of our units has been trying to clear
+	struct GarrisonEvade { ObjectID building = INVALID_ID; ObjectID threat = INVALID_ID; ObjectID men[10] = {}; Int count = 0; UnsignedInt leftAt = 0; Bool returning = FALSE; };
 	GarrisonEvade m_garrisonEvades[8];	///< not saved: soldiers out of their building for a moment
 	ObjectID m_heldBuildings[16] = {};	///< not saved: our garrisons that can be cleared
 	void garrisonInfantry();
@@ -824,7 +845,7 @@ protected:
 	IncomeRaid m_incomeRaid;	///< not saved: the income raid out now (count 0: none)
 	UnsignedInt m_lastIncomeRaid = 0;
 public:
-	Bool isIncomeRaider(ObjectID id) const;
+	Bool isOnOwnJob(ObjectID id) const;
 protected:
 	void traceRepairTrip(Object *unit, const Coord3D &dest);
 	std::map<ObjectID, UnsignedInt> m_repairTripSeen;	///< not saved, traces only: last frame a unit was sent for repairs

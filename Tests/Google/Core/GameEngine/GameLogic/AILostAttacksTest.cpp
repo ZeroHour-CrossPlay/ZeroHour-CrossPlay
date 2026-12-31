@@ -15,7 +15,7 @@ TEST(AILostAttacks, TheWavesOfPurpleHeartsWereLost)
 	EXPECT_TRUE(AILostAttacks::isLost(1600.0f, 1080.0f, 0.0f));
 	EXPECT_TRUE(AILostAttacks::isLost(7200.0f, 5020.0f, 1300.0f));
 	// A good trade, and one with few losses so far.
-	EXPECT_FALSE(AILostAttacks::isLost(4828.0f, 1912.0f, 3300.0f));
+	EXPECT_FALSE(AILostAttacks::isLost(4828.0f, 2912.0f, 3300.0f));
 	EXPECT_FALSE(AILostAttacks::isLost(1600.0f, 102.0f, 0.0f));
 	EXPECT_FALSE(AILostAttacks::isLost(0.0f, 0.0f, 0.0f));
 }

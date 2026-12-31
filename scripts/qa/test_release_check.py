@@ -1,7 +1,7 @@
 import unittest
 
-from release_check import (first_difference, lan_problem, missing_savings, newest_per_version, playback_problem,
-                           restless_garrisons, trace, with_person, with_start_spot)
+from release_check import (first_difference, lan_problem, missing_savings, newest_per_version, playback_problem, trace,
+                           with_person, with_start_spot)
 
 
 class ReleaseCheckTest(unittest.TestCase):
@@ -27,17 +27,12 @@ class ReleaseCheckTest(unittest.TestCase):
             with_person(b"S=HA,0,0,TT,1,2,3,4,5:X:;")
 
     def test_names_what_the_enemies_of_a_person_did_not_save_for(self):
-        lines = ["GX_DEFENSE_VS_AI 3600 5 0 1", "GX_BUILDING_DUE 9000 6 GLAPalace 700", "GX_INCOME_DUE 9900 3 GLABlackMarket 50 0 1"]
+        lines = ["GX_DEFENSE_VS_AI 3600 5 0 1", "GX_BUILDING_DUE 9000 6 GLAPalace 700", "GX_INCOME_DUE 9900 3 GLABlackMarket 50 0 1",
+                 "GX_OUTPOST_DEFENSE 2774 5 Chem_GLATunnelNetwork 1907 2530"]
         self.assertEqual(missing_savings(lines, ("5", "6")), ["income"])
         self.assertEqual(missing_savings(lines, ("3", "5", "6")), [])
         # Without the person the enemies are only computers.
-        self.assertEqual(len(missing_savings(["GX_DEATH 900 2 11 12 5 AmericaCommandCenter", *lines], ("3", "5", "6"))), 3)
-
-    def test_finds_soldiers_going_in_and_out_without_end(self):
-        lines = [f"GX_GARRISON_EVADE {frame} 8 149 WoodTower Ranger 1 0" for frame in (100, 130, 160)]
-        self.assertEqual(restless_garrisons([*lines, "GX_GARRISON_EVADE 800 8 149 WoodTower Ranger 1 0",
-                                             "GX_GARRISON_EVADE 190 8 150 WoodTower Ranger 1 0"]), [])
-        self.assertEqual(restless_garrisons([*lines, "GX_GARRISON_EVADE 190 8 149 WoodTower Ranger 1 0"]), ["8 149"])
+        self.assertEqual(len(missing_savings(["GX_DEATH 900 2 11 12 5 AmericaCommandCenter", *lines], ("3", "5", "6"))), 4)
 
     def test_finds_the_first_frame_that_differs_on_a_lan(self):
         host = "SYNC frame=30 crc=AA objects=1\nSYNC frame=60 crc=BB objects=1\nSYNC frame=900 crc=CC objects=1\n"

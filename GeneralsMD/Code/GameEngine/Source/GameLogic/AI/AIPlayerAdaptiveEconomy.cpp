@@ -193,6 +193,199 @@ Bool AIPlayer::pocketHasSurplus() const
 	    m_player->getMoney()->countMoney() >= 20000;
 }
 
+void AIPlayer::defendExpansions()
+{
+	// GeneralsX @feature fbraz3 01/12/2026 Fortify unprotected Supply Centers / expansions with Tunnel Network or Base Defense
+	// @bugfix TigerWare 31/12/2026 Janis: they came minutes later or never, because saving for income skipped this. Now a
+	// defense is ordered as soon as the supply center is under construction.
+	const Bool atOnce = TheGameLogic->followsAIRules(AI_RULES_SAFE_SUPPLIES);
+	const Bool defendEntry = TheGameLogic->usesWingSupport() && m_wingRole == WingFlank;
+	Coord3D entry = m_baseCenter;
+	if (defendEntry)
+	{
+		// The inner approach runs diagonally from the centre toward this flank.
+		entry.x += (1750.0f - entry.x) * 0.36f;
+		entry.y += (1750.0f - entry.y) * 0.36f;
+	}
+	if( m_baseCenterSet && !(TheGameLogic->usesWingSupport() && isWingPocket()) && m_player->getMoney()->countMoney() >= (atOnce ? 500u : 1100u) )
+	{
+		Object *unprotectedSupply = nullptr;
+		const BuildListInfo *awaited = nullptr;
+		for( Object *sup = TheGameLogic->getFirstObject(); sup; sup = sup->getNextObject() )
+		{
+			if( sup->isEffectivelyDead() || sup->getControllingPlayer() != m_player )
+				continue;
+			if( !sup->isKindOf( KINDOF_CASH_GENERATOR ) || (sup->testStatus( OBJECT_STATUS_UNDER_CONSTRUCTION ) && !atOnce) || sup->testStatus( OBJECT_STATUS_SOLD ) )
+				continue;
+			// GeneralsX @bugfix ClaudeCode 20/12/2026 Janis: inside the main base the defenses at its entrance cover the
+			// supply; a gun beside each Supply Center there is money not spent at the entrance.
+			if( !defendEntry && TheGameLogic->followsAIRules( AI_RULES_FIELD_FIXES ) &&
+			    sqr( sup->getPosition()->x - m_baseCenter.x ) + sqr( sup->getPosition()->y - m_baseCenter.y ) < sqr( atOnce ? outpostDistance() : m_baseRadius * 1.5f ) )
+				continue;
+
+			Bool hasDefense = FALSE;
+			const Coord3D *sPos = defendEntry ? &entry : sup->getPosition();
+			for( Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject() )
+			{
+				if( obj->isEffectivelyDead() || obj->getControllingPlayer() != m_player || !obj->isKindOf( KINDOF_STRUCTURE ) || obj->testStatus( OBJECT_STATUS_SOLD ) )
+					continue;
+				if( !obj->isKindOf( KINDOF_FS_BASE_DEFENSE ) && !(obj->getContain() != nullptr && obj->getContain()->isTunnelContain()) )
+					continue;
+				if( sqr( obj->getPosition()->x - sPos->x ) + sqr( obj->getPosition()->y - sPos->y ) <= sqr( 380.0f ) )
+				{
+					hasDefense = TRUE;
+					break;
+				}
+			}
+			if( !hasDefense )
+			{
+				for( BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext() )
+				{
+					if( info->getObjectID() != INVALID_ID || !info->isBuildable() )
+						continue;
+					const ThingTemplate *bt = TheThingFactory->findTemplate( info->getTemplateName() );
+					if( bt == nullptr )
+						continue;
+					if( !bt->isKindOf( KINDOF_FS_BASE_DEFENSE ) && !maverickTemplateHasModule( bt, "TunnelContain" ) )
+						continue;
+					// One far down the build list, or where the enemy stands, never comes.
+					if( atOnce && (!info->isPriorityBuild() || !isLocationSafe( info->getLocation(), bt )) )
+						continue;
+					if( sqr( info->getLocation()->x - sPos->x ) + sqr( info->getLocation()->y - sPos->y ) <= sqr( 380.0f ) )
+					{
+						hasDefense = TRUE;
+						if (atOnce && !awaited)
+							awaited = info;
+						break;
+					}
+				}
+			}
+			if( !hasDefense )
+			{
+				unprotectedSupply = sup;
+				break;
+			}
+		}
+
+		// It goes first for a minute, and again after three if it still does not stand.
+		if (awaited && (wingDist(*awaited->getLocation(), m_outpostDefenseSite) > sqr(50.0f) ||
+		    TheGameLogic->getFrame() > m_outpostDefenseAt + 180u * LOGICFRAMES_PER_SECOND))
+		{
+			m_outpostDefenseAt = TheGameLogic->getFrame();
+			m_outpostDefenseSite = *awaited->getLocation();
+		}
+
+		if( unprotectedSupply != nullptr )
+		{
+			const ThingTemplate *defTmpl = nullptr;
+			const Coord3D *anchor = defendEntry ? &entry : unprotectedSupply->getPosition();
+			Object *dozer = findDozer(anchor);
+			// Use scouted aircraft or a disclosed Air Force general when choosing defenses.
+			Bool expectsAircraft = TheGameLogic->isNoRushActive() && rushHasKnownOpponent("AmericaAirForceGeneral");
+			Int knownArmor = 0;
+			Int knownInfantry = 0;
+			if (TheGameLogic->isNoRushActive())
+			{
+				for (const Object *enemy = TheGameLogic->getFirstObject(); enemy; enemy = enemy->getNextObject())
+				{
+					if (enemy->isEffectivelyDead() || !enemy->isKindOf(KINDOF_CAN_ATTACK) ||
+						m_player->getRelationship(enemy->getTeam()) != ENEMIES ||
+						!maverickKnowsAbout(enemy, m_player->getPlayerIndex()))
+						continue;
+					if (enemy->isKindOf(KINDOF_AIRCRAFT))
+						expectsAircraft = TRUE;
+					else if (enemy->isKindOf(KINDOF_VEHICLE))
+						++knownArmor;
+					else if (enemy->isKindOf(KINDOF_INFANTRY))
+						++knownInfantry;
+				}
+			}
+			Int defPrio = 0;
+			for( const ThingTemplate *t = TheThingFactory->firstTemplate(); t; t = t->friend_getNextTemplate() )
+			{
+				if( !t->isKindOf( KINDOF_STRUCTURE ) || !m_player->canBuild( t ) )
+					continue;
+				if( t->isKindOf( KINDOF_FS_SUPERWEAPON ) || t->isKindOf( KINDOF_COMMANDCENTER ) )
+					continue;
+				if (deferBaseDefense(t))
+					continue;
+				// Every side chose the tunnel of the Sneak Attack, which nobody can build, and so never got a defense.
+				if (atOnce && (!dozer || !TheBuildAssistant->isPossibleToMakeUnit(dozer, t)))
+					continue;
+				Int prio = 0;
+				if( maverickTemplateHasModule( t, "TunnelContain" ) )
+					prio = 3;
+				else if( t->isKindOf( KINDOF_FS_BASE_DEFENSE ) && t->isKindOf( KINDOF_CAN_ATTACK ) )
+					prio = (maverickTemplateCanAttackAir( t ) || (maverickTemplateHasContain( t ) && !atOnce)) ? 2 : 1;	// a Fire Base comes empty
+				if (prio > 0)
+				{
+					if (expectsAircraft && maverickTemplateCanAttackAir(t))
+						prio += 3;
+					if (knownArmor > knownInfantry && maverickTemplatePreferredAgainst(t, KINDOF_VEHICLE))
+						prio += 2;
+					if (knownInfantry > knownArmor && maverickTemplatePreferredAgainst(t, KINDOF_INFANTRY))
+						prio += 2;
+				}
+				if( prio > defPrio )
+				{
+					defPrio = prio;
+					defTmpl = t;
+				}
+			}
+
+			if( defTmpl != nullptr && dozer != nullptr && TheBuildAssistant->canMakeUnit( dozer, defTmpl ) == CANMAKE_OK )
+			{
+				static const Real kDirs[8][2] = {
+					{  1.0f,  0.0f }, { -1.0f,  0.0f }, {  0.0f,  1.0f }, {  0.0f, -1.0f },
+					{  0.70710678f,  0.70710678f }, { -0.70710678f,  0.70710678f },
+					{  0.70710678f, -0.70710678f }, { -0.70710678f, -0.70710678f }
+				};
+				static const Real kRings[2] = { 150.0f, 230.0f };
+				const Real angle = defTmpl->getPlacementViewAngle();
+				Coord3D buildPos = *anchor;
+				Bool foundLegal = FALSE;
+				for( Int r = 0; r < 2 && !foundLegal; ++r )
+				{
+					for( Int d = 0; d < 8; ++d )
+					{
+						Coord3D cand = *anchor;
+						cand.x += kDirs[d][0] * kRings[r];
+						cand.y += kDirs[d][1] * kRings[r];
+						if (!wingDefenseSite(cand))
+							continue;
+						cand.z = TheTerrainLogic->getGroundHeight( cand.x, cand.y );
+						if( m_influence.enemyAt( cand.x, cand.y ) > m_influence.friendAt( cand.x, cand.y ) )
+							continue;
+						if( !isLocationSafe( &cand, defTmpl ) )
+							continue;
+						if( TheBuildAssistant->isLocationLegalToBuild( &cand, defTmpl, angle,
+								BuildAssistant::CLEAR_PATH | BuildAssistant::TERRAIN_RESTRICTIONS | BuildAssistant::NO_OBJECT_OVERLAP,
+								nullptr, m_player ) == LBC_OK )
+						{
+							buildPos = cand;
+							foundLegal = TRUE;
+							break;
+						}
+					}
+				}
+				TheTerrainVisual->removeAllBibs();
+				if( foundLegal )
+				{
+					buildPos.z = 0;
+					m_player->addToPriorityBuildList( defTmpl->getName(), &buildPos, angle );
+					if (atOnce)
+					{
+						m_outpostDefenseAt = TheGameLogic->getFrame();
+						m_outpostDefenseSite = buildPos;
+					}
+					if (atOnce && TheGlobalData->m_aiTrace)
+						printf("GX_OUTPOST_DEFENSE %u %d %s %.0f %.0f\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), defTmpl->getName().str(), buildPos.x, buildPos.y);
+				}
+			}
+		}
+	}
+}
+
 void AIPlayer::doAdaptiveEconomy()
 {
 	if( m_player == nullptr || !m_player->isPlayableSide() )
@@ -618,168 +811,8 @@ void AIPlayer::doAdaptiveEconomy()
 	if( savingForCC )
 		return;
 
-	// GeneralsX @feature fbraz3 01/12/2026 Fortify unprotected Supply Centers / expansions with Tunnel Network or Base Defense
-	const Bool defendEntry = TheGameLogic->usesWingSupport() && m_wingRole == WingFlank;
-	Coord3D entry = m_baseCenter;
-	if (defendEntry)
-	{
-		// The inner approach runs diagonally from the centre toward this flank.
-		entry.x += (1750.0f - entry.x) * 0.36f;
-		entry.y += (1750.0f - entry.y) * 0.36f;
-	}
-	if( m_baseCenterSet && !(TheGameLogic->usesWingSupport() && isWingPocket()) && m_player->getMoney()->countMoney() >= 1100 )
-	{
-		Object *unprotectedSupply = nullptr;
-		for( Object *sup = TheGameLogic->getFirstObject(); sup; sup = sup->getNextObject() )
-		{
-			if( sup->isEffectivelyDead() || sup->getControllingPlayer() != m_player )
-				continue;
-			if( !sup->isKindOf( KINDOF_CASH_GENERATOR ) || sup->testStatus( OBJECT_STATUS_UNDER_CONSTRUCTION ) || sup->testStatus( OBJECT_STATUS_SOLD ) )
-				continue;
-			// GeneralsX @bugfix ClaudeCode 20/12/2026 Janis: inside the main base the defenses at its entrance cover the
-			// supply; a gun beside each Supply Center there is money not spent at the entrance.
-			if( !defendEntry && TheGameLogic->followsAIRules( AI_RULES_FIELD_FIXES ) &&
-			    sqr( sup->getPosition()->x - m_baseCenter.x ) + sqr( sup->getPosition()->y - m_baseCenter.y ) < sqr( m_baseRadius * 1.5f ) )
-				continue;
-
-			Bool hasDefense = FALSE;
-			const Coord3D *sPos = defendEntry ? &entry : sup->getPosition();
-			for( Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject() )
-			{
-				if( obj->isEffectivelyDead() || obj->getControllingPlayer() != m_player || !obj->isKindOf( KINDOF_STRUCTURE ) || obj->testStatus( OBJECT_STATUS_SOLD ) )
-					continue;
-				if( !obj->isKindOf( KINDOF_FS_BASE_DEFENSE ) && !(obj->getContain() != nullptr && obj->getContain()->isTunnelContain()) )
-					continue;
-				if( sqr( obj->getPosition()->x - sPos->x ) + sqr( obj->getPosition()->y - sPos->y ) <= sqr( 380.0f ) )
-				{
-					hasDefense = TRUE;
-					break;
-				}
-			}
-			if( !hasDefense )
-			{
-				for( BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext() )
-				{
-					if( info->getObjectID() != INVALID_ID || !info->isBuildable() )
-						continue;
-					const ThingTemplate *bt = TheThingFactory->findTemplate( info->getTemplateName() );
-					if( bt == nullptr )
-						continue;
-					if( !bt->isKindOf( KINDOF_FS_BASE_DEFENSE ) && !maverickTemplateHasModule( bt, "TunnelContain" ) )
-						continue;
-					if( sqr( info->getLocation()->x - sPos->x ) + sqr( info->getLocation()->y - sPos->y ) <= sqr( 380.0f ) )
-					{
-						hasDefense = TRUE;
-						break;
-					}
-				}
-			}
-			if( !hasDefense )
-			{
-				unprotectedSupply = sup;
-				break;
-			}
-		}
-
-		if( unprotectedSupply != nullptr )
-		{
-			const ThingTemplate *defTmpl = nullptr;
-			// Use scouted aircraft or a disclosed Air Force general when choosing defenses.
-			Bool expectsAircraft = TheGameLogic->isNoRushActive() && rushHasKnownOpponent("AmericaAirForceGeneral");
-			Int knownArmor = 0;
-			Int knownInfantry = 0;
-			if (TheGameLogic->isNoRushActive())
-			{
-				for (const Object *enemy = TheGameLogic->getFirstObject(); enemy; enemy = enemy->getNextObject())
-				{
-					if (enemy->isEffectivelyDead() || !enemy->isKindOf(KINDOF_CAN_ATTACK) ||
-						m_player->getRelationship(enemy->getTeam()) != ENEMIES ||
-						!maverickKnowsAbout(enemy, m_player->getPlayerIndex()))
-						continue;
-					if (enemy->isKindOf(KINDOF_AIRCRAFT))
-						expectsAircraft = TRUE;
-					else if (enemy->isKindOf(KINDOF_VEHICLE))
-						++knownArmor;
-					else if (enemy->isKindOf(KINDOF_INFANTRY))
-						++knownInfantry;
-				}
-			}
-			Int defPrio = 0;
-			for( const ThingTemplate *t = TheThingFactory->firstTemplate(); t; t = t->friend_getNextTemplate() )
-			{
-				if( !t->isKindOf( KINDOF_STRUCTURE ) || !m_player->canBuild( t ) )
-					continue;
-				if( t->isKindOf( KINDOF_FS_SUPERWEAPON ) || t->isKindOf( KINDOF_COMMANDCENTER ) )
-					continue;
-				if (deferBaseDefense(t))
-					continue;
-				Int prio = 0;
-				if( maverickTemplateHasModule( t, "TunnelContain" ) )
-					prio = 3;
-				else if( t->isKindOf( KINDOF_FS_BASE_DEFENSE ) && t->isKindOf( KINDOF_CAN_ATTACK ) )
-					prio = (maverickTemplateCanAttackAir( t ) || maverickTemplateHasContain( t )) ? 2 : 1;
-				if (prio > 0)
-				{
-					if (expectsAircraft && maverickTemplateCanAttackAir(t))
-						prio += 3;
-					if (knownArmor > knownInfantry && maverickTemplatePreferredAgainst(t, KINDOF_VEHICLE))
-						prio += 2;
-					if (knownInfantry > knownArmor && maverickTemplatePreferredAgainst(t, KINDOF_INFANTRY))
-						prio += 2;
-				}
-				if( prio > defPrio )
-				{
-					defPrio = prio;
-					defTmpl = t;
-				}
-			}
-
-			const Coord3D *anchor = defendEntry ? &entry : unprotectedSupply->getPosition();
-			Object *dozer = findDozer(anchor);
-			if( defTmpl != nullptr && dozer != nullptr && TheBuildAssistant->canMakeUnit( dozer, defTmpl ) == CANMAKE_OK )
-			{
-				static const Real kDirs[8][2] = {
-					{  1.0f,  0.0f }, { -1.0f,  0.0f }, {  0.0f,  1.0f }, {  0.0f, -1.0f },
-					{  0.70710678f,  0.70710678f }, { -0.70710678f,  0.70710678f },
-					{  0.70710678f, -0.70710678f }, { -0.70710678f, -0.70710678f }
-				};
-				static const Real kRings[2] = { 150.0f, 230.0f };
-				const Real angle = defTmpl->getPlacementViewAngle();
-				Coord3D buildPos = *anchor;
-				Bool foundLegal = FALSE;
-				for( Int r = 0; r < 2 && !foundLegal; ++r )
-				{
-					for( Int d = 0; d < 8; ++d )
-					{
-						Coord3D cand = *anchor;
-						cand.x += kDirs[d][0] * kRings[r];
-						cand.y += kDirs[d][1] * kRings[r];
-						if (!wingDefenseSite(cand))
-							continue;
-						cand.z = TheTerrainLogic->getGroundHeight( cand.x, cand.y );
-						if( m_influence.enemyAt( cand.x, cand.y ) > m_influence.friendAt( cand.x, cand.y ) )
-							continue;
-						if( !isLocationSafe( &cand, defTmpl ) )
-							continue;
-						if( TheBuildAssistant->isLocationLegalToBuild( &cand, defTmpl, angle,
-								BuildAssistant::CLEAR_PATH | BuildAssistant::TERRAIN_RESTRICTIONS | BuildAssistant::NO_OBJECT_OVERLAP,
-								nullptr, m_player ) == LBC_OK )
-						{
-							buildPos = cand;
-							foundLegal = TRUE;
-							break;
-						}
-					}
-				}
-				TheTerrainVisual->removeAllBibs();
-				if( foundLegal )
-				{
-					buildPos.z = 0;
-					m_player->addToPriorityBuildList( defTmpl->getName(), &buildPos, angle );
-				}
-			}
-		}
-	}
+	if (!TheGameLogic->followsAIRules(AI_RULES_SAFE_SUPPLIES))
+		defendExpansions();
 
 	// GeneralsX @feature fbraz3 02/12/2026 Build forward War Factory / Arms Dealer at safe distant expansions when wealthy
 	if( m_baseCenterSet && m_player->getMoney()->countMoney() >= 3500 )

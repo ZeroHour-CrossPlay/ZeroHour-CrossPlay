@@ -56,8 +56,11 @@ Real healthShare(const Object *o)
 }
 }
 
-Bool AIPlayer::isIncomeRaider(ObjectID id) const
+// An income raid, or guarding a supply site.
+Bool AIPlayer::isOnOwnJob(ObjectID id) const
 {
+	if (isSupplyGuard(id))
+		return TRUE;
 	for (Int i = 0; i < m_incomeRaid.count; ++i)
 		if (m_incomeRaid.members[i] == id)
 			return TRUE;

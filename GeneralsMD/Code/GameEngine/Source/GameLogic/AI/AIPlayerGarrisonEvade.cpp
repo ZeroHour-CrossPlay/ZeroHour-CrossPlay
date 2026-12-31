@@ -19,8 +19,8 @@
 // AIPlayerGarrisonEvade.cpp ////////////////////////////////////////////////////////////////////////
 // @feature TigerWare 31/12/2026 Janis: soldiers leave a building only at the last moment, for what clears it coming at it
 // (Dragon Tank, Toxin Tractor, Microwave Tank) or a flash-bang or toxin shell on its way. The attack ends with nobody
-// inside, and they go back in at once, sooner still when a sniper waits outside. After three times in a row they attack
-// what drives them out, or stay in and shoot when they cannot see it.
+// inside, and they go back in at once, sooner still when a sniper waits outside. They do so every time, while others
+// of ours nearby go for what drives them out.
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
@@ -34,9 +34,6 @@ using namespace MaverickAI;
 
 namespace
 {
-const Int EVADES_IN_A_ROW = 3;
-const UnsignedInt EVADES_FORGOTTEN = 20 * LOGICFRAMES_PER_SECOND;
-
 const Weapon *clearingWeapon(const Object *unit)
 {
 	const Int slot = unit ? maverickClearingSlot(unit) : -1;
@@ -74,7 +71,7 @@ Bool comesToClear(const Object *enemy, const Object *building)
 	if (!enemy->getAI()->isMoving() || d <= 1.0f)
 		return FALSE;
 	const Coord3D *facing = enemy->getUnitDirectionVector2D();
-	return (facing->x * (to.x - at.x) + facing->y * (to.y - at.y)) >= 0.85f * sqrtf(d);
+	return (facing->x * (to.x - at.x) + facing->y * (to.y - at.y)) >= 0.85f * WWMath::Sqrtf(d);
 }
 }
 
@@ -105,13 +102,6 @@ void AIPlayer::evadeGarrisonClearers()
 	{
 		if (evade.building == INVALID_ID || now < evade.leftAt + 10u)
 			continue;
-		if (now > evade.leftAt + EVADES_FORGOTTEN)
-		{
-			evade.building = INVALID_ID;
-			continue;
-		}
-		if (evade.returning)
-			continue;
 		Object *b = TheGameLogic->findObjectByID(evade.building);
 		ContainModuleInterface *contain = b && !b->isEffectivelyDead() ? b->getContain() : nullptr;
 		Int outside = 0;
@@ -123,9 +113,11 @@ void AIPlayer::evadeGarrisonClearers()
 		}
 		if (!contain || !outside || now > evade.leftAt + 300u || m_player->getRelationship(b->getTeam()) == ENEMIES)
 		{
-			evade.returning = TRUE;
+			evade.building = INVALID_ID;
 			continue;
 		}
+		if (evade.returning)
+			continue;
 		Bool shell = FALSE, attacked = FALSE;
 		ObjectIterator *iter = ThePartitionManager->iterateObjectsInRange(b, 500.0f, FROM_CENTER_2D, nullptr, ITER_SORTED_NEAR_TO_FAR);
 		MemoryPoolObjectHolder holder(iter);
@@ -141,24 +133,14 @@ void AIPlayer::evadeGarrisonClearers()
 		if (shell || (attacked && !sniped && now < evade.leftAt + 60u))
 			continue;
 		evade.returning = TRUE;
-		// The one that throws grenades may stand in a building or a vehicle itself.
-		Object *target = evade.inARow >= EVADES_IN_A_ROW && !sniped ? TheGameLogic->findObjectByID(evade.threat) : nullptr;
-		if (target && target->getContainedBy())
-			target = target->getContainedBy();
-		if (target && (target->isEffectivelyDead() || m_player->getRelationship(target->getTeam()) != ENEMIES || !maverickKnowsAbout(target, me)))
-			target = nullptr;
 		for (Int i = 0; i < evade.count; ++i)
 		{
 			Object *man = TheGameLogic->findObjectByID(evade.men[i]);
-			if (!man || man->isEffectivelyDead() || man->isContained() || !man->getAI())
-				continue;
-			if (target && man->isAbleToAttack())
-				man->getAI()->aiAttackObject(target, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
-			else if (contain->isValidContainerFor(man, TRUE))
+			if (man && !man->isEffectivelyDead() && !man->isContained() && man->getAI() && contain->isValidContainerFor(man, TRUE))
 				man->getAI()->aiEnter(b, CMD_FROM_AI);
 		}
 		if (TheGlobalData->m_aiTrace)
-			printf("GX_GARRISON_%s %u %d %d %d of %d after %u%s\n", target ? "FIGHT" : "RETURN", now, me, int(b->getID()), outside, evade.count, now - evade.leftAt,
+			printf("GX_GARRISON_RETURN %u %d %d %d of %d after %u%s\n", now, me, int(b->getID()), outside, evade.count, now - evade.leftAt,
 			       sniped ? " sniper" : "");
 	}
 
@@ -187,17 +169,19 @@ void AIPlayer::evadeGarrisonClearers()
 			if (reach > 0.0f && wingDist(*e->getPosition(), *b->getPosition()) <= sqr(reach + 50.0f))
 				others += maverickIsSniper(e->getTemplate()) ? 100 : 1;
 		}
-		if (!threat || others > Int(contain->getContainCount()) + 1)
+		if (!threat)
+			continue;
+		// The one that throws grenades may stand in a building or a vehicle itself.
+		rememberHit(b, threat->getContainedBy() ? threat->getContainedBy()->getID() : threat->getID());
+		if (others > Int(contain->getContainCount()) + 1)
 			continue;
 		GarrisonEvade *evade = nullptr;
 		for (GarrisonEvade &e : m_garrisonEvades)
 			if (e.building == id || (e.building == INVALID_ID && !evade))
 				evade = &e;
-		const Int inARow = evade && evade->building == id ? evade->inARow : 0;
-		if (!evade || inARow >= EVADES_IN_A_ROW || (inARow > 0 && now < evade->leftAt + LOGICFRAMES_PER_SECOND))
+		if (!evade || (evade->building == id && now < evade->leftAt + LOGICFRAMES_PER_SECOND / 2))
 			continue;
 		*evade = GarrisonEvade();
-		evade->inARow = inARow + 1;
 		const ContainedItemsList *items = contain->getContainedItemsList();
 		for (ContainedItemsList::const_iterator it = items->begin(); it != items->end() && evade->count < 10; ++it)
 			if ((*it)->getAI() && (*it)->getControllingPlayer() == m_player)

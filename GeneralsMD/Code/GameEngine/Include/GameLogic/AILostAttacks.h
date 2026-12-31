@@ -7,7 +7,7 @@ class AILostAttacks
 {
 public:
 	// Nearly half the attack is gone and it destroyed less than half of what it lost.
-	static Bool isLost(Real sent, Real lost, Real killed) { return sent > 0.0f && lost >= 0.4f * sent && killed < 0.5f * lost; }
+	static Bool isLost(Real sent, Real lost, Real killed) { return lost >= 0.4f * sent && killed < 0.5f * lost; }
 
 	void add(Real x, Real y, Real sent, UnsignedInt now)
 	{

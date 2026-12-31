@@ -158,6 +158,7 @@ void AIPlayer::handleGarrisons()
 		return;
 
 	Int clearing[16] = {};
+	const Object *clearer[16] = {};
 	Bool threatening[16] = {};
 	Bool haveClearer = FALSE;
 	// Clearers already on their way count first, so the same building does not draw everyone.
@@ -169,7 +170,32 @@ void AIPlayer::handleGarrisons()
 		haveClearer = TRUE;
 		const Object *victim = o->getAI()->getCurrentVictim();
 		for (Int g = 0; victim && g < count; ++g)
-			clearing[g] += victim == garrisons[g];
+			if (victim == garrisons[g])
+			{
+				++clearing[g];
+				clearer[g] = o;
+			}
+	}
+	// @feature TigerWare 31/12/2026 Janis: soldiers who step out for every grenade are not caught by one Ranger. After ten
+	// seconds a second one comes, also from another fight, or is trained.
+	Bool dodging[16] = {};
+	for (Int g = 0; TheGameLogic->followsAIRules(AI_RULES_GARRISONS_STAY) && g < count; ++g)
+	{
+		if (!clearing[g])
+			continue;
+		GarrisonSiege *siege = &m_garrisonSieges[0];
+		for (GarrisonSiege &s : m_garrisonSieges)
+			if (s.building == garrisons[g]->getID())
+			{
+				siege = &s;
+				break;
+			}
+			else if (s.last < siege->last)
+				siege = &s;
+		if (siege->building != garrisons[g]->getID() || now > siege->last + 6 * second)
+			*siege = { garrisons[g]->getID(), now, now };
+		siege->last = now;
+		dodging[g] = clearing[g] == 1 && now >= siege->since + 10 * second;
 	}
 	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
 	{
@@ -201,7 +227,7 @@ void AIPlayer::handleGarrisons()
 			if (TheGameLogic->followsAIRules(AI_RULES_CAPTURERS_SKIP_GARRISONS) &&
 			    (isOilCapturer(o->getID()) || activeCaptureTarget(o) != INVALID_ID))
 				continue;
-			if (ai->getCurrentVictim() == garrison || clearing[nearest] >= 2 || (!ai->isIdle() && ai->getCurrentVictim()) ||
+			if (ai->getCurrentVictim() == garrison || clearing[nearest] >= 2 || (!ai->isIdle() && ai->getCurrentVictim() && !dodging[nearest]) ||
 			    o->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, garrison, CMD_FROM_AI) < ATTACKRESULT_POSSIBLE_AFTER_MOVING)
 				continue;
 			if (slot > PRIMARY_WEAPON)
@@ -236,6 +262,17 @@ void AIPlayer::handleGarrisons()
 	Bool needed = FALSE;
 	for (Int g = 0; g < count; ++g)
 		needed |= threatening[g] && clearing[g] == 0;
+	for (Int g = 0; g < count; ++g)
+	{
+		const ThingTemplate *same = dodging[g] && clearing[g] == 1 ? clearer[g]->getTemplate() : nullptr;
+		if (!same || now < m_garrisonClearerOrdered + 30 * second || m_player->getMoney()->countMoney() < 1000 || !m_player->canBuild(same) ||
+		    !findFactory(same, true) || !queueMaverickDefaultTeamUnit(same))
+			continue;
+		m_garrisonClearerOrdered = now;
+		if (TheGlobalData->m_aiTrace)
+			printf("GX_GARRISON_SECOND %u %d %s\n", now, me, same->getName().str());
+		return;
+	}
 	if (!needed || haveClearer || now < m_garrisonClearerOrdered + 30 * second || m_player->getMoney()->countMoney() < 2000)
 		return;
 	const ThingTemplate *cheapest = nullptr;

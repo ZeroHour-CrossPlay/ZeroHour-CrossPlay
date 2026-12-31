@@ -571,6 +571,7 @@ void AIPlayer::doTactics()
 	{
 		protectWorkers();
 		watchBuilders();
+		secureSupplies(scan);
 	}
 	if (TheGameLogic->followsAIRules(AI_RULES_DEFEND_BUILDINGS))
 		defendBuildings();
@@ -625,6 +626,9 @@ void AIPlayer::doTactics()
 		if (waveDue && TheGlobalData->m_aiTrace)
 			printf("GX_WAVE_WEIGH %u %d %d %.0f %.0f\n", now, me, int(plan.early), plan.force, plan.threat);
 	}
+	const Object *atSupplies = waveDue && !push && !rushOpening && !defendingHome ? enemyAtSupplySite() : nullptr;
+	if (atSupplies)
+		plan.barred = FALSE;
 	if (plan.barred && waveDue && !push)
 	{
 		waveDue = FALSE;
@@ -692,6 +696,13 @@ void AIPlayer::doTactics()
 					break;
 				}
 			}
+		}
+
+		// @feature TigerWare 31/12/2026 Janis: the army clears the next supplies before a builder goes there.
+		if (atSupplies)
+		{
+			rushTarget = *atSupplies->getPosition();
+			hasRushTarget = TRUE;
 		}
 
 		if( hasRushTarget )
@@ -847,7 +858,7 @@ void AIPlayer::doTactics()
 				mid.y = (m_baseCenter.y + rushTarget.y) * 0.5f;
 				mid.z = TheTerrainLogic->getGroundHeight( mid.x, mid.y );
 
-				if( !push && directDist > 900.0f && avgWaveDistSqr > sqr( 900.0f ) && (earlyRush || (adaptive && rushIsStalled(m_player)) || m_influence.enemyAt( mid.x, mid.y ) > 0.0f) )
+				if( !push && !atSupplies && directDist > 900.0f && avgWaveDistSqr > sqr( 900.0f ) && (earlyRush || (adaptive && rushIsStalled(m_player)) || m_influence.enemyAt( mid.x, mid.y ) > 0.0f) )
 				{
 					const Real perpX = -WWMath::Div_Safe( directDy, directDist, 0.0f );
 					const Real perpY = WWMath::Div_Safe( directDx, directDist, 0.0f );
@@ -952,6 +963,13 @@ void AIPlayer::doTactics()
 				}
 				m_strategy = push ? "Joining ally" : joint ? "Joint attack" : (rushOpening ? "Raiding economy" : "Attacking");
 				m_maverickLastRushFrame = now;
+				if( atSupplies )
+				{
+					m_strategy = "Securing supplies";
+					m_supplyClearedAt = now;
+					if( TheGlobalData->m_aiTrace )
+						printf( "GX_SUPPLY_CLEAR %u %d %s %d %.0f %.0f\n", now, me, atSupplies->getTemplate()->getName().str(), launchCount, rushTarget.x, rushTarget.y );
+				}
 				m_wavesHeld = 0;
 				if( !push && !joint && TheGameLogic->followsAIRules( AI_RULES_WAVES_FROM_RESULTS ) )
 					recordWave( availUnits, reserveCount, numAvail );

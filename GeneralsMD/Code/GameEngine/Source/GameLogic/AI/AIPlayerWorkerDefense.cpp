@@ -51,6 +51,7 @@ void AIPlayer::protectWorkers()
 		MemoryPoolObjectHolder holder(iter);
 		Int found = 0;
 		const Object *groundThreat = nullptr;
+		Bool hunted = FALSE;	// a tunnel or soldiers beside them did not stop one Technical from shooting nine workers
 		const Bool flying = worker->isKindOf(KINDOF_AIRCRAFT);
 		ObjectID threats[3] = { INVALID_ID, INVALID_ID, INVALID_ID };
 		for (Object *enemy = iter->first(); enemy && found < 3; enemy = iter->next())
@@ -68,6 +69,9 @@ void AIPlayer::protectWorkers()
 			rememberHit(worker, enemy->getID());
 			if (!groundThreat && (flying || !enemy->isKindOf(KINDOF_AIRCRAFT)))
 				groundThreat = enemy;
+			const Object *victim = enemy->getAI() ? enemy->getAI()->getCurrentVictim() : nullptr;
+			hunted = hunted || (TheGameLogic->followsAIRules(AI_RULES_SAFE_SUPPLIES) && !flying && victim &&
+			    victim->getControllingPlayer() == m_player && (victim->isKindOf(KINDOF_HARVESTER) || victim->isKindOf(KINDOF_DOZER)));
 			threats[found] = enemy->getID();
 			++found;
 			if (TheGlobalData->m_aiTrace && now % (5u * LOGICFRAMES_PER_SECOND) == 0)
@@ -122,11 +126,12 @@ void AIPlayer::protectWorkers()
 					}
 				}
 			}
-			if (ai->isMoving())
+			// One on its way back to work is not out of danger.
+			if (ai->isMoving() && !(ai->getAIStateType() == AI_DOCK && TheGameLogic->followsAIRules(AI_RULES_SAFE_SUPPLIES)))
 				continue;
 		}
-		else if (ours >= theirs || (flying && worker->getBodyModule() &&
-		         worker->getBodyModule()->getHealth() >= 0.6f * worker->getBodyModule()->getMaxHealth()))
+		else if (!hunted && (ours >= theirs || (flying && worker->getBodyModule() &&
+		         worker->getBodyModule()->getHealth() >= 0.6f * worker->getBodyModule()->getMaxHealth())))
 			continue;
 		const Coord3D &at = *worker->getPosition();
 		const Coord3D &from = *groundThreat->getPosition();
@@ -146,6 +151,9 @@ void AIPlayer::protectWorkers()
 		dest.x = clamp(extent.lo.x + 60.0f, dest.x, extent.hi.x - 60.0f);
 		dest.y = clamp(extent.lo.y + 60.0f, dest.y, extent.hi.y - 60.0f);
 		dest.z = TheTerrainLogic->getGroundHeight(dest.x, dest.y);
+		// Out of the dock first: a move during one lasts 20 seconds, then it walks back.
+		if (ai->getAIStateType() == AI_DOCK && TheGameLogic->followsAIRules(AI_RULES_SAFE_SUPPLIES))
+			ai->aiIdle(CMD_FROM_AI);
 		ai->aiMoveToPosition(&dest, CMD_FROM_AI);
 		if (away == m_workersAway.end())
 		{
@@ -165,10 +173,26 @@ void AIPlayer::protectWorkers()
 			++it;
 }
 
+// @bugfix TigerWare 31/12/2026 Janis: the AI ordered fleeing workers back to a supply center under attack and trained
+// more there, one after the other: a GLA player lost 14 in a minute.
+Bool AIPlayer::isDeadlyForWorkers(const Coord3D &pos) const
+{
+	if (!TheGameLogic->followsAIRules(AI_RULES_SAFE_SUPPLIES) || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame())
+		return FALSE;
+	Real ours = 0.0f, theirs = 0.0f;
+	localGroundPower(m_player, pos, 600.0f, &ours, &theirs);
+	return theirs > ours;
+}
+
+Bool AIPlayer::isFleeing(const Object *worker) const
+{
+	return TheGameLogic->followsAIRules(AI_RULES_SAFE_SUPPLIES) && m_workersAway.count(worker->getID()) > 0;
+}
+
 // Remembers where our builders were going when they died, see AILostBuilders.
 void AIPlayer::watchBuilders()
 {
-	if (!TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_PEOPLE) || !m_baseCenterSet)
+	if (!TheGameLogic->followsAIRules(AI_RULES_SAFE_SUPPLIES) || !m_baseCenterSet)
 		return;
 	const UnsignedInt now = TheGameLogic->getFrame();
 	for (BuilderTrip &trip : m_builderTrips)
@@ -178,11 +202,10 @@ void AIPlayer::watchBuilders()
 			continue;
 		m_lostBuilders.add(trip.site.x, trip.site.y, now);
 		if (TheGlobalData->m_aiTrace)
-			printf("GX_BUILDER_LOST %u %d %d %.0f %.0f %d\n", now, m_player->getPlayerIndex(), int(trip.builder), trip.site.x, trip.site.y,
-			       int(m_lostBuilders.bars(trip.site.x, trip.site.y, now)));
+			printf("GX_BUILDER_LOST %u %d %d %.0f %.0f\n", now, m_player->getPlayerIndex(), int(trip.builder), trip.site.x, trip.site.y);
 		trip.builder = INVALID_ID;
 	}
-	const Real base = sqr(1.2f * m_baseRadius);
+	const Real base = sqr(outpostDistance());
 	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
 	{
 		if (o->getControllingPlayer() != m_player || !o->isKindOf(KINDOF_DOZER) || o->isEffectivelyDead() || !o->getAI())

@@ -335,6 +335,9 @@ Int AIPlayer::winnersIncomeDue(Bool hackers) const
 	Int due = 0;
 	while (due < count && now >= at[due] * 6u * LOGICFRAMES_PER_SECOND)
 		++due;
+	// The first Supply Drop Zone follows the Strategy Center, whenever that stands.
+	if (due == 0 && !hackers && humveesHold())
+		due = m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_STRATEGY_CENTER), KINDOFMASK_NONE) > 0;
 	return due;
 }
 
@@ -387,7 +390,7 @@ Bool AIPlayer::keepsIncomeHold(const ThingTemplate *tmpl) const
 	const Bool oilHold = m_captureResearchHold > 0 && tmpl && !tmpl->isKindOf(KINDOF_FS_SUPPLY_CENTER);
 	return (m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stolenPlantHold > 0 || m_tunnelHold > 0 || oilHold) && tmpl && tmpl != m_winnersHeldBuilding && !tmpl->isKindOf(KINDOF_FS_SUPPLY_DROPZONE) && !tmpl->isKindOf(KINDOF_FS_BLACK_MARKET) &&
 	    !tmpl->isKindOf(KINDOF_FS_INTERNET_CENTER) && !tmpl->isKindOf(KINDOF_CASH_GENERATOR) && !tmpl->isKindOf(KINDOF_FS_POWER) &&
-	    !(tmpl->isKindOf(KINDOF_FS_BASE_DEFENSE) && defenseBelowShare());	// against computers the defenses come first
+	    !(tmpl->isKindOf(KINDOF_FS_BASE_DEFENSE) && (defenseBelowShare() || outpostDefenseOrdered()));
 }
 
 // TRUE unless training this would spend the money kept for income; workers and Hackers are income themselves.
@@ -418,7 +421,8 @@ Bool AIPlayer::trainsBesideIncomeHold(const ThingTemplate *unit) const
 	// Against computers a defense we planned below the winners' share is bought before more units.
 	// It waits a minute at most, should the site never let it be built.
 	Int planned = 0;
-	if (m_defenseToppedUpAt && TheGameLogic->getFrame() < m_defenseToppedUpAt + 60u * LOGICFRAMES_PER_SECOND && defenseBelowShare())
+	if ((m_defenseToppedUpAt && TheGameLogic->getFrame() < m_defenseToppedUpAt + 60u * LOGICFRAMES_PER_SECOND && defenseBelowShare()) ||
+	    outpostDefenseOrdered())
 		defenseWorth(&planned);
 	if (m_winnersIncomeHold <= 0 && m_claimHold <= 0 && m_stolenPlantHold <= 0 && m_tunnelHold <= 0 && m_captureResearchHold <= 0 && planned <= 0)
 		return TRUE;
@@ -505,12 +509,33 @@ Bool AIPlayer::hasLastingIncome() const
 	    m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_MONEY_HACKER), KINDOFMASK_NONE) >= 4;
 }
 
+// Janis: USA saves most easily, as three Humvees with an ambulance hold off a lot more than they cost.
+Bool AIPlayer::humveesHold() const
+{
+	if (!TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_PEOPLE) || !isMaverickAI() || isRushAI() || !m_player->getSide().startsWith("America"))
+		return FALSE;
+	Int humvees = 0;
+	for (const Object *o = TheGameLogic->getFirstObject(); o && humvees < 3; o = o->getNextObject())
+		humvees += o->getControllingPlayer() == m_player && !o->isEffectivelyDead() && strstr(o->getTemplate()->getName().str(), "VehicleHumvee");
+	return humvees >= 3;
+}
+
+Bool AIPlayer::outpostDefenseOrdered() const
+{
+	return m_outpostDefenseAt && TheGameLogic->getFrame() < m_outpostDefenseAt + 60u * LOGICFRAMES_PER_SECOND;
+}
+
+Bool AIPlayer::isNextOutpostDefense(const BuildListInfo &planned) const
+{
+	return outpostDefenseOrdered() && wingDist(*planned.getLocation(), m_outpostDefenseSite) <= sqr(50.0f);
+}
+
 // Without lasting income an AI is broke by minute 12 and loses anyway: under pressure, too, it saves for the first three
 // sources, and for more once its supplies run low.
 Bool AIPlayer::incomeComesFirst() const
 {
 	if (!TheGameLogic->followsAIRules(AI_RULES_DEFENSE_VS_PEOPLE) || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame() ||
-	    TheGameLogic->getFrame() < 300u * LOGICFRAMES_PER_SECOND)
+	    TheGameLogic->getFrame() < (humveesHold() ? 150u : 300u) * LOGICFRAMES_PER_SECOND)
 		return FALSE;
 	const Int sources = m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_BLACK_MARKET), KINDOFMASK_NONE) +
 	    m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_SUPPLY_DROPZONE), KINDOFMASK_NONE) +

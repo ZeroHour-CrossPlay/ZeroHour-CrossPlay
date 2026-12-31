@@ -316,6 +316,8 @@ void AIPlayer::queueSupplyTruck()
 	for( BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext() )
 	{
 		if (info->isSupplyBuilding() == false) continue;
+		const Object *site = TheGameLogic->findObjectByID(info->getObjectID());
+		if (site && isDeadlyForWorkers(*site->getPosition())) continue;
 		Int desiredGatherers = winnersGatherers(info->getDesiredGatherers());
 		if (m_wingRole==WingPocket)
 		{
@@ -397,7 +399,7 @@ void AIPlayer::queueSupplyTruck()
 								ObjectID dock = supplyTruckAI->getPreferredDockID();
 								if (dock == supplyCenter->getID()) {
 									curGatherers++;
-									if (!supplyTruckAI->isCurrentlyFerryingSupplies()) {
+									if (!supplyTruckAI->isCurrentlyFerryingSupplies() && !isFleeing(obj)) {
 										// Note - although this is the ai, we are sending in CMD_FROM_PLAYER.
 										// This causes the dock object to stick in the docking interface.
 										// The supply truck ai issues dock commands, and they become confused.
@@ -429,7 +431,7 @@ void AIPlayer::queueSupplyTruck()
 						SupplyTruckAIInterface* supplyTruckAI = obj->getAI()->getSupplyTruckAIInterface();
 						if( supplyTruckAI )	{
 							ObjectID dock = supplyTruckAI->getPreferredDockID();
-							if (TheGameLogic->findObjectByID(dock)!=nullptr) continue;
+							if (TheGameLogic->findObjectByID(dock)!=nullptr || isFleeing(obj)) continue;
 							if (supplyTruckAI->isCurrentlyFerryingSupplies() || supplyTruckAI->isForcedIntoWantingState())
 							{
 								// This thinks he is a gatherer, but doesn't have a preferred dock id.
@@ -955,6 +957,9 @@ void AIPlayer::processBaseBuilding()
 							Object* myDozer = TheGameLogic->findObjectByID(builder);
 							if (myDozer==nullptr) {
 								DEBUG_LOG(("AI's Dozer got killed.  Find another dozer."));
+								// @bugfix TigerWare 31/12/2026 Janis: the next one went straight to where the last had died.
+								if (TheGameLogic->followsAIRules(AI_RULES_SAFE_SUPPLIES) && isMaverickAI() && !isLocationSafe(bldg->getPosition(), bldgPlan))
+									continue;
  								myDozer = findDozer(bldg->getPosition());
 								if (myDozer==nullptr || myDozer->getAI()==nullptr) {
 									continue;
@@ -1235,7 +1240,7 @@ Bool AIPlayer::isLocationSafe(const Coord3D *pos, const ThingTemplate *tthing )
 	if (tthing == nullptr) return 0;
 	if (TheGameLogic->isNoRushBase(m_player, *pos))
 		return TRUE;
-	if (m_lostBuilders.bars(pos->x, pos->y, TheGameLogic->getFrame()))
+	if (m_lostBuilders.isNear(pos->x, pos->y, TheGameLogic->getFrame()) && !armyHolds(*pos))
 		return FALSE;
 
 	// See if we have enemies.
@@ -1367,7 +1372,7 @@ void AIPlayer::onUnitProduced( Object *factory, Object *unit )
 								if (info->isSupplyBuilding() && info->getDesiredGatherers()>0 &&
 									info->getDesiredGatherers()>info->getCurrentGatherers()) {
 										Object *obj = TheGameLogic->findObjectByID(info->getObjectID());
-										if (obj) {
+										if (obj && !isDeadlyForWorkers(*obj->getPosition())) {
 											info->setCurrentGatherers(info->getCurrentGatherers()+1);
 											// Note - although this is the ai, we are sending in CMD_FROM_PLAYER.
 											// This causes the dock object to stick in the docking interface.
@@ -1856,6 +1861,8 @@ Object *AIPlayer::findFactory(const ThingTemplate *thing, Bool busyOK)
 				continue;
 			// also ignore buildings that are being sold.
 			if (factory->testStatus(OBJECT_STATUS_SOLD))
+				continue;
+			if (thing->isKindOf(KINDOF_HARVESTER) && factory->isKindOf(KINDOF_FS_SUPPLY_CENTER) && isDeadlyForWorkers(*factory->getPosition()))
 				continue;
 			ProductionUpdateInterface *pu = factory->getProductionUpdateInterface();
 			// If it doesn't produce, continue.
@@ -2771,11 +2778,15 @@ Object *AIPlayer::findSupplyCenter(Int minimumCash, Bool ownBaseOnly, const Obje
 				return FALSE;
 		return TRUE;
 	};
+	// @feature TigerWare 31/12/2026 Janis: rather safe supplies; one the enemy stands at only when there is no other.
+	const Int askedCash = minimumCash;
+	Bool onlySafe = TheGameLogic->followsAIRules(AI_RULES_SAFE_SUPPLIES) && isMaverickAI() && !TheGameLogic->isInSinglePlayerGame();
 	do {
 		for( obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject() )
 		{
 			if (!obj->isKindOf(KINDOF_STRUCTURE)) continue;
 			if (!obj->isKindOf(KINDOF_SUPPLY_SOURCE) || obj == skip) continue;
+			if (onlySafe && (!isOnOurSide(*obj->getPosition()) || !isLocationSafe(obj->getPosition(), obj->getTemplate()))) continue;
 			static const NameKeyType key_warehouseUpdate = NAMEKEY("SupplyWarehouseDockUpdate");
 			SupplyWarehouseDockUpdate *warehouseModule = (SupplyWarehouseDockUpdate*)obj->findUpdateModule( key_warehouseUpdate );
 			if( warehouseModule )	{
@@ -2861,6 +2872,11 @@ Object *AIPlayer::findSupplyCenter(Int minimumCash, Bool ownBaseOnly, const Obje
 		}
 		if (bestSupplyWarehouse) break;
 		minimumCash /= 2;
+		if (minimumCash <= 100 && onlySafe)
+		{
+			onlySafe = FALSE;
+			minimumCash = askedCash;
+		}
  	} while (minimumCash > 100);
 
 	return bestSupplyWarehouse;

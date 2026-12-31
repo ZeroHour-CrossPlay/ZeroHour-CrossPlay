@@ -398,6 +398,20 @@ Bool AIPlayer::isCloserToEnemy( const Coord3D *pos ) const
 	return teamDistSqr * 0.4f > enemyDistSqr * 0.6f;
 }
 
+Bool AIPlayer::isOnOurSide(const Coord3D &pos) const
+{
+	const Real own = wingDist(pos, m_baseCenter);
+	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+	{
+		Player *p = ThePlayerList->getNthPlayer(i);
+		Coord3D start;
+		if (p->isPlayerActive() && m_player->getRelationship(p->getDefaultTeam()) == ENEMIES &&
+		    maverickStartPositionLoc(p->getMpStartIndex(), &start) && canRebuildBase(p) && wingDist(pos, start) < own)
+			return FALSE;
+	}
+	return TRUE;
+}
+
 Bool MaverickAI::hasSuppliesNearby( const Object *supplyCenter )
 {
 	static const NameKeyType key_warehouseUpdate = NAMEKEY( "SupplyWarehouseDockUpdate" );

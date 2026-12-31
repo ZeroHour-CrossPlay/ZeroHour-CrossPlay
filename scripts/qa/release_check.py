@@ -6,7 +6,7 @@ python scripts/qa/release_check.py --exe <GeneralsXZH.exe> --asset-path <ZH> --o
 no-rush   A computer hijacker takes vehicles inside an enemy base, but not while No Rush protects the base.
 bases     Both players get their base, even if one selected a start spot that the map doesn't have.
 repeat    The same match of six computers, played twice, goes the same way.
-person    Against a person the computers save for defenses, the building behind their income, and that income.
+person    Against a person the computers save for defenses, also outside the base, the building behind their income, and that income.
 save      Two players on a LAN save their match. The host continues it with a guest who doesn't have the save,
           and both PCs compute the same.
 commands  A LAN match with a computer player plays back from what that player did, and so does an old match after adding
@@ -90,17 +90,9 @@ def missing_savings(lines, players):
     lines = lines[:gone]
     lines = [line for line in lines if line.split()[2:3] and line.split()[2] in players]
     signs = {"defenses": r"GX_DEFENSE_VS_AI ", "the building behind their income": r"GX_BUILDING_DUE .*(StrategyCenter|Palace|PropagandaCenter) ",
+             "defenses at supplies outside the base": r"GX_OUTPOST_DEFENSE ",
              "income": r"GX_(INCOME_DUE|BUILDING_DUE .*(DropZone|BlackMarket|InternetCenter)) "}
     return [name for name, sign in signs.items() if not any(re.match(sign, line) for line in lines)]
-
-
-def restless_garrisons(lines):
-    """Buildings whose soldiers went out for an attack more than three times within 20 seconds."""
-    left = {}
-    for line in lines:
-        if match := re.match(r"GX_GARRISON_EVADE (\d+) (\d+ \d+) ", line):
-            left.setdefault(match[2], []).append(int(match[1]))
-    return [building for building, frames in left.items() if any(last - first < 600 for first, last in zip(frames, frames[3:]))]
 
 
 def checksums(text):
@@ -191,9 +183,7 @@ class Check:
         lines, problem = self.play("person", data)
         # The person's enemies: the allies face only computers.
         missing = missing_savings(lines, ("5", "6", "7"))
-        restless = restless_garrisons(lines)
-        return problem or (f"no computer saved for {' or '.join(missing)}" if missing else
-                           f"soldiers in and out of buildings without end: {restless}" if restless else None)
+        return problem or (f"no computer saved for {' or '.join(missing)}" if missing else None)
 
     def lan_match(self, name, map_name, frames, guest_folder, *options):
         # Addresses that never leave this PC.

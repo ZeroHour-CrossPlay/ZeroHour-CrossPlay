@@ -325,7 +325,7 @@ void AISkirmishPlayer::processBaseBuilding()
 				const Bool walkTarget = walkFirst && curPlan->isKindOf(KINDOF_CASH_GENERATOR) &&
 				    (!isPriority || bldgPlan->isKindOf(KINDOF_CASH_GENERATOR)) &&
 				    sqr(info->getLocation()->x - m_expansionWalkTo.x) + sqr(info->getLocation()->y - m_expansionWalkTo.y) <= sqr(150.0f);
-				if (!pickedWalkTarget && (!isPriority || isUrgentSupplyCenter || walkTarget)) {
+				if (!pickedWalkTarget && (!isPriority || isUrgentSupplyCenter || walkTarget || isNextOutpostDefense(*info))) {
 					bldgPlan = curPlan;
 					bldgInfo = info;
 					isPriority = true;

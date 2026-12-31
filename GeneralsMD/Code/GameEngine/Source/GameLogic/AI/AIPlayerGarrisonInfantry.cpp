@@ -203,7 +203,7 @@ void AIPlayer::garrisonInfantry()
 		    (!trainee && maverickInTeamArray(unit->getTeam(), gathering, numGathering)) || maverickGroundReach(unit) <= 0.0f)
 			continue;
 		const ObjectID id = unit->getID();
-		if (id == m_capturerID || id == m_hijackerID || id == m_scoutID[0] || id == m_scoutID[1] || isIncomeRaider(id))
+		if (id == m_capturerID || id == m_hijackerID || id == m_scoutID[0] || id == m_scoutID[1] || isOnOwnJob(id))
 			continue;
 		// From AI_RULES_CAPTURERS_STAY_OUT a unit on its way to capture something keeps going.
 		if (TheGameLogic->followsAIRules(AI_RULES_CAPTURERS_STAY_OUT) &&
@@ -464,7 +464,7 @@ void AIPlayer::crewTransports()
 		    !(isRocketInfantry(unit->getTemplate()) || isSniperInfantry(unit->getTemplate())))
 			continue;
 		const ObjectID id = unit->getID();
-		if (id == m_capturerID || id == m_hijackerID || id == m_scoutID[0] || id == m_scoutID[1] || isIncomeRaider(id) ||
+		if (id == m_capturerID || id == m_hijackerID || id == m_scoutID[0] || id == m_scoutID[1] || isOnOwnJob(id) ||
 		    isOilCapturer(id) || activeCaptureTarget(unit) != INVALID_ID)
 			continue;
 		infantry[numInfantry++] = unit;

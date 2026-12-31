@@ -1179,6 +1179,7 @@ Bool AIPlayer::doOpeningHijack(Object *thief)
 // This does not block supported army attacks or dedicated occupied raids.
 Bool AIPlayer::reservedTechnicalSafety(ObjectID id) const
 {
+	if (isSupplyGuard(id)) return TRUE;
 	if (!TheGameLogic->followsAIRules(AI_RULES_RAID_PROFILE) || id==INVALID_ID) return FALSE;
 	for (Int i=0;i<8;++i)
 		if (m_techSafetyID[i]==id && TheGameLogic->getFrame()<m_techSafetyUntil[i]) return TRUE;
