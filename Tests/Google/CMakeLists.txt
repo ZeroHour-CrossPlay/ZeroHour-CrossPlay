@@ -24,6 +24,7 @@ if(RTS_BUILD_ZEROHOUR)
         Core/GameEngine/Common/ReplayRecordsTest.cpp
         Core/GameEngine/GameLogic/AILostAttacksTest.cpp
         Core/GameEngine/GameLogic/AILostBuildersTest.cpp
+        Core/GameEngine/GameLogic/AIMoneyModeTest.cpp
         Core/GameEngine/GameNetwork/LobbyTest.cpp
     )
     target_link_libraries(z_googletest PRIVATE

@@ -26,6 +26,12 @@
 
 using namespace MaverickAI;
 
+// Top players' first one joins an army of about $12,000, for only a quarter one below $7,000.
+Bool AIPlayer::heavyTankCanWait() const
+{
+	return TheGameLogic->followsAIRules(AI_RULES_ARMY_OR_INCOME) && !isRushAI() && (m_moneyMode.mode == AIMoneyMode::Income || ownArmyValue() < 7000);
+}
+
 // Cheaper units took every dollar before the price of one was together: top players put 15-32% into these tanks, we 1-2%.
 void AIPlayer::saveForHeavyTank()
 {
@@ -66,7 +72,8 @@ void AIPlayer::saveForHeavyTank()
 			printf("GX_HEAVY_TANK %u %d %s %.0f\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), tank->getName().str(), onlineArmyGap(tank));
 		return;
 	}
-	m_heavyTankHold = price;
+	if (!heavyTankCanWait())
+		m_heavyTankHold = price;
 }
 
 // Top players buy as many towers as Gattling cannons, the tower first a little more often. A tank carries one of them.

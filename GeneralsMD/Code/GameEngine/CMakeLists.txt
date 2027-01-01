@@ -240,6 +240,7 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/AIPathfind.h
     Include/GameLogic/AILostAttacks.h
     Include/GameLogic/AILostBuilders.h
+    Include/GameLogic/AIMoneyMode.h
     Include/GameLogic/AIPlayer.h
     Include/GameLogic/AISkirmishPlayer.h
     Include/GameLogic/AIStateMachine.h
@@ -869,6 +870,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/AIPlayerUnitAbilities.cpp
     Source/GameLogic/AI/AIPlayerCombatTransports.cpp
     Source/GameLogic/AI/AIPlayerHeavyTanks.cpp
+    Source/GameLogic/AI/AIPlayerMoneyMode.cpp
     Source/GameLogic/AI/AIPlayerHitAndRun.cpp
     Source/GameLogic/AI/AIPlayerSafeRoutes.cpp
     Source/GameLogic/AI/AIPlayerTechnicalRaids.cpp

@@ -971,7 +971,7 @@ void AIPlayer::followArmyStyle()
 			printf("GX_STYLE_UNIT %u %d %d %s %.0f\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), style, lead->getName().str(), gap);
 		return;
 	}
-	if (!attacked)
+	if (!attacked && !(isHeavyTank(lead) && heavyTankCanWait()))
 		m_styleHold = price;
 }
 

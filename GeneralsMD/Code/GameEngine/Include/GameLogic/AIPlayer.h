@@ -31,6 +31,7 @@
 #include "Common/GameMemory.h"
 #include "GameLogic/AILostAttacks.h"
 #include "GameLogic/AILostBuilders.h"
+#include "GameLogic/AIMoneyMode.h"
 #include "GameLogic/AIInfluenceMap.h"
 #include "Common/Snapshot.h"
 
@@ -789,6 +790,11 @@ protected:
 	Bool notWorthBuying(const UpgradeTemplate *upgrade) const;
 	Bool needsFlashBangs() const;
 	void saveForHeavyTank();
+	Bool heavyTankCanWait() const;
+	void chooseMoneyMode();
+	Int ownArmyValue() const;
+	Int lastingIncomeSources() const;
+	AIMoneyMode m_moneyMode;	///< see AI_RULES_ARMY_OR_INCOME
 	void fitTankAddons();
 	Int m_heavyTankHold = 0;	///< not saved: price of the next Overlord or Emperor (AI_RULES_SAVE_FOR_HEAVY_TANKS)
 	Int winnersGatherers(Int scripted) const;

@@ -4377,7 +4377,7 @@ void AIPlayer::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 24;
+	XferVersion currentVersion = 25;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -4807,6 +4807,14 @@ void AIPlayer::xfer( Xfer *xfer )
 				xfer->xferObjectID(&unit);
 				xfer->xferCoord3D(&move.second);
 			}
+	}
+	if (version >= 25)
+	{
+		xfer->xferInt(&m_moneyMode.mode);
+		xfer->xferUnsignedInt(&m_moneyMode.since);
+		xfer->xferInt(&m_moneyMode.lastIncomeHold);
+		xfer->xferInt(&m_moneyMode.keptForIncome);
+		xfer->xferInt(&m_moneyMode.sourcesAtStart);
 	}
 }
 

@@ -15,6 +15,7 @@ Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/
   - The Air Force General's Raptors gather for big strikes on tanks, troop transports and defenses, most of all where the team attacks, and fly home around air defenses.
   - Maverick's Auroras can destroy all air defenses of a place at once.
   - Maverick saves for Overlords and Emperors and equips them, and its Infantry General fights from Listening Outposts.
+  - Maverick switches between its army and lasting income, as top players do, and does both at once when it earns enough. It no longer stands there without an army while it saves for an Overlord.
   - Units that are told to retreat no longer drive at the enemy first, and Humvees no longer drive backwards.
   - They drive Humvees and ambulances with the same orders a player gives, at most five a second, and send them in groups.
   - With USA, they put two to four rocket soldiers into each Humvee, whatever army they play. New Humvees wait in front of the Barracks for them, and the War Factory stands beside it. How many soldiers, and whether a second Barracks follows later, differs from match to match.

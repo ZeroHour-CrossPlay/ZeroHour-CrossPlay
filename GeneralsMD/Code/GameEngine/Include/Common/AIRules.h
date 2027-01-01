@@ -593,5 +593,7 @@ enum AIRules
 	AI_RULES_LEARN_FROM_LOST_ATTACKS,
 	// @feature TigerWare 31/12/2026 Builders go to safe supplies, or behind an army, and a defense follows at once.
 	AI_RULES_SAFE_SUPPLIES,
-	AI_RULES_CURRENT = AI_RULES_SAFE_SUPPLIES
+	// @feature TigerWare 31/12/2026 The AI switches between its army and lasting income, and does both once it is rich enough; heavy tanks wait for an army.
+	AI_RULES_ARMY_OR_INCOME,
+	AI_RULES_CURRENT = AI_RULES_ARMY_OR_INCOME
 };

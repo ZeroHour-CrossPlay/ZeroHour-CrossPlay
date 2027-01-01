@@ -541,7 +541,21 @@ void AIPlayer::doAdaptiveEconomy()
 	// units; they only leave its price, and that of a missing power plant, in the bank.
 	const Bool withArmy = TheGameLogic->followsAIRules(AI_RULES_INCOME_WITH_ARMY) && isMaverickAI();
 	Int hold = 0;
-	if (investInSecondaryIncome(withArmy ? &hold : nullptr))
+	chooseMoneyMode();
+	const Bool savesForIncome = investInSecondaryIncome(withArmy ? &hold : nullptr);
+	// A factory is for the army, so it is saved for in its turn, too.
+	const Bool savesForFactory = m_winnersHeldBuilding && (m_winnersHeldBuilding->isKindOf(KINDOF_FS_WARFACTORY) ||
+		m_winnersHeldBuilding->isKindOf(KINDOF_FS_BARRACKS) || m_winnersHeldBuilding->isKindOf(KINDOF_FS_AIRFIELD));
+	m_moneyMode.lastIncomeHold = savesForFactory ? hold : max(hold, m_winnersIncomeHold);
+	Int kept = 0;
+	if (m_moneyMode.mode == AIMoneyMode::Army)
+	{
+		kept = min(hold, m_moneyMode.keptForIncome);
+		// With the whole price in hand, it is bought all the same.
+		if (!savesForFactory && m_player->getMoney()->countMoney() < UnsignedInt(m_winnersIncomeHold))
+			m_winnersIncomeHold = min(m_winnersIncomeHold, m_moneyMode.keptForIncome);
+	}
+	else if (savesForIncome)
 	{
 		if (adaptive)
 			m_strategy = "Saving for income";
@@ -553,7 +567,7 @@ void AIPlayer::doAdaptiveEconomy()
 		return;
 	}
 	if (withArmy)
-		m_incomeHold = powerPlantHold() + hqHold + m_winnersIncomeHold + m_claimHold;
+		m_incomeHold = powerPlantHold() + hqHold + max(kept, m_winnersIncomeHold) + m_claimHold;
 	addBusyBuilder();
 	if (pocketHasSurplus())
 	{
