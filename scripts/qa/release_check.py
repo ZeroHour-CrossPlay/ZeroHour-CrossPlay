@@ -185,7 +185,7 @@ class Check:
         missing = missing_savings(lines, ("5", "6", "7"))
         return problem or (f"no computer saved for {' or '.join(missing)}" if missing else None)
 
-    def lan_match(self, name, map_name, frames, guest_folder, *options):
+    def lan_match(self, name, map_name, frames, guest_folder, *options, extra_env=None):
         # Addresses that never leave this PC.
         addresses = ("127.0.0.1", "127.0.0.2")
         players = []
@@ -194,7 +194,7 @@ class Check:
             command = [str(self.exe), "-headless", "-assetPath", str(self.assets), "-syncTestLobby", f"{player}@{address}",
                        addresses[0], map_name, str(frames), *options]
             players.append((subprocess.Popen(command, cwd=self.exe.parent, stdout=log, stderr=subprocess.STDOUT,
-                                             creationflags=NO_WINDOW, env=self.env(folder)), log))
+                                             creationflags=NO_WINDOW, env={**self.env(folder), **(extra_env or {})}), log))
         codes, texts = [], []
         for process, log in players:
             try:
@@ -224,7 +224,7 @@ class Check:
         return playback_problem(log.read_text(encoding="utf8", errors="replace"), run.returncode)
 
     def commands(self):
-        problem = self.lan_match("commands", MAP, 5400, "guest")
+        problem = self.lan_match("commands", MAP, 5400, "guest", extra_env={"GX_RECORD_COMPUTERS": "1"})
         if problem:
             return f"LAN match: {problem}"
         replays = sorted((self.out / "host/Replays").glob("*.rep"), key=lambda path: path.stat().st_mtime)

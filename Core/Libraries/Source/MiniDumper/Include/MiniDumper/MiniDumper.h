@@ -37,7 +37,6 @@ class MiniDumper
 		MiniDumperExitCode_Success = 0x0,
 		MiniDumperExitCode_FailureWait = 0x37DA1040,
 		MiniDumperExitCode_FailureParam = 0x4EA527BB,
-		MiniDumperExitCode_ForcedTerminate = 0x158B1154,
 	};
 
 public:
@@ -52,7 +51,7 @@ public:
 
 private:
 	void Initialize(const char* userDirPath, Char product);
-	void ShutDown();
+	Bool ShutDown(); ///< Returns false if the dump thread has not ended.
 	void CreateMiniDump(DumpType dumpType);
 	void CleanupResources();
 	Bool IsDumpThreadStillRunning() const;

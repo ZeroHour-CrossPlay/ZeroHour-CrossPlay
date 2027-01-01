@@ -843,11 +843,13 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/AIPlayerAdaptiveEconomy.cpp
     Source/GameLogic/AI/AIPlayerAirWing.cpp
     Source/GameLogic/AI/AIPlayerBasePlanning.cpp
+    Source/GameLogic/AI/AIPlayerBeacons.cpp
     Source/GameLogic/AI/AIPlayerMassStrike.cpp
     Source/GameLogic/AI/AIPlayerOil.cpp
     Source/GameLogic/AI/AIPlayerOnlinePlay.cpp
     Source/GameLogic/AI/AIPlayerUpgrades.cpp
     Source/GameLogic/AI/AIPlayerRaptorSorties.cpp
+    Source/GameLogic/AI/AIPlayerRaptorArmyStrikes.cpp
     Source/GameLogic/AI/AIPlayerRaptorTargeting.cpp
     Source/GameLogic/AI/AIPlayerRetreats.cpp
     Source/GameLogic/AI/AIPlayerRush.cpp
@@ -866,6 +868,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/AIPlayerTunnelNetwork.cpp
     Source/GameLogic/AI/AIPlayerUnitAbilities.cpp
     Source/GameLogic/AI/AIPlayerCombatTransports.cpp
+    Source/GameLogic/AI/AIPlayerHeavyTanks.cpp
     Source/GameLogic/AI/AIPlayerHitAndRun.cpp
     Source/GameLogic/AI/AIPlayerSafeRoutes.cpp
     Source/GameLogic/AI/AIPlayerTechnicalRaids.cpp
@@ -880,6 +883,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/AIPlayerTunnelWaves.cpp
     Source/GameLogic/AI/AIPlayerFocusedScenario.cpp
     Source/GameLogic/AI/AIPlayerBattlePlans.cpp
+    Source/GameLogic/AI/AIPlayerFactoryLayout.cpp
     Source/GameLogic/AI/AIPlayerForeignTech.cpp
     Source/GameLogic/AI/AIPlayerUnitTraits.cpp
     Source/GameLogic/AI/AISkirmishMapData.cpp

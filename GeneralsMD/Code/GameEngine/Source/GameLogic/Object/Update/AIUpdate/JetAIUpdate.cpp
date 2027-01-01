@@ -1691,6 +1691,41 @@ class JetOrHeliReturnForLandingState : public AIInternalMoveToState
 public:
 	JetOrHeliReturnForLandingState( StateMachine *machine ) : AIInternalMoveToState( machine, "JetOrHeliReturnForLandingState") { }
 
+	virtual StateReturnType update() override
+	{
+		if (m_viaTurn)
+		{
+			const Coord3D *pos = getMachineOwner()->getPosition();
+			const Bool there = sqr(pos->x - m_goalPosition.x) + sqr(pos->y - m_goalPosition.y) < sqr(150.0f);
+			if (!there && AIInternalMoveToState::update() == STATE_CONTINUE)
+				return STATE_CONTINUE;
+			m_viaTurn = FALSE;
+			m_goalPosition = m_home;
+			AIInternalMoveToState::onExit(EXIT_NORMAL);
+			return AIInternalMoveToState::onEnter();
+		}
+		const Object *jet = getMachineOwner();
+		const AIPlayer *controller = m_mayTurn && TheGameLogic->followsAIRules(AI_RULES_SAFE_FLIGHT_HOME) && (TheGameLogic->getFrame() + jet->getID()) % (LOGICFRAMES_PER_SECOND / 2) == 0 && jet->getControllingPlayer() ?
+		    jet->getControllingPlayer()->getComputerController() : nullptr;
+		Coord3D turn = {};
+		const auto findTurn = [&]() -> Bool {
+			const Bool found = controller->turnOnWayHome(jet, m_goalPosition, &turn);
+			if (!found)
+				turn = {};	// all the same, so the record of the match stays small
+			return found;
+		};
+		if (controller && controller->isMaverickAI() && AIRecord::thinkOfPlace(AIRecord::THINK_WAY_HOME, &turn, findTurn))
+		{
+			m_home = m_goalPosition;
+			m_goalPosition = turn;
+			m_viaTurn = TRUE;
+			m_mayTurn = FALSE;
+			AIInternalMoveToState::onExit(EXIT_NORMAL);
+			return AIInternalMoveToState::onEnter();
+		}
+		return AIInternalMoveToState::update();
+	}
+
 	virtual StateReturnType onEnter() override
 	{
 		Object* jet = getMachineOwner();
@@ -1728,8 +1763,15 @@ public:
 		}
 		setAdjustsDestination(false);		// precision is necessary
 
+		m_viaTurn = FALSE;
+		m_mayTurn = jetAI->friend_needsRunway();
 		return AIInternalMoveToState::onEnter();
 	}
+
+private:
+	Coord3D m_home = { 0.0f, 0.0f, 0.0f };	///< not saved, like m_viaTurn: a loaded game lands from the turn
+	Bool m_viaTurn = FALSE;
+	Bool m_mayTurn = FALSE;	///< one turn on each flight home
 };
 EMPTY_DTOR(JetOrHeliReturnForLandingState)
 

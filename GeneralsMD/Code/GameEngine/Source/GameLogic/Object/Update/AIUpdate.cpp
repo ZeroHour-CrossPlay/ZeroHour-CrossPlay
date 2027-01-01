@@ -2760,7 +2760,12 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 		}
 	if (Player *owner = getObject()->getControllingPlayer())
 		if (AIPlayer *computer = owner->getComputerController())
+		{
+			if (parms->m_cmdSource != CMD_FROM_PLAYER && TheGameLogic->followsAIRules(AI_RULES_BUGGIES_BREAK_OFF) &&
+			    AIRecord::think(AIRecord::THINK_REFUSES_ATTACK, [&] { return computer->refusesAttackWhileReloading(getObject(), *parms); }))
+				return;
 			AIRecord::think(AIRecord::THINK_END_PULL_BACK, [&] { computer->endPullBack(getObject()->getID(), *parms); });
+		}
 #ifdef _WIN32
 	if (TheGlobalData->m_aiTrace && parms->m_cmdSource != CMD_FROM_PLAYER && getObject()->getControllingPlayer() &&
 	    getObject()->getControllingPlayer()->getPlayerType() == PLAYER_COMPUTER)
@@ -3046,6 +3051,7 @@ void AIUpdateInterface::steer(UnsignedInt until)
 // Ends what the unit was doing: a move given on top of an attack is only a detour from it.
 void AIUpdateInterface::steerTo(const Coord3D &to, Bool reverses, Bool straight, UnsignedInt until)
 {
+	AIRecord::Act act(AIRecord::DID_STEER_TO, getObject(), to, reverses, straight, until);
 	const Coord3D *goal = getGoalPosition();
 	const Bool sameWay = isSteered() && m_steersStraight == straight && m_steersInReverse == reverses && getStateMachine()->getCurrentStateID() == AI_MOVE_TO && goal &&
 	    sqr(goal->x - to.x) + sqr(goal->y - to.y) < sqr(30.0f);
@@ -3065,13 +3071,21 @@ void AIUpdateInterface::steerTo(const Coord3D &to, Bool reverses, Bool straight,
 
 void AIUpdateInterface::steerToRepairs(Object *depot, UnsignedInt until)
 {
+	AIRecord::Act act(AIRecord::DID_STEER_TO_REPAIRS, getObject(), depot, until);
 	steer(until);
 	if (getStateMachine()->getCurrentStateID() != AI_DOCK)
 		aiGetRepaired(depot, CMD_FROM_AI);
 }
 
+void AIUpdateInterface::keepForPlayerOrders(UnsignedInt until)
+{
+	AIRecord::Act act(AIRecord::DID_KEEP_FOR_PLAYER_ORDERS, getObject(), until);
+	steer(isSteered() && m_steeredUntil > until ? m_steeredUntil : until);
+}
+
 void AIUpdateInterface::steerStop(UnsignedInt until)
 {
+	AIRecord::Act act(AIRecord::DID_STEER_STOP, getObject(), until);
 	steer(until);
 	if (getStateMachine()->getCurrentStateID() == AI_IDLE)
 		return;

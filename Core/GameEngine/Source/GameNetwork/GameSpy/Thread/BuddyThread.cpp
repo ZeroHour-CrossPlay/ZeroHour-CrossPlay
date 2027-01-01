@@ -184,6 +184,8 @@ void GameSpyBuddyMessageQueue::startThread()
 
 void GameSpyBuddyMessageQueue::endThread()
 {
+	if (m_thread)
+		m_thread->Stop();
 	delete m_thread;
 	m_thread = nullptr;
 }

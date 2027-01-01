@@ -63,6 +63,80 @@ Bool MaverickAI::maverickIsBound(Object *unit)
 			return slaved->getSlaverID() != INVALID_ID;
 	return FALSE;
 }
+// A base defense whose soldiers carry the anti-air missiles. A Fire Base spawns its gun too, but shoots itself.
+Bool MaverickAI::isStingerSite(const Object *o)
+{
+	return o->isKindOf(KINDOF_FS_BASE_DEFENSE) && o->isKindOf(KINDOF_SPAWNS_ARE_THE_WEAPONS) && !o->isKindOf(KINDOF_CAN_ATTACK);
+}
+// Its howitzer only reaches ground units.
+Bool MaverickAI::isFireBase(const Object *o)
+{
+	return o->isKindOf(KINDOF_FS_BASE_DEFENSE) && o->getTemplate()->getName().endsWith("FireBase");
+}
+// Of the Bunkers only those we see soldiers in, and not the Infantry General's: Minigunners shoot down jets.
+Bool MaverickAI::isMannedDefense(const Object *o, const Player *player)
+{
+	const ContainModuleInterface *contain = o->getContain();
+	return o->isKindOf(KINDOF_FS_BASE_DEFENSE) && wingFinished(o) &&
+	    (o->isKindOf(KINDOF_CAN_ATTACK) || isStingerSite(o) || !contain || !contain->isGarrisonable() ||
+	     (contain->getContainCount() > 0 && o->getShroudedStatus(player->getPlayerIndex()) <= OBJECTSHROUD_PARTIAL_CLEAR &&
+	      o->getControllingPlayer() && o->getControllingPlayer()->getSide() != "ChinaInfantryGeneral"));
+}
+// A Humvee, Battle Bus or Listening Outpost: its dummy anti-air weapon only lets the passengers aim at aircraft.
+Bool MaverickAI::isFiringTransport(const Object *o)
+{
+	return o->isKindOf(KINDOF_VEHICLE) && o->isKindOf(KINDOF_TRANSPORT) && !o->isKindOf(KINDOF_AIRCRAFT) && o->getContain() &&
+	    o->getContain()->isPassengerAllowedToFire();
+}
+// On the way to the target, or flying on past it before the jets turn home.
+Bool MaverickAI::gunReachesWing(const Coord3D &gun, Real range, const Coord3D &rally, const Coord3D &target)
+{
+	if (wingDist(target, gun) < sqr(range + 150.0f))
+		return TRUE;
+	const Real dx = target.x - rally.x, dy = target.y - rally.y;
+	const Real along = max(0.0f, min(1.0f, ((gun.x - rally.x) * dx + (gun.y - rally.y) * dy) / max(1.0f, dx * dx + dy * dy)));
+	const Coord3D nearest = { rally.x + along * dx, rally.y + along * dy, 0.0f };
+	return wingDist(nearest, gun) < sqr(max(245.0f, range - 60.0f));
+}
+// The player sees the transport, and one of them has shot in the last minute.
+Bool MaverickAI::areKnownPassengers(const Object *transport, const Player *player)
+{
+	if (transport->getShroudedStatus(player->getPlayerIndex()) > OBJECTSHROUD_PARTIAL_CLEAR)
+		return FALSE;
+	const ContainedItemsList *passengers = isFiringTransport(transport) ? transport->getContain()->getContainedItemsList() : nullptr;
+	return passengers && std::any_of(passengers->begin(), passengers->end(), [](const Object *passenger) {
+		const UnsignedInt last = passenger->getLastShotFiredFrame();
+		return last && TheGameLogic->getFrame() < last + 60 * LOGICFRAMES_PER_SECOND;
+	});
+}
+Int MaverickAI::priceWithPassengers(const Object *o, const Player *player)
+{
+	Int price = o->getTemplate()->calcCostToBuild(player);
+	if (areKnownPassengers(o, player))
+		for (const Object *passenger : *o->getContain()->getContainedItemsList())
+			price += passenger->getTemplate()->calcCostToBuild(player);
+	return price;
+}
+Real MaverickAI::antiAirRange(const Object *o)
+{
+	constexpr Real minigunnerRange = 350.0f;	// a transport's own weapon is a dummy
+	return TheGameLogic->followsAIRules(AI_RULES_STRIKE_ALL_DEFENSES) && isFiringTransport(o) ? minigunnerRange : maverickTemplateMaxWeaponRange(o->getTemplate());
+}
+Real MaverickAI::stingerSiteRange(const Object *o)
+{
+	SpawnBehaviorInterface *spawn = o->getSpawnBehaviorInterface();
+	const Object *soldier = spawn ? spawn->getClosestSlave(o->getPosition()) : nullptr;
+	return soldier ? maverickTemplateMaxWeaponRange(soldier->getTemplate()) : 0.0f;
+}
+Bool MaverickAI::isHeavyTank(const ThingTemplate *tmpl)
+{
+	return tmpl->getName().endsWith("TankOverlord") || tmpl->getName().endsWith("TankEmperor");
+}
+// Its template lists the Gattling Cannon it can buy, so it looks like anti-air.
+Bool MaverickAI::isHeavyTankWithoutGattling(const Object *o)
+{
+	return isHeavyTank(o->getTemplate()) && !o->testWeaponSetFlag(WEAPONSET_PLAYER_UPGRADE);
+}
 // @bugfix TigerWare 30/12/2026 Missiles, bombs, parachutes and drones are members of teams too.
 Bool MaverickAI::maverickTakesOrders(const Object *unit)
 {

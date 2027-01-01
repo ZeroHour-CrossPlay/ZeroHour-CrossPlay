@@ -308,7 +308,7 @@ void AIPlayer::keepOutOfMines(UnsignedInt now)
 		const Coord3D pos = *u->getPosition();
 		// A unit going round a ring is left to it until it is round: checked every half second, a unit pushed back
 		// toward its target turned on the spot inside the mines.
-		if (dodging(u->getID()))
+		if (dodging(u->getID()) || (TheGameLogic->followsAIRules(AI_RULES_DRONES_IGNORE_MINES) && !maverickTakesOrders(u)))
 			continue;
 		const Object *victim = ai->getCurrentVictim();
 		const Coord3D *goal = ai->isMoving() ? ai->getGoalPosition() : nullptr;

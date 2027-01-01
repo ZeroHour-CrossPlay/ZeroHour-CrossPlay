@@ -129,6 +129,9 @@ struct TacticsScan
 };
 
 Real wingDist(const Coord3D &a, const Coord3D &b);
+Bool gunReachesWing(const Coord3D &gun, Real range, const Coord3D &rally, const Coord3D &target);
+Bool isHumvee(const ThingTemplate *vehicle);	// any general's
+Bool ridesInHumvees(const ThingTemplate *infantry);	// rocket soldiers and snipers
 Bool wingAA(const Object *unit);
 Bool wingFinished(const Object *obj);
 Int openingStyle(const Player *player);
@@ -147,6 +150,7 @@ Bool maverickKnowsAbout( const Object *obj, Int observerNdx );
 Bool maverickHasPropagandaBehavior( const Object *obj );
 Bool maverickIsMobileHealer( const Object *obj );
 Bool maverickCanAutoHealUnit( const Object *healer, const Object *unit );
+Bool maverickIsNukeCannon( const char *name );
 Bool maverickTemplateHasPropagandaBehavior( const ThingTemplate *tmpl );
 Bool maverickIsSafeHub( const Object *hub, const AIInfluenceMap &influence );
 Real maverickCombatPower( const Object *obj );
@@ -166,12 +170,26 @@ Bool maverickIsMobileAA( Object *unit );
 Bool maverickIsSniper( const ThingTemplate *tmpl );
 Int maverickClearingSlot( const Object *unit );	///< weapon slot that kills the people inside a building, or -1
 Bool maverickClearsGarrison( const Object *unit );	///< kills the people inside a building, or outranges it (artillery)
+Bool maverickOccupiedGarrison(const Object *o);
 Bool maverickTemplateMissileAA( const ThingTemplate *tmpl );
 Int wingWorth( const Object *target );
 Bool wingIsHelicopter(const Object *target);
 Bool wingEligibleTarget(const Object *target);
 Real wingLaserRange(const ThingTemplate *type);
 Bool wingLaserCovered(const Object *target, const Player *player);
+constexpr Real BEACON_RANGE = 450.0f;	// what a teammate's beacon marks around it
+Bool isBeacon(const Object *o);
+Bool isStingerSite(const Object *o);
+Bool isFireBase(const Object *o);
+Bool isMannedDefense(const Object *o, const Player *player);
+Bool isFiringTransport(const Object *o);
+Bool areKnownPassengers(const Object *transport, const Player *player);
+Int priceWithPassengers(const Object *o, const Player *player);
+Real antiAirRange(const Object *o);
+Real stingerSiteRange(const Object *o);
+Bool isHeavyTank(const ThingTemplate *tmpl);
+Bool isHeavyTankWithoutGattling(const Object *o);
+Bool isBeaconAttacker(const Object *o, const Player *player, const Coord3D &at);
 Object *wingPartialTarget(Object *jet, Player *player, Object *const *guns, Int gunCount, Bool routes);
 Int wingJetsFor( Object *jet, const Object *target, Int fewest, Real share );
 void wingSecondFactory( Player *player, Object **jets, Int count, Object *const *factories, const Int *need, const Real *score, Int factoryCount, const Object *first );

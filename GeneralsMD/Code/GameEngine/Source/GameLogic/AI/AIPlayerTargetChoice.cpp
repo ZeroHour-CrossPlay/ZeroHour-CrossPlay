@@ -293,6 +293,10 @@ void AIPlayer::defendBuildings()
 				continue;
 			if (victim && !victim->isKindOf(KINDOF_STRUCTURE))
 				continue;
+			// It fights better from the Humvee it is about to reach.
+			const Object *ride = TheGameLogic->followsAIRules(AI_RULES_HUMVEES_WAIT_FOR_CREW) && unit->getAI()->getAIStateType() == AI_ENTER ? unit->getAI()->getEnterTarget() : nullptr;
+			if (ride && ride->isKindOf(KINDOF_VEHICLE) && wingDist(*ride->getPosition(), *unit->getPosition()) < sqr(250.0f))
+				continue;
 			const Real dSqr = wingDist(*unit->getPosition(), at);
 			const Bool home = wingDist(*unit->getPosition(), m_baseCenter) <= sqr(m_baseRadius * 2.5f);
 			if ((!home && dSqr > sqr(1500.0f)) ||

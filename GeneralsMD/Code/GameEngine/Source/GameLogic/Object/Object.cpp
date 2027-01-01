@@ -4816,6 +4816,8 @@ void Object::onDie( DamageInfo *damageInfo )
 	m_hasDiedAlready = true;
 #endif
 
+	if (damageInfo && getControllingPlayer() && getControllingPlayer()->getComputerController() && TheGameLogic->followsAIRules(AI_RULES_SCAN_INVISIBLE_ATTACKERS))
+		AIRecord::think(AIRecord::THINK_INVISIBLE_ATTACK, [&] { getControllingPlayer()->getComputerController()->noteInvisibleAttack(this, damageInfo->in.m_sourceID); });
 	// A lost aircraft frees a place at its Airfield.
 	if (isKindOf(KINDOF_AIRCRAFT) && getProducerID() != INVALID_ID)
 	{

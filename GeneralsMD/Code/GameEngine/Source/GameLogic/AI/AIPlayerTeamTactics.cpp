@@ -493,6 +493,9 @@ void AIPlayer::commandTeams(const TacticsScan &scan)
 							const Object *ride = steadyBoarding && infAI->getAIStateType() == AI_ENTER ? infAI->getEnterTarget() : nullptr;
 							if( ride != nullptr && (ride == unit || wingDist( *ride->getPosition(), *ally->getPosition() ) <= sqr( 600.0f )) )
 								continue;
+							// A Humvee's seats are for rocket soldiers and snipers.
+							if( TheGameLogic->followsAIRules( AI_RULES_HUMVEES_WAIT_FOR_CREW ) && contain->getContainMax() <= 5 && !ridesInHumvees( ally->getTemplate() ) )
+								continue;
 							if( !contain->isValidContainerFor( ally, true ) )
 								continue;
 							const Real d = sqr( ally->getPosition()->x - pos->x ) + sqr( ally->getPosition()->y - pos->y );

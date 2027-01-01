@@ -40,10 +40,15 @@ static Real healthShare(const Object *o)
 	return body && body->getMaxHealth() > 0.0f ? max(0.0f, min(1.0f, body->getHealth() / body->getMaxHealth())) : 1.0f;
 }
 
+Bool MaverickAI::maverickIsNukeCannon(const char *name)
+{
+	return TheGameLogic->followsAIRules(AI_RULES_NUKE_CANNON_ARTILLERY) && strstr(name, "VehicleNukeLauncher") != nullptr;
+}
+
 Bool MaverickAI::maverickIsArtilleryTemplate(const ThingTemplate *t)
 {
 	const char *name = t->getName().str();
-	return strstr(name, "Tomahawk") || strstr(name, "InfernoCannon") || strstr(name, "NukeCannon") ||
+	return strstr(name, "Tomahawk") || strstr(name, "InfernoCannon") || maverickIsNukeCannon(name) ||
 	    strstr(name, "SCUDLauncher") || strstr(name, "ScudLauncher") || strstr(name, "RocketBuggy");
 }
 

@@ -521,6 +521,70 @@ enum AIRules
 	AI_RULES_FIELD_REPAIRS,
 	// @bugfix TigerWare 30/12/2026 Computer players no longer order missiles, bombs, parachutes and drones.
 	AI_RULES_ORDER_ONLY_UNITS,
+	// @feature TigerWare 31/12/2026 China saves for Overlords and Emperors until they have the share top players give them.
+	AI_RULES_SAVE_FOR_HEAVY_TANKS,
+	// @feature TigerWare 31/12/2026 Overlords get a propaganda tower or a Gattling cannon, Emperors a Gattling cannon.
+	AI_RULES_TANK_ADDONS,
+	// @feature TigerWare 31/12/2026 Flash-Bang Grenades only against much infantry before Pathfinders, or against garrisoned buildings.
+	AI_RULES_FLASH_BANGS_VS_INFANTRY,
+	// @feature TigerWare 31/12/2026 The Infantry General buys upgrades with a smaller army; no China general buys Neutron Shells.
+	AI_RULES_INFANTRY_GENERAL_UPGRADES,
+	// @bugfix TigerWare 31/12/2026 The Nuke Cannon counts as artillery: the game calls it NukeLauncher.
+	AI_RULES_NUKE_CANNON_ARTILLERY,
+	// @feature TigerWare 31/12/2026 Rangers stay on Flash-Bang Grenades against garrisoned buildings and infantry beyond rifle range.
+	AI_RULES_HOLD_FLASH_BANGS,
+	// @feature TigerWare 31/12/2026 Against humans China draws one of several armies top players win with.
+	AI_RULES_ARMY_STYLES,
+	// @feature TigerWare 31/12/2026 USA and GLA draw one of several armies against humans too.
+	AI_RULES_USA_GLA_STYLES,
+	// @feature TigerWare 31/12/2026 One salvage crate per vehicle at a time, none for a Battle Bus that became a bunker.
+	AI_RULES_ONE_SALVAGE_CRATE_EACH,
+	// @feature TigerWare 31/12/2026 Auroras, which every shot misses on their attack run, bomb all air defenses of a spot at once.
+	AI_RULES_AURORA_GROUP_STRIKES,
+	// @feature TigerWare 31/12/2026 GLA buys the Radar Van's scan once invisible units shoot at it, and keeps it to reveal them.
+	AI_RULES_SCAN_INVISIBLE_ATTACKERS,
+	// @bugfix TigerWare 31/12/2026 A Rocket Buggy that pulls back to reload does so: its move became an attack-move, or other orders sent it back.
+	AI_RULES_BUGGIES_BREAK_OFF,
+	// @feature TigerWare 31/12/2026 A unit told to pull back drops its target first: the move used to drive at the target.
+	AI_RULES_RETREATS_DROP_TARGET,
+	// @feature TigerWare 31/12/2026 Humvees keep their distance driving forwards, sideways or away, no longer in reverse.
+	AI_RULES_HUMVEES_DRIVE_FORWARD,
+	// @feature TigerWare 31/12/2026 The Raptor wing sends each air defense as many jets as it takes and picks the group worth most.
+	AI_RULES_RAPTOR_GROUP_STRIKES,
+	// @feature TigerWare 31/12/2026 The Infantry General always fights from Listening Outposts, also against computers.
+	AI_RULES_INFANTRY_OUTPOSTS,
+	// @feature TigerWare 31/12/2026 Jets fly home around known air defenses, as they already do on the way to their target.
+	AI_RULES_SAFE_FLIGHT_HOME,
+	// @feature TigerWare 31/12/2026 The Air Force General's Raptor wing destroys defenses that fire missiles, which its lasers shoot down.
+	AI_RULES_RAPTORS_VS_PATRIOTS,
+	// @feature TigerWare 31/12/2026 The Raptor wing or a general's power answers a teammate's beacon, which goes when the job is done.
+	AI_RULES_BEACON_ON_DEFENSE,
+	// @feature TigerWare 31/12/2026 The ground army answers a teammate's beacon too: an attack wave there, or help against the attackers.
+	AI_RULES_BEACON_GROUND,
+	// @feature TigerWare 31/12/2026 Raptor group strikes count every gun by its real range, and those seen in the last minute.
+	AI_RULES_RAPTORS_COUNT_ALL_GUNS,
+	// @feature TigerWare 31/12/2026 The Raptor wing gathers up to 20 seconds for a group of air defenses it has enough jets for.
+	AI_RULES_RAPTORS_GATHER,
+	// @feature TigerWare 31/12/2026 Aurora groups and the Air Force General's Raptors destroy Stinger Sites too, whose soldiers carry the weapon.
+	AI_RULES_STRIKE_STINGER_SITES,
+	// @feature TigerWare 31/12/2026 Where our side's ground forces fight, the Raptor wing takes the tanks and idle anti-air, and leaves them the busy anti-air.
+	AI_RULES_RAPTORS_BACK_GROUND_FIGHT,
+	// @feature TigerWare 31/12/2026 The Raptor wing gathers for one big strike on the enemy army worth most, or against people several small ones in one match of three.
+	AI_RULES_RAPTORS_BIG_STRIKES,
+	// @feature TigerWare 31/12/2026 Raptors and Auroras strike every defense where our side's ground forces fight; full transports are targets, no anti-air.
+	AI_RULES_STRIKE_ALL_DEFENSES,
+	// @bugfix TigerWare 31/12/2026 Drones and missiles are left alone when units avoid mines or occupied buildings.
+	AI_RULES_DRONES_IGNORE_MINES,
+	// @bugfix TigerWare 31/12/2026 The building an army style saves for starts once its price is there, not twice the price, and a Radar Van is still trained.
+	AI_RULES_STYLE_BUILDS_AT_PRICE,
+	// @feature TigerWare 31/12/2026 Humvees and ambulances get the move, attack and repair orders of a player, at most five group orders a second.
+	AI_RULES_HUMVEES_PLAYER_ORDERS,
+	// @feature TigerWare 31/12/2026 Humvees wait at home for rocket soldiers, whatever the army.
+	AI_RULES_HUMVEES_WAIT_FOR_CREW,
+	// @feature TigerWare 31/12/2026 Who can train Humvees builds War Factory and Barracks around one open ground, where new Humvees gather.
+	AI_RULES_FACTORY_BESIDE_BARRACKS,
+	// @feature TigerWare 31/12/2026 Each AI draws how it crews Humvees: two or three rocket soldiers, or later four with a second Barracks.
+	AI_RULES_CREW_STYLES,
 	// @feature TigerWare 30/12/2026 Saving for defenses, the tech building and income also goes for matches with people.
 	AI_RULES_DEFENSE_VS_PEOPLE,
 	// @bugfix TigerWare 30/12/2026 Soldiers leave a building only for what clears it, and new teams don't take them.

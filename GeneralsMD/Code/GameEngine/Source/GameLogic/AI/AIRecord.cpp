@@ -461,6 +461,15 @@ static void play(Deed deed)
 			computer->showStrategy(name);
 		break;
 	}
+	case DID_REMOVE_BEACON: TheGameLogic->destroyObject(needObject()); TheControlBar->markUIDirty(); break;
+	case DID_RELEASE_WEAPON_LOCK: { Object *o = needObject(); o->releaseWeaponLock(get<WeaponLockType>()); break; }
+	case DID_STEER_TO: { AIUpdateInterface *ai = needObject()->getAI(); const Coord3D to = get<Coord3D>(); const Bool reverses = get<Bool>();
+		const Bool straight = get<Bool>(); ai->steerTo(to, reverses, straight, get<UnsignedInt>()); break; }
+	case DID_STEER_STOP: { AIUpdateInterface *ai = needObject()->getAI(); ai->steerStop(get<UnsignedInt>()); break; }
+	case DID_STEER_TO_REPAIRS: { AIUpdateInterface *ai = needObject()->getAI(); Object *depot = needObject(); ai->steerToRepairs(depot, get<UnsignedInt>()); break; }
+	case DID_KEEP_FOR_PLAYER_ORDERS: { Object *o = needObject(); o->getAI()->keepForPlayerOrders(get<UnsignedInt>()); break; }
+	case DID_AIM_TURRET: { AIUpdateInterface *ai = needObject()->getAI(); const WhichTurretType turret = get<WhichTurretType>();
+		ai->setTurretTargetObject(turret, needObject()); break; }
 	case DID_UPDATE_UPGRADES: needObject()->updateUpgradeModules(); break;
 	case DID_OVERCHARGE: { Object *o = needObject(); const Bool on = get<Bool>();
 		for (BehaviorModule **module = o->getBehaviorModules(); *module; ++module)

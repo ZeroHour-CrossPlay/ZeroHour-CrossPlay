@@ -519,7 +519,8 @@ void AIPlayer::doTactics()
 	const Bool defendingHome = (baseUnderAttack || threatenedRaider != nullptr);
 	const Bool adaptive = TheGameLogic->usesTeamStrategy();
 	OffensivePlan plan = adaptive && !defendingHome ? planOffensive(m_player, now) : OffensivePlan{};
-	Object *push = adaptive && !defendingHome && !plan.launch && TheGameLogic->followsAIRules(AI_RULES_ALLY_ATTACKS) ?
+	Object *beaconTarget = adaptive && !defendingHome ? beaconWaveTarget() : nullptr;
+	Object *push = beaconTarget ? beaconTarget : adaptive && !defendingHome && !plan.launch && TheGameLogic->followsAIRules(AI_RULES_ALLY_ATTACKS) ?
 	    allyPush(m_player, now, m_baseCenter) : nullptr;
 	if (push)
 	{
@@ -578,7 +579,10 @@ void AIPlayer::doTactics()
 	if (TheGameLogic->followsAIRules(AI_RULES_INCOME_RAIDS))
 		doIncomeRaids(defendingHome);
 	if (TheGameLogic->followsAIRules(AI_RULES_HUMVEE_CREWS) && (now / (LOGICFRAMES_PER_SECOND / 2)) % 4 == 0)
+	{
 		crewTransports();
+		rallyAtBarracks();
+	}
 	if (TheGameLogic->followsAIRules(AI_RULES_GARRISON_INFANTRY) && (now / (LOGICFRAMES_PER_SECOND / 2)) % 4 == 0)
 		garrisonInfantry();
 	if (TheGameLogic->followsAIRules(AI_RULES_GARRISON_HOPS) && (now / (LOGICFRAMES_PER_SECOND / 2)) % 2 == 1)
@@ -598,6 +602,8 @@ void AIPlayer::doTactics()
 	const UnsignedInt waveDelay = (push ? 45u : joint ? 20u : rushOpening ? 20u :
 		adaptive ? 54u + 6u * openingStyle(m_player) : 75u) * LOGICFRAMES_PER_SECOND;
 	Bool waveDue = (!joint || plan.launch) && (m_maverickLastRushFrame == 0 || now - m_maverickLastRushFrame >= waveDelay);
+	if (beaconTarget && m_beaconWaveID != m_beaconID)
+		waveDue = TRUE;
 	// GeneralsX @feature ClaudeCode 23/12/2026 Janis: the clock gathers one big wave, but it should not throw one away
 	// or wait while our side is far stronger. A wave goes early with 1.3x what it has to beat; a clock wave with less
 	// than 0.6x of it waits, twice at most, so the AI still attacks against a much stronger enemy.
@@ -961,7 +967,21 @@ void AIPlayer::doTactics()
 							printf( "GX_AA_ESCORT %u %d %d %s\n", now, me, int( aa->getID() ), aa->getTemplate()->getName().str() );
 					}
 				}
-				m_strategy = push ? "Joining ally" : joint ? "Joint attack" : (rushOpening ? "Raiding economy" : "Attacking");
+				if( beaconTarget )
+				{
+					if (m_beaconWaveID != m_beaconID)
+						m_beaconWaveFrame = 0;
+					if (!m_beaconWaveFrame && m_beaconCall != BeaconHelp)
+						m_beaconWaveFrame = now;
+					m_beaconWaveID = m_beaconID;
+					if (TheGlobalData->m_aiTrace)
+						printf("GX_BEACON_WAVE %u %d %d %d %d %s\n", now, me, int(m_beaconID), int(m_beaconCall), launchCount, beaconTarget->getTemplate()->getName().str());
+					if (m_beaconCall == BeaconHelp)
+						reportAtBeacon("GUI:AIBeaconHelpGround", L"Helping with ground forces");
+					else
+						reportAtBeacon("GUI:AIBeaconGround", L"Attacking with ground forces");
+				}
+				m_strategy = beaconTarget ? "Ally's beacon" : push ? "Joining ally" : joint ? "Joint attack" : (rushOpening ? "Raiding economy" : "Attacking");
 				m_maverickLastRushFrame = now;
 				if( atSupplies )
 				{

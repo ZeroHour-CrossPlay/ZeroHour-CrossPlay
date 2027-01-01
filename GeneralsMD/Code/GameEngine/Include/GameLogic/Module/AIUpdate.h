@@ -431,6 +431,8 @@ public:
 	void steerTo(const Coord3D &to, Bool reverses, Bool straight, UnsignedInt until);
 	void steerStop(UnsignedInt until);
 	void steerToRepairs(Object *depot, UnsignedInt until);
+	// @feature TigerWare 31/12/2026 Only a player's kind of orders count until the given frame.
+	void keepForPlayerOrders(UnsignedInt until);
 	Bool isSteered() const;
 	Bool isReversing() const { return m_steersInReverse && isSteered(); }
 	const Locomotor *getCurLocomotor() const {return m_curLocomotor;}

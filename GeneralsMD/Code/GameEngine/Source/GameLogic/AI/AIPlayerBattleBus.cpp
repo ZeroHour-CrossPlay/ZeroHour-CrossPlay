@@ -341,6 +341,7 @@ void AIPlayer::doSalvage()
 	if ((now + 7 * m_player->getPlayerIndex()) % LOGICFRAMES_PER_SECOND != 0)
 		return;
 	const Int me = m_player->getPlayerIndex();
+	const Bool oneCrateEach = TheGameLogic->followsAIRules(AI_RULES_ONE_SALVAGE_CRATE_EACH);
 	Object *crates[16];
 	Int numCrates = 0;
 	for (Object *o = TheGameLogic->getFirstObject(); o && numCrates < 16; o = o->getNextObject())
@@ -358,18 +359,31 @@ void AIPlayer::doSalvage()
 		    o->isKindOf(KINDOF_DOZER) || o->isKindOf(KINDOF_HARVESTER) ||
 		    (TheGameLogic->followsAIRules(AI_RULES_SPLIT_DEMO_RAID) && reservedDemoRaidUnit(o->getID())))
 			continue;
+		// A Battle Bus that died once stands there as a bunker.
+		if (oneCrateEach && o->isDisabledByType(DISABLED_HELD))
+			continue;
 		AIUpdateInterface *ai = o->getAI();
+		// A Marauder short of its guns goes first and from further away, also from a march past the crate.
+		const Bool wants = needsSalvageForGun(o);
+		Bool underway = FALSE;
 		for (Int c = 0; c < numCrates; ++c)
-		{
-			const Real d = wingDist(*crates[c]->getPosition(), *o->getPosition());
 			// One already on its way there keeps it.
-			if (ai->isMoving() && d < sqr(400.0f) && wingDist(*ai->getGoalPosition(), *crates[c]->getPosition()) < sqr(30.0f))
+			if (ai->isMoving() && wingDist(*crates[c]->getPosition(), *o->getPosition()) < sqr(wants ? 800.0f : 400.0f) &&
+			    wingDist(*ai->getGoalPosition(), *crates[c]->getPosition()) < sqr(30.0f))
 			{
 				fetcher[c] = o;
 				fetchDist[c] = -1.0f;
-				continue;
+				underway = TRUE;
 			}
-			if (!ai->isIdle() || d > sqr(400.0f) || (fetcher[c] && d >= fetchDist[c]))
+		for (Int c = 0; c < numCrates && !(oneCrateEach && underway); ++c)
+		{
+			if (fetcher[c] == o)
+				continue;
+			Real d = wingDist(*crates[c]->getPosition(), *o->getPosition());
+			const Bool free = ai->isIdle() || (wants && ai->isMoving() && !ai->isAttacking() && !isPulledBack(o->getID()) && d < sqr(350.0f));
+			if (wants)
+				d *= 0.25f;
+			if (!free || d > sqr(400.0f) || (fetcher[c] && d >= fetchDist[c]))
 				continue;
 			fetcher[c] = o;
 			fetchDist[c] = d;
@@ -377,7 +391,7 @@ void AIPlayer::doSalvage()
 	}
 	for (Int c = 0; c < numCrates; ++c)
 	{
-		if (!fetcher[c] || fetchDist[c] < 0.0f)
+		if (!fetcher[c] || fetchDist[c] < 0.0f || (oneCrateEach && std::find(fetcher, fetcher + c, fetcher[c]) != fetcher + c))
 			continue;
 		Coord3D at = *crates[c]->getPosition();
 		fetcher[c]->getAI()->aiMoveToPosition(&at, CMD_FROM_AI);

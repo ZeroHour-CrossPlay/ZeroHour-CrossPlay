@@ -4,13 +4,21 @@ Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/
 
 ## New in 1.6.28
 
-- Replays now contain what the computer players did. They keep playing back correctly when a later version changes the AI. The files get larger, up to about 600 KB for a long match with many computer players.
-- Replays also name the version they were recorded with.
-- For older replays, `GeneralsXZH.exe -headless -replay <file> -addComputerCommands` saves a copy that contains it too, if the replay still plays back correctly.
+- Replays name the version they were recorded with.
 - Computer players against people now save for Black Markets, Supply Drop Zones and Internet Centers before the supplies run out, and keep part of their money for defenses, as they already did among themselves. A Rush AI starts with that once its rush is over. Under pressure, too, they save for the first three. The USA starts as soon as it has three Humvees.
 - Computer players keep their soldiers in captured buildings. Pathfinders or the soldiers of a Stinger Site no longer drive them out, and new attack groups don't take them from there. They step out only at the last moment, when a Dragon Tank, Toxin Tractor or the like comes at the building or a flash-bang is on its way, and go straight back in. They do so every time, while others nearby attack what drives them out. A Ranger that cannot catch them gets help from a second one.
 - Computer players prefer safe supplies. Where a builder died, or an enemy stands, the army goes first, and a defense follows as soon as the supply center is under construction. Workers flee when they are shot at, and only return once the danger is gone.
 - Computer players remember where they lost an attack without doing much damage. They only return there with a clearly stronger army, and units still on the way turn back.
+- The Maverick AI varies more, and Maverick and Rush work with their team:
+  - Against people, Maverick draws one of several armies that top players win with, for example Comanches, Marauders, Overlords or Nuke Cannons.
+  - They answer the beacons of their teammates. Beside enemy defenses they attack with jets, a general's power and ground forces, beside an attacked base they help. They say what they do, and remove the beacon when it is done.
+  - The Air Force General's Raptors gather for big strikes on tanks, troop transports and defenses, most of all where the team attacks, and fly home around air defenses.
+  - Maverick's Auroras can destroy all air defenses of a place at once.
+  - Maverick saves for Overlords and Emperors and equips them, and its Infantry General fights from Listening Outposts.
+  - Units that are told to retreat no longer drive at the enemy first, and Humvees no longer drive backwards.
+  - They drive Humvees and ambulances with the same orders a player gives, at most five a second, and send them in groups.
+  - With USA, they put two to four rocket soldiers into each Humvee, whatever army they play. New Humvees wait in front of the Barracks for them, and the War Factory stands beside it. How many soldiers, and whether a second Barracks follows later, differs from match to match.
+  - GLA uses the scan of the Radar Van against invisible attackers.
 
 ## Good to know
 

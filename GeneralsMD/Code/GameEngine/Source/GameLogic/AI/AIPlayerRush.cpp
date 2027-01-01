@@ -921,7 +921,7 @@ void AIPlayer::trainCounters(UnsignedInt held)
 		if (maverickTemplatePreferredAgainst(t, KINDOF_INFANTRY)) score += 4 * infantryGap;
 		const AsciiString templateName = t->getName();
 		const char *name = templateName.str();
-		if (strstr(name, "Tomahawk") || strstr(name, "InfernoCannon") || strstr(name, "NukeCannon") ||
+		if (strstr(name, "Tomahawk") || strstr(name, "InfernoCannon") || maverickIsNukeCannon(name) ||
 			strstr(name, "SCUDLauncher") || strstr(name, "RocketBuggy") || (lateArtillery && strstr(name, "ScudLauncher")))
 			score += (lateArtillery ? 8 : 5) * siegeGap;
 		if (t->isKindOf(KINDOF_VEHICLE) && (preparing || cash >= 5500))

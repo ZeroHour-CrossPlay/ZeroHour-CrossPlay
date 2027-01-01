@@ -24,6 +24,7 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 #include "MaverickAI.h"
 #include "Common/Upgrade.h"
+#include "GameLogic/Module/HordeUpdate.h"
 #include "GameLogic/Module/UpgradeModule.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/WeaponSet.h"
@@ -69,6 +70,19 @@ Bool modulesTriggeredBy(const ThingTemplate *tmpl, const UpgradeMaskType &mask)
 	return FALSE;
 }
 
+// The game reads these two by name; no module of the unit names them.
+Bool helpedByName(const ThingTemplate *tmpl, const UpgradeTemplate *upgrade)
+{
+	const char *name = upgrade->getUpgradeName().str();
+	if (!strstr(name, "Nationalism") && !strstr(name, "Fanaticism"))
+		return FALSE;
+	const ModuleInfo &info = tmpl->getBehaviorModuleInfo();
+	for (Int i = 0; i < info.getCount(); ++i)
+		if (info.getNthName(i) == "HordeUpdate" && static_cast<const HordeUpdateModuleData *>(info.getNthData(i))->m_allowedNationalism)
+			return TRUE;
+	return FALSE;
+}
+
 // Infantry, vehicles and aircraft that fight: not buildings, builders or supply gatherers.
 Bool isArmy(const ThingTemplate *tmpl)
 {
@@ -91,7 +105,8 @@ Bool AIPlayer::improvedBy(const ThingTemplate *unit, const UpgradeTemplate *upgr
 	if (known != m_improvedBy.end())
 		return known->second;
 	const UpgradeMaskType &mask = upgrade->getUpgradeMask();
-	Bool improved = modulesTriggeredBy(unit, mask);
+	Bool improved = modulesTriggeredBy(unit, mask) ||
+	    (TheGameLogic->followsAIRules(AI_RULES_INFANTRY_GENERAL_UPGRADES) && m_player->getSide() == "ChinaInfantryGeneral" && helpedByName(unit, upgrade));
 	const WeaponTemplateSetVector &sets = unit->getWeaponTemplateSets();
 	for (size_t s = 0; s < sets.size() && !improved; ++s)
 		for (Int slot = 0; slot < WEAPONSLOT_COUNT && !improved; ++slot)
@@ -172,6 +187,11 @@ void AIPlayer::buyUpgradesThatPay()
 
 	const UpgradeTemplate *best = nullptr;
 	Real bestMargin = 1.0f, bestImproved = 0.0f;
+	const UpgradeTemplate *scan = nullptr;	// against units we cannot see
+	// The Infantry General's winners buy with an army of 3-5 times the price and few units that use it yet.
+	const Bool infantryGeneral = TheGameLogic->followsAIRules(AI_RULES_INFANTRY_GENERAL_UPGRADES) && m_player->getSide() == "ChinaInfantryGeneral";
+	const Real armyPerPrice = infantryGeneral ? 4.0f : kArmyPerPrice;
+	const Real improvedPerPrice = infantryGeneral ? 0.5f : kImprovedPerPrice;
 	for (Object *b = TheGameLogic->getFirstObject(); b; b = b->getNextObject())
 	{
 		if (b->getControllingPlayer() != m_player || b->isEffectivelyDead() || !b->isKindOf(KINDOF_STRUCTURE) ||
@@ -190,7 +210,13 @@ void AIPlayer::buyUpgradesThatPay()
 			for (size_t s = 0; s < button->getScienceVec().size() && sciences; ++s)
 				sciences = m_player->hasScience(button->getScienceVec()[s]);
 			const Real price = (Real)upgrade->calcCostToBuild(m_player);
-			if (!sciences || price <= 0.0f || cash < UnsignedInt(price) || army < kArmyPerPrice * price)
+			if (m_invisibleAttacks >= 3 && sciences && strstr(upgrade->getUpgradeName().str(), "GLARadarVanScan") && cash >= UnsignedInt(price))
+			{
+				if (std::any_of(units.begin(), units.end(), [](const std::pair<const ThingTemplate *, Real> &u) { return isRadarVan(u.first); }))
+					scan = upgrade;
+				continue;
+			}
+			if (!sciences || price <= 0.0f || cash < UnsignedInt(price) || army < (wantsStyleUpgrade(upgrade) ? 4.0f : armyPerPrice) * price || notWorthBuying(upgrade))
 				continue;
 			Real improved = 0.0f, margin = army / (kArmyPerPriceNoUnit * price);
 			if (improvesArmy(upgrade))
@@ -198,7 +224,7 @@ void AIPlayer::buyUpgradesThatPay()
 				for (size_t u = 0; u < units.size(); ++u)
 					if (improvedBy(units[u].first, upgrade))
 						improved += units[u].second;
-				margin = improved / (kImprovedPerPrice * price);
+				margin = improved / ((wantsStyleUpgrade(upgrade) ? 0.5f : improvedPerPrice) * price);
 			}
 			if (margin >= bestMargin)
 			{
@@ -208,11 +234,56 @@ void AIPlayer::buyUpgradesThatPay()
 			}
 		}
 	}
+	if (scan)
+		best = scan;
 	if (!best || !buildUpgrade(best->getUpgradeName()))
 		return;
 	if (TheGlobalData->m_aiTrace)
 		printf("GX_UPGRADE_PAYS %u %d %s %d %.0f %.0f\n", now, m_player->getPlayerIndex(), best->getUpgradeName().str(),
 		       best->calcCostToBuild(m_player), bestImproved, army);
+}
+
+Bool AIPlayer::notWorthBuying(const UpgradeTemplate *upgrade) const
+{
+	// Only the player's button needs this upgrade.
+	if (TheGameLogic->followsAIRules(AI_RULES_INFANTRY_GENERAL_UPGRADES) && strstr(upgrade->getUpgradeName().str(), "ChinaNeutronShells"))
+		return TRUE;
+	return TheGameLogic->followsAIRules(AI_RULES_FLASH_BANGS_VS_INFANTRY) &&
+	    strstr(upgrade->getUpgradeName().str(), "AmericaRangerFlashBangGrenade") && !needsFlashBangs();
+}
+
+// Flash-Bangs win more against armies of 40% infantry or more, and less against fewer.
+Bool AIPlayer::needsFlashBangs() const
+{
+	const Int me = m_player->getPlayerIndex();
+	Bool pathfinder = FALSE;
+	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+	{
+		if (o->isEffectivelyDead())
+			continue;
+		if (o->getControllingPlayer() == m_player)
+			pathfinder |= strstr(o->getTemplate()->getName().str(), "InfantryPathfinder") != nullptr;
+		else if (m_player->getRelationship(o->getTeam()) == ENEMIES && maverickOccupiedGarrison(o) && maverickKnowsAbout(o, me))
+		{
+			if (TheGlobalData->m_aiTrace)
+				printf("GX_FLASH_WHY %u %d garrison %s\n", TheGameLogic->getFrame(), me, o->getTemplate()->getName().str());
+			return TRUE;
+		}
+	}
+	// A few soldiers, which every opening has, and those of Stinger Sites do not count.
+	Real infantry = 0.0f, army = 0.0f;
+	for (const ArmySighting &seen : m_sightings)
+	{
+		const Object *o = seen.id == INVALID_ID ? nullptr : TheGameLogic->findObjectByID(seen.id);
+		if (!o || strstr(o->getTemplate()->getName().str(), "StingerSoldier"))
+			continue;
+		army += seen.value;
+		infantry += (seen.kinds & SEEN_INFANTRY) ? seen.value : 0.0f;
+	}
+	const Bool wanted = !pathfinder && infantry >= 3000.0f && infantry >= 0.4f * army;
+	if (wanted && TheGlobalData->m_aiTrace)
+		printf("GX_FLASH_WHY %u %d infantry %.0f %.0f\n", TheGameLogic->getFrame(), me, infantry, army);
+	return wanted;
 }
 
 // Supply gatherers per supply building, as the winners keep them: two for USA and China (the free one included, where
@@ -345,7 +416,7 @@ Int AIPlayer::winnersIncomeDue(Bool hackers) const
 UnsignedInt AIPlayer::spendableCash() const
 {
 	const UnsignedInt cash = m_player->getMoney()->countMoney();
-	const UnsignedInt held = UnsignedInt(max(0, m_winnersIncomeHold) + max(0, m_claimHold) + max(0, m_stolenPlantHold) + max(0, m_tunnelHold) + max(0, m_captureResearchHold));
+	const UnsignedInt held = UnsignedInt(max(0, m_winnersIncomeHold) + max(0, m_claimHold) + max(0, m_stolenPlantHold) + max(0, m_tunnelHold) + max(0, m_captureResearchHold) + max(0, m_heavyTankHold) + max(0, m_styleHold));
 	return cash > held ? cash - held : 0;
 }
 
@@ -387,8 +458,10 @@ Bool AIPlayer::armyCoversKnownEnemies()
 // TRUE when building this has to leave the money kept for income in the bank: everything but income and power.
 Bool AIPlayer::keepsIncomeHold(const ThingTemplate *tmpl) const
 {
+	if (m_styleHeldKind != KINDOF_INVALID && tmpl && tmpl->isKindOf(KindOfType(m_styleHeldKind)))
+		return FALSE;
 	const Bool oilHold = m_captureResearchHold > 0 && tmpl && !tmpl->isKindOf(KINDOF_FS_SUPPLY_CENTER);
-	return (m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stolenPlantHold > 0 || m_tunnelHold > 0 || oilHold) && tmpl && tmpl != m_winnersHeldBuilding && !tmpl->isKindOf(KINDOF_FS_SUPPLY_DROPZONE) && !tmpl->isKindOf(KINDOF_FS_BLACK_MARKET) &&
+	return (m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stolenPlantHold > 0 || m_tunnelHold > 0 || m_heavyTankHold > 0 || m_styleHold > 0 || oilHold) && tmpl && tmpl != m_winnersHeldBuilding && !tmpl->isKindOf(KINDOF_FS_SUPPLY_DROPZONE) && !tmpl->isKindOf(KINDOF_FS_BLACK_MARKET) &&
 	    !tmpl->isKindOf(KINDOF_FS_INTERNET_CENTER) && !tmpl->isKindOf(KINDOF_CASH_GENERATOR) && !tmpl->isKindOf(KINDOF_FS_POWER) &&
 	    !(tmpl->isKindOf(KINDOF_FS_BASE_DEFENSE) && (defenseBelowShare() || outpostDefenseOrdered()));
 }
@@ -398,6 +471,10 @@ Bool AIPlayer::trainsBesideIncomeHold(const ThingTemplate *unit) const
 {
 	if (!unit || unit->isKindOf(KINDOF_DOZER) || unit->isKindOf(KINDOF_HARVESTER) || unit->isKindOf(KINDOF_MONEY_HACKER))
 		return TRUE;
+	if (m_styleMainUnit && unit != m_styleMainUnit && !unit->isKindOf(KINDOF_INFANTRY) &&
+	    !(isRadarVan(unit) && TheGameLogic->followsAIRules(AI_RULES_STYLE_BUILDS_AT_PRICE)) &&
+	    unit->isKindOf(KINDOF_AIRCRAFT) == m_styleMainUnit->isKindOf(KINDOF_AIRCRAFT))
+		return FALSE;
 	if (m_oilCapturersFirst && unit->isKindOf(KINDOF_INFANTRY) && !isOilCapturerType(unit))
 		return FALSE;
 	// Leave the first War Factory's price.
@@ -424,7 +501,7 @@ Bool AIPlayer::trainsBesideIncomeHold(const ThingTemplate *unit) const
 	if ((m_defenseToppedUpAt && TheGameLogic->getFrame() < m_defenseToppedUpAt + 60u * LOGICFRAMES_PER_SECOND && defenseBelowShare()) ||
 	    outpostDefenseOrdered())
 		defenseWorth(&planned);
-	if (m_winnersIncomeHold <= 0 && m_claimHold <= 0 && m_stolenPlantHold <= 0 && m_tunnelHold <= 0 && m_captureResearchHold <= 0 && planned <= 0)
+	if (m_winnersIncomeHold <= 0 && m_claimHold <= 0 && m_stolenPlantHold <= 0 && m_tunnelHold <= 0 && m_captureResearchHold <= 0 && m_heavyTankHold <= 0 && m_styleHold <= 0 && planned <= 0)
 		return TRUE;
 	return spendableCash() >= UnsignedInt(unit->calcCostToBuild(m_player) + planned);
 }

@@ -89,7 +89,7 @@ static Int clearingSlot(const Object *o)
 static Bool trainedClearer(const ThingTemplate *tmpl)
 {
 	const char *name = tmpl->getName().str();
-	if (strstr(name, "Tomahawk") || strstr(name, "InfernoCannon") || strstr(name, "NukeCannon") ||
+	if (strstr(name, "Tomahawk") || strstr(name, "InfernoCannon") || maverickIsNukeCannon(name) ||
 	    strstr(name, "SCUDLauncher") || strstr(name, "ScudLauncher") || strstr(name, "RocketBuggy"))
 		return TRUE;
 	const WeaponTemplateSetVector &sets = tmpl->getWeaponTemplateSets();
@@ -132,11 +132,44 @@ static Bool trainableClearer(const ThingTemplate *tmpl)
 	return TheGameLogic->followsAIRules(AI_RULES_GARRISON_WEAPON_DATA) ? trainedClearer(tmpl) : clearsGarrison(tmpl);
 }
 
-static Bool occupiedGarrison(const Object *o)
+Bool MaverickAI::maverickOccupiedGarrison(const Object *o)
 {
 	const ContainModuleInterface *contain = o->getContain();
 	return o->isKindOf(KINDOF_STRUCTURE) && contain && contain->isGarrisonable() && contain->getContainCount() > 0 &&
 	       !contain->isImmuneToClearBuildingAttacks();
+}
+
+// The game drops a temporary weapon choice after every grenade, and shoots a garrison's walls with the rifle.
+void AIPlayer::holdFlashBangs()
+{
+	if (!TheGameLogic->followsAIRules(AI_RULES_HOLD_FLASH_BANGS) || (TheGameLogic->getFrame() + m_player->getPlayerIndex()) % 10 != 0)
+		return;
+	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+	{
+		if (o->getControllingPlayer() != m_player || o->isEffectivelyDead() || !o->getAI() ||
+		    !strstr(o->getTemplate()->getName().str(), "InfantryRanger"))
+			continue;
+		const Weapon *grenade = o->getWeaponInWeaponSlot(SECONDARY_WEAPON);
+		if (!grenade || !weaponClears(grenade->getTemplate()))
+			continue;
+		const Object *victim = o->getAI()->getCurrentVictim();
+		const Weapon *rifle = o->getWeaponInWeaponSlot(PRIMARY_WEAPON);
+		// Within rifle range the game fires the rifle while the grenade reloads.
+		const Bool beyondRifle = victim && victim->isKindOf(KINDOF_INFANTRY) && rifle && !rifle->isWithinAttackRange(o, victim);
+		if (beyondRifle || (victim && maverickOccupiedGarrison(victim)))
+		{
+			if (TheGlobalData->m_aiTrace && !o->isCurWeaponLocked())
+				printf("GX_FLASH_BANG %u %d %d %s\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), int(o->getID()),
+				       victim->getTemplate()->getName().str());
+			AIRecord::Act act(AIRecord::DID_WEAPON_LOCK, o, SECONDARY_WEAPON, LOCKED_PERMANENTLY);
+			o->setWeaponLock(SECONDARY_WEAPON, LOCKED_PERMANENTLY);
+		}
+		else if (o->isCurWeaponLocked())
+		{
+			AIRecord::Act act(AIRecord::DID_RELEASE_WEAPON_LOCK, o, LOCKED_PERMANENTLY);
+			o->releaseWeaponLock(LOCKED_PERMANENTLY);
+		}
+	}
 }
 
 void AIPlayer::handleGarrisons()
@@ -151,7 +184,7 @@ void AIPlayer::handleGarrisons()
 	Object *garrisons[16];
 	Int count = 0;
 	for (Object *o = TheGameLogic->getFirstObject(); o && count < 16; o = o->getNextObject())
-		if (!o->isEffectivelyDead() && m_player->getRelationship(o->getTeam()) == ENEMIES && occupiedGarrison(o) &&
+		if (!o->isEffectivelyDead() && m_player->getRelationship(o->getTeam()) == ENEMIES && maverickOccupiedGarrison(o) &&
 		    maverickKnowsAbout(o, me))
 			garrisons[count++] = o;
 	if (count == 0)
@@ -218,7 +251,7 @@ void AIPlayer::handleGarrisons()
 				threatening[g] = TRUE;
 			if (d < best) { best = d; nearest = g; }
 		}
-		if (nearest < 0)
+		if (nearest < 0 || (TheGameLogic->followsAIRules(AI_RULES_DRONES_IGNORE_MINES) && !maverickTakesOrders(o)))
 			continue;
 		Object *garrison = garrisons[nearest];
 		Int slot;
@@ -354,7 +387,7 @@ void AIPlayer::clearGarrisonsFromAir(Object **garrisons, Int count, const Bool *
 		Object *chinook = TheGameLogic->findObjectByID(m_dropChinook);
 		Object *target = TheGameLogic->findObjectByID(m_dropTarget);
 		const Bool gone = !chinook || chinook->isEffectivelyDead() || !chinook->getAI() || !chinook->getContain();
-		const Bool over = gone || !target || target->isEffectivelyDead() || !occupiedGarrison(target) ||
+		const Bool over = gone || !target || target->isEffectivelyDead() || !maverickOccupiedGarrison(target) ||
 		    m_player->getRelationship(target->getTeam()) != ENEMIES || now > m_dropUntil;
 		if (over)
 		{

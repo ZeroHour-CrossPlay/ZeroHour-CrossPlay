@@ -46,8 +46,8 @@ Bool AIPlayer::wingEmergency()
 			continue;
 		}
 		if (relation != ENEMIES || !maverickKnowsAbout(o, m_player->getPlayerIndex()) || TheGameLogic->isNoRushProtected(o, m_player)) continue;
-		if (o->isKindOf(KINDOF_CAN_ATTACK) && !o->isKindOf(KINDOF_AIRCRAFT) && maverickTemplateCanAttackAir(o->getTemplate()) &&
-		    !(m_player->getSide() == "AmericaAirForceGeneral" && maverickTemplateMissileAA(o->getTemplate()))) guns.push_back(o);
+		if (o->isKindOf(KINDOF_CAN_ATTACK) && !o->isKindOf(KINDOF_AIRCRAFT) &&
+		    (m_player->getSide() == "AmericaAirForceGeneral" ? endangersKingRaptors(o) : maverickTemplateCanAttackAir(o->getTemplate()))) guns.push_back(o);
 		if (isSneakAttackTunnel(o) && o->getContain()) exits.push_back(o);
 	}
 	Real nearestExit = sqr(1000.0f);
@@ -177,9 +177,14 @@ void AIPlayer::wingSorties()
 	Int raidCount = 0;
 	Int ready = 0, fighters = 0, stealth = 0, fields = 0, guns = 0, orphaned = 0;
 	Bool gla = FALSE, stealthGla = FALSE;
+	std::vector<Object *> harmlessDefenses;
 	// GeneralsX @tweak ClaudeCode 20/12/2026 Janis: the King Raptors' laser shoots down missiles, so the Air Force
 	// General's wing only avoids guns that fire bullets or lasers.
 	const Bool laserJets = TheGameLogic->followsAIRules(AI_RULES_FIELD_FIXES) && m_player->getSide() == "AmericaAirForceGeneral";
+	const Bool strikesHarmlessDefenses = laserJets && TheGameLogic->followsAIRules(AI_RULES_RAPTORS_VS_PATRIOTS) && !wingBaseAttacked();
+	const Bool stingerSites = TheGameLogic->followsAIRules(AI_RULES_STRIKE_STINGER_SITES);
+	const Bool fireBases = TheGameLogic->followsAIRules(AI_RULES_STRIKE_ALL_DEFENSES);
+	const Bool backsGround = laserJets && TheGameLogic->followsAIRules(AI_RULES_RAPTORS_BACK_GROUND_FIGHT);
 	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
 	{
 		if (o->isEffectivelyDead() || o->isContained() || o->isKindOf(KINDOF_PROJECTILE))
@@ -196,8 +201,12 @@ void AIPlayer::wingSorties()
 				    strstr(o->getTemplate()->getName().str(), "SneakAttack"))
 					m_tunnelUseSeen = now;
 				if (guns < 64 && !o->isKindOf(KINDOF_AIRCRAFT) && o->isKindOf(KINDOF_CAN_ATTACK) &&
-				    maverickTemplateCanAttackAir(o->getTemplate()) && !(laserJets && maverickTemplateMissileAA(o->getTemplate())))
+				    (laserJets ? endangersKingRaptors(o) : maverickTemplateCanAttackAir(o->getTemplate())))
 					aa[guns++] = o;
+				else if (strikesHarmlessDefenses && o->isKindOf(KINDOF_FS_BASE_DEFENSE) && wingFinished(o) &&
+				         (maverickTemplateMissileAA(o->getTemplate()) || (stingerSites && isStingerSite(o)) || (fireBases && isFireBase(o))) &&
+				         !wingLaserCovered(o, m_player))
+					harmlessDefenses.push_back(o);
 			}
 			continue;
 		}
@@ -416,14 +425,22 @@ void AIPlayer::wingSorties()
 			ai->aiMoveToPosition(&m_wingPocket, CMD_FROM_AI);
 			continue;
 		}
+		const Bool armyStrike = backsGround && isArmyStrikeTarget(field);
+		const Int armyStrikeJets = armyStrike ? armyStrikeJetsLeft() : 0;
+		Int threats = armyStrike ? Int(m_toleratedAntiAir.size()) : 0;
 		for (Int j = 0; j < guns; ++j)
 		{
 			const Coord3D &gun = *aa[j]->getPosition();
+			if (backsGround && (shootsAtOurGroundUnits(aa[j]) || (armyStrike && toleratesAntiAir(aa[j]->getID()))))
+				continue;
 			if (formation && (aa[j] == field || isVolleyTarget(aa[j]->getID()) ||
 			                  !wingRouteUnsafe(*jet->getPosition(), *field->getPosition(), gun, routes)))
 				continue;
 			if (!formation && wingDist(gun, *field->getPosition()) > sqr(510.0f) &&
 			    wingDist(gun, *jet->getPosition()) > sqr(390.0f))
+				continue;
+			// A strike on an army goes on while there are four jets for every gun.
+			if (armyStrike && 4 * ++threats <= armyStrikeJets)
 				continue;
 			if (TheGlobalData->m_aiTrace)
 				printf("GX_ABORT %u %d %d %d %d\n", now, m_player->getPlayerIndex(), int(jet->getID()), int(field->getID()), int(aa[j]->getID()));
@@ -503,16 +520,75 @@ void AIPlayer::wingSorties()
 			missions[missionCount++] = ally->getAI()->getCurrentVictim()->getID();
 	}
 
-	if (TheGameLogic->followsAIRules(AI_RULES_ALLY_BEACONS) && ready >= 2 && ThePlayerList)
+	// A teammate's beacon: all defenses around it, a group at a time as soon as enough jets are here.
+	if (m_beaconCall == BeaconDefenses && volleys && support && now < m_beaconFrame + 30 * second)
+	{
+		std::vector<Object *> wanted(harmlessDefenses);
+		for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+			if (isBeaconDefense(o) && wingFinished(o) &&
+			    !wingLaserCovered(o, m_player) && std::find(aa, aa + guns, o) == aa + guns &&
+			    std::find(harmlessDefenses.begin(), harmlessDefenses.end(), o) == harmlessDefenses.end())
+				wanted.push_back(o);
+		if (planRaptorVolley(flight, ready, aa, guns, missions, missionCount, wanted, &m_beaconAt, fighters))
+		{
+			m_beaconFrame = now;	// as long again for the rest of them
+			if (TheGlobalData->m_aiTrace)
+				printf("GX_BEACON_VOLLEY %u %d %d %d\n", now, m_player->getPlayerIndex(), int(m_beaconID), m_volleySize);
+			reportAtBeacon("GUI:AIBeaconAir", L"Attacking with air");
+			m_strategy = "Ally's beacon";
+			return;
+		}
+		if (now < m_beaconFrame + 30 * second && !wingBaseAttacked())
+			return;
+	}
+	// A teammate calls for help: first the guns that would shoot at the jets, then what they no longer cover.
+	if (m_beaconCall == BeaconHelp && ready >= 2)
+	{
+		Int sent = 0;
+		if (volleys && support && planRaptorVolley(flight, ready, aa, guns, missions, missionCount, harmlessDefenses, &m_beaconAt, fighters))
+			sent = 2 * m_volleySize;
+		else
+		{
+			std::vector<Object *> attackers;
+			for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+				if (isBeaconAttacker(o, m_player, m_beaconAt) && !o->isKindOf(KINDOF_INFANTRY) &&
+				    std::find(missions, missions + missionCount, o->getID()) == missions + missionCount &&
+				    clearLeg(rally, *o->getPosition(), o) &&
+				    flight[0]->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, o, CMD_FROM_AI) >= ATTACKRESULT_POSSIBLE_AFTER_MOVING)
+					attackers.push_back(o);
+			std::stable_sort(attackers.begin(), attackers.end(), [this](const Object *x, const Object *y) {
+				return x->getTemplate()->calcCostToBuild(m_player) > y->getTemplate()->calcCostToBuild(m_player);
+			});
+			for (Object *target : attackers)
+			{
+				const Int jets = wingJetsFor(flight[0], target, 2, 1.05f);
+				if (sent + jets > ready)
+					continue;
+				for (Int i = 0; i < jets; ++i)
+					flight[sent++]->getAI()->aiAttackObject(target, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
+			}
+			if (sent)
+				m_wingNext = now + 2 * second;
+		}
+		if (sent)
+		{
+			if (TheGlobalData->m_aiTrace)
+				printf("GX_BEACON_HELP %u %d %d %d\n", now, m_player->getPlayerIndex(), int(m_beaconID), sent);
+			reportAtBeacon("GUI:AIBeaconHelpAir", L"Helping with air");
+			m_strategy = "Helping an ally";
+			return;
+		}
+	}
+
+	if (TheGameLogic->followsAIRules(AI_RULES_ALLY_BEACONS) && (m_beaconCall == BeaconNone || m_beaconCall == BeaconAttack) && ready >= 2 && ThePlayerList)
 	{
 		Object *pinged = nullptr;
+		ObjectID pingedBy = INVALID_ID;
 		Real nearest = sqr(160.0f);
 		for (Object *beacon = TheGameLogic->getFirstObject(); beacon; beacon = beacon->getNextObject())
 		{
 			Player *owner = beacon->getControllingPlayer();
-			if (!owner || owner == m_player || !owner->getPlayerTemplate() || !owner->getDefaultTeam() ||
-			    m_player->getRelationship(owner->getDefaultTeam()) != ALLIES ||
-			    beacon->getTemplate()->getName() != owner->getPlayerTemplate()->getBeaconTemplate())
+			if (!isBeacon(beacon) || owner == m_player || !owner->getDefaultTeam() || m_player->getRelationship(owner->getDefaultTeam()) != ALLIES)
 				continue;
 			for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
 			{
@@ -522,7 +598,7 @@ void AIPlayer::wingSorties()
 				    flight[0]->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, o, CMD_FROM_AI) < ATTACKRESULT_POSSIBLE_AFTER_MOVING)
 					continue;
 				const Real d = wingDist(*o->getPosition(), *beacon->getPosition());
-				if (d < nearest) { nearest = d; pinged = o; }
+				if (d < nearest) { nearest = d; pinged = o; pingedBy = beacon->getID(); }
 			}
 		}
 		const Int need = pinged && pinged->isKindOf(KINDOF_STRUCTURE) ? 4 : 2;
@@ -537,12 +613,16 @@ void AIPlayer::wingSorties()
 			if (TheGlobalData->m_aiTrace)
 				printf("GX_BEACON_STRIKE %u %d %d %s %d\n", now, m_player->getPlayerIndex(), int(pinged->getID()),
 				       pinged->getTemplate()->getName().str(), send);
+			if (m_beaconCall == BeaconAttack && pingedBy == m_beaconID)
+				reportAtBeacon("GUI:AIBeaconAir", L"Attacking with air");
 			m_wingNext = now + 4 * second;
 			m_strategy = "Ally's beacon";
 			return;
 		}
 	}
-	if (volleys && support && planRaptorVolley(flight, ready, aa, guns, missions, missionCount))
+	if (backsGround && volleys && support && strikeEnemyArmy(flight, ready, fighters, aa, guns, missions, missionCount))
+		return;
+	if (volleys && support && planRaptorVolley(flight, ready, aa, guns, missions, missionCount, harmlessDefenses, nullptr, fighters))
 		return;
 
 	wingTargetSortie(flight, ready, bomber, fighters, aa, guns, groundTargets, engaged, missions, missionCount, watching);
