@@ -11,7 +11,7 @@ namespace
 {
 struct FocusedState
 {
-	UnsignedInt start = 0;
+	UnsignedInt start = 0, end = 0;
 	Int trial = -1;
 	ObjectID tunnel = INVALID_ID, lead = INVALID_ID, jets[2] = {INVALID_ID, INVALID_ID}, bus = INVALID_ID;
 	std::vector<ObjectID> objects;
@@ -109,6 +109,76 @@ void huntWorkers(FocusedState &s, Player *gla, Player *enemy)
 	if (now == from + 90 * second)
 		printf("GX_QA_END %u %d 0 %d\n", now, gla->getPlayerIndex(), int(get(s.jets[0]) && !get(s.jets[0])->isEffectivelyDead()));
 }
+
+// Three tanks shoot at the first larger building under construction.
+void attackSite(FocusedState &s, const Player *builder, Player *enemy)
+{
+	const UnsignedInt now = TheGameLogic->getFrame();
+	if (s.start)
+	{
+		Object *site = get(s.jets[0]);
+		const Bool gone = !site || site->isEffectivelyDead() || !site->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION);
+		if (now == s.end || (gone && now < s.end))
+		{
+			printf("GX_QA_END %u %d 0 %d\n", now, builder->getPlayerIndex(), int(site && !site->isEffectivelyDead()));
+			s.end = 0;
+		}
+		return;
+	}
+	for (Object *o = TheGameLogic->getFirstObject(); o && !s.start; o = o->getNextObject())
+	{
+		if (o->getControllingPlayer() != builder || !o->isKindOf(KINDOF_STRUCTURE) || !o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) ||
+		    o->getConstructionPercent() < 20.0f || o->getConstructionPercent() > 50.0f || o->getTemplate()->calcCostToBuild(builder) < 1000)
+			continue;
+		s.start = now;
+		s.end = now + 40 * LOGICFRAMES_PER_SECOND;
+		s.jets[0] = o->getID();
+		printf("GX_QA_SITE %u %d %d %d %s\n", now, builder->getPlayerIndex(), int(o->getID()), o->getTemplate()->calcCostToBuild(builder),
+		       o->getTemplate()->getName().str());
+		for (Int i = 0; i < 3; ++i)
+		{
+			Coord3D at = *o->getPosition();
+			at.x += 200.0f;
+			at.y += (i - 1) * 60.0f;
+			if (Object *tank = spawn(s, enemy, "AmericaTankCrusader", ground(at)))
+				tank->getAI()->aiAttackObject(o, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
+		}
+	}
+}
+
+// An enemy soldier that cannot die captures a finished building.
+void captureBuilding(FocusedState &s, const Player *owner, Player *enemy)
+{
+	const UnsignedInt now = TheGameLogic->getFrame(), from = 100 * LOGICFRAMES_PER_SECOND;
+	if (now == from)
+	{
+		if (const UpgradeTemplate *u = TheUpgradeCenter->findUpgrade("Upgrade_InfantryCaptureBuilding"))
+			enemy->addUpgrade(u, UPGRADE_STATUS_COMPLETE);
+		for (Object *o = TheGameLogic->getFirstObject(); o && s.lead == INVALID_ID; o = o->getNextObject())
+			if (o->getControllingPlayer() == owner && o->isKindOf(KINDOF_STRUCTURE) && !o->isKindOf(KINDOF_COMMANDCENTER) &&
+			    !o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) && o->getTemplate()->calcCostToBuild(owner) >= 500)
+				s.lead = o->getID();
+		if (const Object *building = get(s.lead))
+		{
+			Coord3D at = *building->getPosition();
+			at.x += 90.0f;
+			if (Object *soldier = spawn(s, enemy, "AmericaInfantryRanger", ground(at)))
+			{
+				soldier->getBodyModule()->setIndestructible(TRUE);
+				s.jets[0] = soldier->getID();
+			}
+			printf("GX_QA_CAPTURE %u %d %d %d %s\n", now, owner->getPlayerIndex(), int(s.lead), building->getTemplate()->calcCostToBuild(owner),
+			       building->getTemplate()->getName().str());
+		}
+	}
+	Object *soldier = get(s.jets[0]), *building = get(s.lead);
+	if (now > from && now % 15 == 0 && soldier && building && activeCaptureTarget(soldier) != s.lead)
+		if (SpecialPowerModuleInterface *power = soldier->findSpecialPowerModuleInterface(SPECIAL_INFANTRY_CAPTURE_BUILDING))
+			if (TheActionManager->canCaptureBuilding(soldier, building, CMD_FROM_AI))
+				AIRecord::specialPowerAtObject(power, building, 0);
+	if (now == from + 45 * LOGICFRAMES_PER_SECOND)
+		printf("GX_QA_END %u %d 0 %d\n", now, owner->getPlayerIndex(), int(building != nullptr));
+}
 }
 
 Bool AIPlayer::runFocusedScenario()
@@ -127,10 +197,12 @@ Bool AIPlayer::runFocusedScenario()
 	const Bool demo = strcmp(mode, "demo") == 0 || salvage;
 	const Bool oil = strcmp(mode, "oil") == 0;
 	const Bool workers = strcmp(mode, "workers") == 0;
+	const Bool site = strcmp(mode, "site") == 0;
+	const Bool capture = strcmp(mode, "capture") == 0;
 	const Bool hijackDetector = strcmp(mode, "hijack-detector") == 0;
 	const Bool hijackInBase = strcmp(mode, "hijack-base") == 0;
 	const Bool hijack = strcmp(mode, "hijack") == 0 || hijackDetector || hijackInBase;
-	if (!buster && !bus && !demo && !oil && !hijack && !workers) return FALSE;
+	if (!buster && !bus && !demo && !oil && !hijack && !workers && !site && !capture) return FALSE;
 	if (!m_player->getSide().startsWith(buster ? "America" : oil ? "China" : "GLA")) return TRUE;
 	Player *enemy = nullptr;
 	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
@@ -142,10 +214,15 @@ Bool AIPlayer::runFocusedScenario()
 	if (!enemy) return TRUE;
 	static FocusedState s;
 	const UnsignedInt now = TheGameLogic->getFrame();
-	// The computer with the workers plays on as usual.
-	if (workers)
+	// The attacked computer plays on as usual.
+	if (workers || site || capture)
 	{
-		huntWorkers(s, m_player, enemy);
+		if (workers)
+			huntWorkers(s, m_player, enemy);
+		else if (site)
+			attackSite(s, m_player, enemy);
+		else
+			captureBuilding(s, m_player, enemy);
 		return FALSE;
 	}
 	if (now < 90) return TRUE;

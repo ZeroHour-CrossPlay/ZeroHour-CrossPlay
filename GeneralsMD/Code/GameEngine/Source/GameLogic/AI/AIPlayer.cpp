@@ -752,6 +752,16 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 		}
 	}
 
+	Coord3D blockedAt;
+	if (!isForeign(bldgPlan) && isBuildersWayBlocked(dozer, pos, &blockedAt))
+	{
+		// Remembered, so that other buildings have their turn until the way is free.
+		const Coord3D &planned = *info->getLocation();
+		if (!m_lostBuilders.isNear(planned.x, planned.y, TheGameLogic->getFrame()))
+			m_lostBuilders.add(planned.x, planned.y, blockedAt.x, blockedAt.y, TheGameLogic->getFrame(), TRUE);
+		return nullptr;
+	}
+
 	if (expansion)
 	{
 		const Bool remoteSupply = TheGameLogic->usesTeamStrategy() && isMaverickAI() &&
@@ -1238,8 +1248,11 @@ Bool AIPlayer::isLocationSafe(const Coord3D *pos, const ThingTemplate *tthing )
 	if (tthing == nullptr) return 0;
 	if (TheGameLogic->isNoRushBase(m_player, *pos))
 		return TRUE;
-	if (m_lostBuilders.isNear(pos->x, pos->y, TheGameLogic->getFrame()) &&
-	    (m_lostBuilders.onTheWayTo(pos->x, pos->y, TheGameLogic->getFrame()) || !armyHolds(*pos)))
+	const Bool needsSafeWay = TheGameLogic->followsAIRules(AI_RULES_BUILDERS_NEED_SAFE_WAY);
+	const Bool isInside = m_baseCenterSet && wingDist(*pos, m_baseCenter) <= sqr(expansionDistance());
+	// A builder that died outside doesn't keep us from building inside.
+	if (m_lostBuilders.find(pos->x, pos->y, TheGameLogic->getFrame(), !isInside) &&
+	    (needsSafeWay || m_lostBuilders.onTheWayTo(pos->x, pos->y, TheGameLogic->getFrame()) || !armyHolds(*pos)))
 		return FALSE;
 
 	// See if we have enemies.
@@ -1282,7 +1295,7 @@ Bool AIPlayer::isLocationSafe(const Coord3D *pos, const ThingTemplate *tthing )
 	if (enemy!=nullptr) {
 		return false;
 	}
-	return true;
+	return !needsSafeWay || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame() || !m_baseCenterSet || isInside || !findEnemyOnTheWay(m_baseCenter, *pos);
 
 }
 

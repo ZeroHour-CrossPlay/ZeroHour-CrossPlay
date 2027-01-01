@@ -202,6 +202,7 @@ public:
 	Object* findSpecialObjectWithProducerID( const Object *target );
 	SpecialPowerType getSpecialPowerType() const;
 	ObjectID getActiveTargetID() const { return m_active ? m_targetID : INVALID_ID; }
+	UnsignedInt getPreparationFramesLeft() const { return m_active && m_packingState == STATE_UNPACKED ? m_prepFrames : 0; }	///< 0: not started, or done
 
 protected:
 	void onExit( Bool cleanup );

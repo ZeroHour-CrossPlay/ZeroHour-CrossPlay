@@ -36,3 +36,24 @@ TEST(AILostBuilders, HoldingThePlaceDoesNotMakeTheWaySafe)
 	EXPECT_TRUE(lost.onTheWayTo(2079.0f, 4017.0f, 101));
 	EXPECT_FALSE(lost.onTheWayTo(2079.0f, 4017.0f, 100 + 300 * LOGICFRAMES_PER_SECOND));
 }
+
+// Janis: a fixed time is wrong either way, the place has to be safe.
+TEST(AILostBuilders, OnlyASafePlaceEndsIt)
+{
+	AILostBuilders lost;
+	lost.add(2059.0f, 4097.0f, 2513.0f, 3574.0f, 100, TRUE, ObjectID(7));
+	const UnsignedInt anHour = 3600 * LOGICFRAMES_PER_SECOND;
+	ASSERT_NE(lost.find(2059.0f, 4097.0f, anHour), nullptr);
+	EXPECT_EQ(lost.find(2059.0f, 4097.0f, anHour)->killer, ObjectID(7));
+	EXPECT_TRUE(lost.isNear(2513.0f, 3574.0f, anHour));	// another site where the enemy stands
+	EXPECT_EQ(lost.find(2513.0f, 3574.0f, anHour, FALSE), nullptr);	// unless that is our base
+	lost.forgetWhere([](const AILostBuilders::Loss &loss) { return loss.killer != ObjectID(7); });
+	EXPECT_TRUE(lost.isNear(2059.0f, 4097.0f, anHour));
+	lost.forgetWhere([](const AILostBuilders::Loss &loss) { return loss.diedX == 2513.0f; });
+	EXPECT_FALSE(lost.isNear(2059.0f, 4097.0f, anHour));
+
+	AILostBuilders timed;	// how matches recorded before played
+	timed.add(2059.0f, 4097.0f, 2059.0f, 4097.0f, 100);
+	timed.forgetWhere([](const AILostBuilders::Loss &) { return TRUE; });
+	EXPECT_TRUE(timed.isNear(2059.0f, 4097.0f, 101));
+}

@@ -52,7 +52,8 @@ static Object *nearestEnemyStructure(const Player *player, const Coord3D &pos, R
 
 Bool AIPlayer::digTunnelNear(Object *worker, const ThingTemplate *tunnel, const Coord3D &center, Real nearest, Real farthest)
 {
-	if (m_player->getMoney()->countMoney() < tunnel->calcCostToBuild(m_player))
+	if (m_player->getMoney()->countMoney() < tunnel->calcCostToBuild(m_player) ||
+	    (isForeign(tunnel) && TheGameLogic->getFrame() < m_noForeignSitesBefore))
 		return FALSE;
 	const Real angle = tunnel->getPlacementViewAngle();
 	for (Real distance = nearest; distance <= farthest; distance += 30.0f)
@@ -68,6 +69,8 @@ Bool AIPlayer::digTunnelNear(Object *worker, const ThingTemplate *tunnel, const 
 			        worker, m_player) != LBC_OK)
 				continue;
 			TheTerrainVisual->removeAllBibs();
+			if (!isForeign(tunnel) && isBuildersWayBlocked(worker, pos))
+				return FALSE;
 			return TheBuildAssistant->buildObjectNow(worker, tunnel, &pos, angle, m_player) != nullptr;
 		}
 	}

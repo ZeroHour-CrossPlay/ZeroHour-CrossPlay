@@ -574,6 +574,10 @@ void AIPlayer::doTactics()
 		watchBuilders();
 		secureSupplies(scan);
 	}
+	if (TheGameLogic->followsAIRules(AI_RULES_CANCEL_DOOMED_BUILDINGS))
+		giveUpDoomedBuildings();
+	if (TheGameLogic->followsAIRules(AI_RULES_SELL_BEFORE_CAPTURE))
+		sellBeforeCapture();
 	if (TheGameLogic->followsAIRules(AI_RULES_DEFEND_BUILDINGS))
 		defendBuildings();
 	if (TheGameLogic->followsAIRules(AI_RULES_INCOME_RAIDS))

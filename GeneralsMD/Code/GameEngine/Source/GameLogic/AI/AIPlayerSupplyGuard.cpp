@@ -144,9 +144,22 @@ void AIPlayer::secureSupplies(const TacticsScan &scan)
 		else if (!undefended || o->getID() > undefended->getID())
 			undefended = o;
 	}
-	const Coord3D *site = plan ? plan->getLocation() : undefended ? undefended->getPosition() : nullptr;
-
 	SupplyGuard &guard = m_supplyGuard;
+	// Janis: where a builder died at work, the army goes before the next one, and stays until the building stands.
+	const Object *unfinished = nullptr;
+	const Bool needsSafeWay = TheGameLogic->followsAIRules(AI_RULES_BUILDERS_NEED_SAFE_WAY);
+	for (const Object *o = needsSafeWay ? TheGameLogic->getFirstObject() : nullptr; o && !unfinished; o = o->getNextObject())
+		if (o->getControllingPlayer() == m_player && o->isKindOf(KINDOF_STRUCTURE) && !o->isEffectivelyDead() &&
+		    o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) && wingDist(*o->getPosition(), m_baseCenter) > sqr(homeRadius) &&
+		    getsNextBuilder(o) && (guard.building == o->getID() || m_lostBuilders.isNear(o->getPosition()->x, o->getPosition()->y, now)))
+			unfinished = o;
+	guard.building = unfinished ? unfinished->getID() : INVALID_ID;
+	BuildListInfo *blockedPlan = nullptr;
+	for (BuildListInfo *info = needsSafeWay ? m_player->getBuildList() : nullptr; info && !blockedPlan; info = info->getNext())
+		if (info->isPriorityBuild() && info->isBuildable() && info->getObjectID() == INVALID_ID &&
+		    wingDist(*info->getLocation(), m_baseCenter) > sqr(homeRadius) && m_lostBuilders.isNear(info->getLocation()->x, info->getLocation()->y, now))
+			blockedPlan = info;
+	const Coord3D *site = unfinished ? unfinished->getPosition() : plan ? plan->getLocation() : blockedPlan ? blockedPlan->getLocation() : undefended ? undefended->getPosition() : nullptr;
 	Int alive = 0, worth = 0;
 	Coord3D middle = {};
 	for (Int i = 0; i < guard.count; ++i)
@@ -170,7 +183,7 @@ void AIPlayer::secureSupplies(const TacticsScan &scan)
 		guard.site = *site;
 		guard.centerSince = 0;
 	}
-	guard.centerSince = plan ? 0 : guard.centerSince ? guard.centerSince : now;
+	guard.centerSince = plan || unfinished || blockedPlan ? 0 : guard.centerSince ? guard.centerSince : now;
 	// A minute and a half beside a supply center is enough: its defense may never come.
 	if (guard.centerSince && now > guard.centerSince + 90 * second)
 	{
@@ -178,6 +191,16 @@ void AIPlayer::secureSupplies(const TacticsScan &scan)
 		return;
 	}
 	Coord3D spot = *site;
+	const AILostBuilders::Loss *loss = m_lostBuilders.find(site->x, site->y, now);
+	Coord3D blocked;
+	const Bool isWayBlocked = needsSafeWay && findEnemyOnTheWay(m_baseCenter, *site, &blocked);
+	if (isWayBlocked)
+		spot = blocked;
+	else if (loss && needsSafeWay)
+	{
+		spot.x = loss->diedX;
+		spot.y = loss->diedY;
+	}
 	spot.z = TheTerrainLogic->getGroundHeight(spot.x, spot.y);
 	if (alive)
 	{
@@ -205,9 +228,12 @@ void AIPlayer::secureSupplies(const TacticsScan &scan)
 		}
 	}
 
-	const Int enemies = armedValueNear(*site, SITE_RANGE, FALSE);
-	const Bool dangerous = enemies > 0 || m_lostBuilders.isNear(site->x, site->y, now);
-	const Int wanted = max(dangerous ? GUARD_WORTH_AFTER_LOSS : GUARD_WORTH, 3 * enemies / 2);
+	Int enemies = armedValueNear(*site, SITE_RANGE, FALSE);
+	if (isWayBlocked || (loss && loss->onTheWay && needsSafeWay))
+		enemies = max(enemies, armedValueNear(spot, SITE_RANGE, FALSE));
+	const Bool dangerous = enemies > 0 || loss;
+	// Once we know the enemy, the guard is as large as it takes.
+	const Int wanted = max(dangerous && !(needsSafeWay && enemies > 0) ? GUARD_WORTH_AFTER_LOSS : GUARD_WORTH, 3 * enemies / 2);
 	if (worth >= wanted || scan.defendingHome || now < m_supplyGuardWait || (isRushAI() && now < 300 * second && !rushIsStalled(m_player)))
 		return;
 	Object *pick[8];

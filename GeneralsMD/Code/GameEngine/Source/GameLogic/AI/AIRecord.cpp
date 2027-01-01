@@ -405,6 +405,7 @@ static void play(Deed deed)
 	case DID_BUILD: { Object *builder = getObject(); const ThingTemplate *what = getThing(); const Coord3D *at = getPlace(&place);
 		const Real angle = get<Real>(); TheBuildAssistant->buildObjectNow(builder, what, at, angle, getPlayer()); break; }
 	case DID_SELL: TheBuildAssistant->sellObject(needObject()); break;
+	case DID_CANCEL_BUILDING: AIPlayer::cancelConstruction(needObject()); break;
 	case DID_SCIENCE: { Player *p = getPlayer(); p->attemptToPurchaseScience(get<ScienceType>()); break; }
 	case DID_POWER: { SpecialPowerModuleInterface *power = getPower(needObject()); power->doSpecialPower(get<UnsignedInt>()); break; }
 	case DID_POWER_AT_OBJECT: { SpecialPowerModuleInterface *power = getPower(needObject()); Object *target = getObject();

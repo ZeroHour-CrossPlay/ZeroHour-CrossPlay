@@ -203,6 +203,9 @@ void AIPlayer::onBuildingHit(Object *building, ObjectID attacker)
 		if (!source || !source->getAI())
 			return;
 	}
+	for (BuilderTrip &trip : m_builderTrips)
+		if (trip.builder == building->getID())
+			trip.attacker = attacker;
 	rememberHit(building, attacker);
 }
 

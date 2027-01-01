@@ -136,9 +136,10 @@ void AIPlayer::protectWorkers()
 		const Coord3D &at = *worker->getPosition();
 		const Coord3D &from = *groundThreat->getPosition();
 		Coord3D dest;
-		if (flying || (wingDist(from, m_baseCenter) > wingDist(at, m_baseCenter) && wingDist(at, m_baseCenter) > sqr(m_baseRadius)))
+		const Bool sheltered = !flying && TheGameLogic->followsAIRules(AI_RULES_BUILDERS_NEED_SAFE_WAY) && findShelter(worker, groundThreat, &dest);
+		if (!sheltered && (flying || (wingDist(from, m_baseCenter) > wingDist(at, m_baseCenter) && wingDist(at, m_baseCenter) > sqr(m_baseRadius))))
 			dest = m_baseCenter;
-		else
+		else if (!sheltered)
 		{
 			const Real dx = at.x - from.x, dy = at.y - from.y;
 			const Real len = max(1.0f, sqrtf(dx * dx + dy * dy));
@@ -163,8 +164,8 @@ void AIPlayer::protectWorkers()
 		else
 			away->second.threatened = now;
 		if (TheGlobalData->m_aiTrace)
-			printf("GX_WORKER_AWAY %u %d %d %s %d %s %.0f %.0f\n", now, me, int(worker->getID()), worker->getTemplate()->getName().str(),
-			       int(groundThreat->getID()), groundThreat->getTemplate()->getName().str(), ours, theirs);
+			printf("GX_WORKER_AWAY %u %d %d %s %d %s %.0f %.0f%s\n", now, me, int(worker->getID()), worker->getTemplate()->getName().str(),
+			       int(groundThreat->getID()), groundThreat->getTemplate()->getName().str(), ours, theirs, sheltered ? " shelter" : "");
 	}
 	for (std::map<ObjectID, WorkerAway>::iterator it = m_workersAway.begin(); it != m_workersAway.end();)
 		if (!TheGameLogic->findObjectByID(it->first))
@@ -188,9 +189,100 @@ Bool AIPlayer::isDeadlyForWorkers(const Coord3D &pos) const
 	return theirs > ours;
 }
 
+// The nearest of our armed units and defenses that the worker reaches before the enemy, and that are stronger.
+Bool AIPlayer::findShelter(const Object *worker, const Object *threat, Coord3D *at) const
+{
+	const Coord3D &from = *worker->getPosition();
+	const Real threatValue = Real(threat->getTemplate()->calcCostToBuild(threat->getControllingPlayer()));
+	Real nearest = sqr(2000.0f);
+	for (const Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+	{
+		if (o->getControllingPlayer() != m_player || o->isEffectivelyDead() || o->isContained() || !o->isKindOf(KINDOF_CAN_ATTACK) ||
+		    o->isKindOf(KINDOF_AIRCRAFT) || o->isKindOf(KINDOF_PROJECTILE) || o->isKindOf(KINDOF_DOZER) || o->isKindOf(KINDOF_HARVESTER) ||
+		    o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) || maverickGroundReach(o) <= 0.0f)
+			continue;
+		const Coord3D &place = *o->getPosition();
+		const Real distance = wingDist(place, from);
+		// Beside it already, and still hunted: it does not help.
+		if (distance >= nearest || distance < sqr(250.0f) || wingDist(place, *threat->getPosition()) <= distance)
+			continue;
+		Real ours = 0.0f, theirs = 0.0f;
+		localGroundPower(m_player, place, 450.0f, &ours, &theirs);
+		if (ours < 1.5f * max(theirs, threatValue))
+			continue;
+		nearest = distance;
+		*at = place;
+	}
+	return nearest < sqr(2000.0f);
+}
+
 Bool AIPlayer::isFleeing(const Object *worker) const
 {
 	return TheGameLogic->followsAIRules(AI_RULES_SAFE_SUPPLIES) && m_workersAway.count(worker->getID()) > 0;
+}
+
+// Known enemies that can shoot at the straight way outside our base, where our fighters are weaker.
+Bool AIPlayer::findEnemyOnTheWay(const Coord3D &from, const Coord3D &to, Coord3D *at) const
+{
+	const Real dx = to.x - from.x, dy = to.y - from.y, length2 = dx * dx + dy * dy;
+	const Real home = sqr(max(m_baseRadius, 400.0f));
+	Real nearest = 2.0f;
+	for (const Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+	{
+		if (o->isEffectivelyDead() || o->isContained() || o->isKindOf(KINDOF_AIRCRAFT) || o->isKindOf(KINDOF_PROJECTILE) ||
+		    m_player->getRelationship(o->getTeam()) != ENEMIES || !maverickKnowsAbout(o, m_player->getPlayerIndex()))
+			continue;
+		const Coord3D &enemy = *o->getPosition();
+		const Real along = length2 > 0.0f ? clamp(0.0f, ((enemy.x - from.x) * dx + (enemy.y - from.y) * dy) / length2, 1.0f) : 0.0f;
+		Coord3D point = { from.x + along * dx, from.y + along * dy, 0.0f };
+		if (along >= nearest || wingDist(point, m_baseCenter) < home)
+			continue;
+		// Soldiers inside a building shoot too.
+		const Real reach = o->isKindOf(KINDOF_STRUCTURE) ? max(maverickGroundReach(o), maverickThreatReach(o, point)) : maverickGroundReach(o);
+		if (reach <= 0.0f || wingDist(enemy, point) > sqr(reach + 50.0f))
+			continue;
+		Real ours = 0.0f, theirs = 0.0f;
+		localGroundPower(m_player, point, 450.0f, &ours, &theirs);
+		theirs = max(theirs, Real(o->getTemplate()->calcCostToBuild(o->getControllingPlayer())));
+		if (ours > 0.0f && ours >= 1.5f * theirs)
+			continue;
+		if (!at)
+			return TRUE;
+		nearest = along;
+		*at = point;
+	}
+	return nearest <= 1.0f;
+}
+
+Bool AIPlayer::isBuildersWayBlocked(const Object *builder, const Coord3D &site, Coord3D *at) const
+{
+	return TheGameLogic->followsAIRules(AI_RULES_BUILDERS_NEED_SAFE_WAY) && isMaverickAI() && !TheGameLogic->isInSinglePlayerGame() &&
+	    m_baseCenterSet && wingDist(site, m_baseCenter) > sqr(expansionDistance()) &&
+	    wingDist(*builder->getPosition(), site) > sqr(200.0f) && findEnemyOnTheWay(*builder->getPosition(), site, at);
+}
+
+// Our army holds the place, or the enemy left it: we see that, or know of none there for five minutes.
+Bool AIPlayer::isLossOver(const AILostBuilders::Loss &loss) const
+{
+	Coord3D at = { loss.diedX, loss.diedY, 0.0f };
+	at.z = TheTerrainLogic->getGroundHeight(at.x, at.y);
+	// As watched on the way, or a building is ordered and cancelled in turns.
+	if (findEnemyOnTheWay(at, at))
+		return FALSE;
+	Bool over = armyHolds(at);
+	if (!over)
+	{
+		const Object *killer = TheGameLogic->findObjectByID(loss.killer);
+		const Bool stillThere = killer && !killer->isEffectivelyDead() && !killer->isKindOf(KINDOF_AIRCRAFT) &&
+		    m_player->getRelationship(killer->getTeam()) == ENEMIES && maverickKnowsAbout(killer, m_player->getPlayerIndex()) &&
+		    wingDist(*killer->getPosition(), at) < sqr(max(600.0f, maverickGroundReach(killer)));
+		over = !stillThere && (ThePartitionManager->getShroudStatusForPlayer(m_player->getPlayerIndex(), &at) == CELLSHROUD_CLEAR ||
+		    TheGameLogic->getFrame() >= loss.since + 300u * LOGICFRAMES_PER_SECOND) &&
+		    armedValueNear(at, 600.0f, FALSE) == 0;
+	}
+	if (over && TheGlobalData->m_aiTrace)
+		printf("GX_BUILDER_SAFE %u %d %.0f %.0f\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), loss.diedX, loss.diedY);
+	return over;
 }
 
 // Remembers where our builders were going when they died, see AILostBuilders.
@@ -205,11 +297,12 @@ void AIPlayer::watchBuilders()
 		if (trip.builder == INVALID_ID || (builder && !builder->isEffectivelyDead()))
 			continue;
 		const Coord3D &diedAt = TheGameLogic->followsAIRules(AI_RULES_REMEMBER_LOST_BUILDERS) ? trip.at : trip.site;
-		m_lostBuilders.add(trip.site.x, trip.site.y, diedAt.x, diedAt.y, now);
+		m_lostBuilders.add(trip.site.x, trip.site.y, diedAt.x, diedAt.y, now, TheGameLogic->followsAIRules(AI_RULES_BUILDERS_NEED_SAFE_WAY), trip.attacker);
 		if (TheGlobalData->m_aiTrace)
 			printf("GX_BUILDER_LOST %u %d %d %.0f %.0f at %.0f %.0f\n", now, m_player->getPlayerIndex(), int(trip.builder), trip.site.x, trip.site.y, trip.at.x, trip.at.y);
 		trip.builder = INVALID_ID;
 	}
+	m_lostBuilders.forgetWhere([this](const AILostBuilders::Loss &loss) { return isLossOver(loss); });
 	const Real base = sqr(expansionDistance());
 	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
 	{
@@ -226,13 +319,29 @@ void AIPlayer::watchBuilders()
 		if (!trip)
 			continue;
 		const Bool known = trip->builder == o->getID();
+		// The danger is where it had to flee, not where it flees to.
+		if (TheGameLogic->followsAIRules(AI_RULES_BUILDERS_NEED_SAFE_WAY) && isFleeing(o) && wingDist(*o->getPosition(), m_baseCenter) > base)
+		{
+			if (!known)
+				*trip = { o->getID(), *o->getPosition(), *o->getPosition() };
+			continue;
+		}
 		trip->at = *o->getPosition();
 		const Coord3D *goal = o->getAI()->isMoving() ? o->getAI()->getGoalPosition() : nullptr;
+		if (goal && o->getID() == m_expansionWalker && isBuildersWayBlocked(o, *goal))
+		{
+			m_expansionWalker = INVALID_ID;
+			trip->builder = INVALID_ID;
+			pullBack(o, m_baseCenter);
+			continue;
+		}
 		if (goal && wingDist(*goal, m_baseCenter) > base)
 		{
 			if (TheGlobalData->m_aiTrace && !(known && wingDist(trip->site, *goal) < 1.0f))
 				printf("GX_BUILDER_TRIP %u %d %d %.0f %.0f %s\n", now, m_player->getPlayerIndex(), int(o->getID()), goal->x, goal->y,
 				       isFleeing(o) ? "fleeing" : dozer && dozer->isAnyTaskPending() ? "building" : "walking");
+			if (!known)
+				trip->attacker = INVALID_ID;
 			trip->builder = o->getID();
 			trip->site = *goal;
 		}

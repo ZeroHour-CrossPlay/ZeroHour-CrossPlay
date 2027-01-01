@@ -22,6 +22,7 @@ add_subdirectory(Core)
 if(RTS_BUILD_ZEROHOUR)
     add_executable(z_googletest
         Core/GameEngine/Common/ReplayRecordsTest.cpp
+        Core/GameEngine/GameLogic/AIDoomedBuildingTest.cpp
         Core/GameEngine/GameLogic/AILostAttacksTest.cpp
         Core/GameEngine/GameLogic/AILostBuildersTest.cpp
         Core/GameEngine/GameLogic/AIMoneyModeTest.cpp

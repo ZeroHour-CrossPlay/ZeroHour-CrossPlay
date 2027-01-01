@@ -30,6 +30,7 @@
 
 #include "Common/GameMemory.h"
 #include "GameLogic/AILostAttacks.h"
+#include "GameLogic/AIDoomedBuilding.h"
 #include "GameLogic/AILostBuilders.h"
 #include "GameLogic/AIMoneyMode.h"
 #include "GameLogic/AIInfluenceMap.h"
@@ -874,21 +875,32 @@ protected:
 	void commandTeams(const MaverickAI::TacticsScan &scan);
 	void chooseTargets();
 public:
+	static void cancelConstruction(Object *building);	///< the Cancel button of an unfinished building
 	void onBuildingHit(Object *building, ObjectID attacker);	///< called by the building's body when it loses health
 protected:
 	void defendBuildings();
 	void protectWorkers();
-	struct BuilderTrip { ObjectID builder = INVALID_ID; Coord3D site = {}, at = {}; };
+	struct BuilderTrip { ObjectID builder = INVALID_ID; Coord3D site = {}, at = {}; ObjectID attacker = INVALID_ID; };
 	BuilderTrip m_builderTrips[8];	///< not saved: builders on their way out of the base
 	AILostBuilders m_lostBuilders;	///< not saved
 	void watchBuilders();
+	Bool isLossOver(const AILostBuilders::Loss &loss) const;	///< AI_RULES_BUILDERS_NEED_SAFE_WAY
+	Bool isBuildersWayBlocked(const Object *builder, const Coord3D &site, Coord3D *at = nullptr) const;	///< AI_RULES_BUILDERS_NEED_SAFE_WAY
+	Bool findShelter(const Object *worker, const Object *threat, Coord3D *at) const;	///< AI_RULES_BUILDERS_NEED_SAFE_WAY
+	Bool findEnemyOnTheWay(const Coord3D &from, const Coord3D &to, Coord3D *at = nullptr) const;	///< AI_RULES_BUILDERS_NEED_SAFE_WAY
+	Bool rushSellsCommandCenter() const;	///< AI_RULES_RUSH_SELLS_WHEN_NEAR
+	Bool getsNextBuilder(const Object *building) const;	///< when its builder dies
+	void giveUpDoomedBuildings();	///< AI_RULES_CANCEL_DOOMED_BUILDINGS
+	void sellBeforeCapture();	///< AI_RULES_SELL_BEFORE_CAPTURE
+	std::map<ObjectID, AIDoomedBuilding> m_shakyBuildings;	///< not saved: unfinished or under fire
+	UnsignedInt m_noForeignSitesBefore = 0;	///< not saved: a captured Dozer laid one building after the other into a poison cloud
 	void secureSupplies(const MaverickAI::TacticsScan &scan);
 	const Object *enemyAtSupplySite();
 	UnsignedInt m_supplyClearedAt = 0;	///< not saved: frame our last attack on such an enemy left
 	Real expansionDistance() const { return min(1.2f * m_baseRadius, 600.0f); }	///< farther from the base center the defenses of the base do not reach
 	Bool armyHolds(const Coord3D &site) const;	///< enough of our units there for a builder to work
 	Bool isSupplyGuard(ObjectID id) const;
-	struct SupplyGuard { Coord3D site = {}; ObjectID members[8] = {}; Int count = 0; UnsignedInt centerSince = 0; };
+	struct SupplyGuard { Coord3D site = {}; ObjectID building = INVALID_ID; ObjectID members[8] = {}; Int count = 0; UnsignedInt centerSince = 0; };
 	SupplyGuard m_supplyGuard;	///< not saved: units that clear and hold the next supply site (count 0: none)
 	UnsignedInt m_supplyGuardWait = 0;	///< not saved: no new one before this frame
 	UnsignedInt m_supplyUnsafeSince = 0;	///< not saved: since when the planned supply center cannot be built

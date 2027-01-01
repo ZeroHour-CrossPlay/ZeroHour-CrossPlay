@@ -235,6 +235,7 @@ set(GAMEENGINE_SRC
 #    Include/GameClient/WinInstanceData.h
     Include/GameLogic/AI.h
     Include/GameLogic/AIDock.h
+    Include/GameLogic/AIDoomedBuilding.h
     Include/GameLogic/AIGuard.h
     Include/GameLogic/AIGuardRetaliate.h
 #    Include/GameLogic/AIPathfind.h
@@ -871,6 +872,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/AIPlayerCombatTransports.cpp
     Source/GameLogic/AI/AIPlayerHeavyTanks.cpp
     Source/GameLogic/AI/AIPlayerMoneyMode.cpp
+    Source/GameLogic/AI/AIPlayerDoomedBuildings.cpp
     Source/GameLogic/AI/AIPlayerHitAndRun.cpp
     Source/GameLogic/AI/AIPlayerSafeRoutes.cpp
     Source/GameLogic/AI/AIPlayerTechnicalRaids.cpp

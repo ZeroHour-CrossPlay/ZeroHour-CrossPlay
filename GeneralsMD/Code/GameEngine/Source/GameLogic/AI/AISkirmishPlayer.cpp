@@ -274,7 +274,8 @@ void AISkirmishPlayer::processBaseBuilding()
 									continue;
 								}
 								myDozer->getAI()->aiResumeConstruction(bldg, CMD_FROM_AI);
-							}	else {
+							}	else if (!TheGameLogic->followsAIRules(AI_RULES_BUILDERS_NEED_SAFE_WAY) ||
+							    (!isFleeing(myDozer) && !isBuildersWayBlocked(myDozer, *bldg->getPosition()))) {
 								// make sure he is building.
 								myDozer->getAI()->aiResumeConstruction(bldg, CMD_FROM_AI);
 							}

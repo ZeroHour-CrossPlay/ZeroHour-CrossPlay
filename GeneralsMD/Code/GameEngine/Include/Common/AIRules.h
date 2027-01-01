@@ -603,5 +603,13 @@ enum AIRules
 	AI_RULES_NO_WORKERS_UNDER_FIRE,
 	// @bugfix TigerWare 01/01/2027 No builder goes to an unfinished building where the last one died, nor past the enemy that killed one on its way.
 	AI_RULES_REMEMBER_LOST_BUILDERS,
-	AI_RULES_CURRENT = AI_RULES_REMEMBER_LOST_BUILDERS
+	// @feature TigerWare 01/01/2027 The Rush AI sells its Command Center only with a near enemy, China only in a duel, and USA never.
+	AI_RULES_RUSH_SELLS_WHEN_NEAR,
+	// @feature TigerWare 01/01/2027 Where a builder died, no other goes before we see that the enemy left, or our army holds the place.
+	AI_RULES_BUILDERS_NEED_SAFE_WAY,
+	// @feature TigerWare 01/01/2027 Unfinished buildings that won't survive are cancelled for their full price, finished ones of USA and China sold.
+	AI_RULES_CANCEL_DOOMED_BUILDINGS,
+	// @feature TigerWare 01/01/2027 A building that an enemy is about to capture is sold.
+	AI_RULES_SELL_BEFORE_CAPTURE,
+	AI_RULES_CURRENT = AI_RULES_SELL_BEFORE_CAPTURE
 };

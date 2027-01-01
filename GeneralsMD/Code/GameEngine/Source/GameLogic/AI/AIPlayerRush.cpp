@@ -233,6 +233,21 @@ Bool AIPlayer::queueRushUnit(const char *unitSuffix)
 	return FALSE;
 }
 
+// As rushing players do online: most of them with bases up to 2100 apart, few farther away. Our USA plays worse without it.
+Bool AIPlayer::rushSellsCommandCenter() const
+{
+	Coord3D enemy;
+	if (m_player->getSide().startsWith("America") || !nearestEnemyStart(m_baseCenter, &enemy) || wingDist(enemy, m_baseCenter) > sqr(2100.0f))
+		return FALSE;
+	Int players = 0;
+	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+	{
+		const Player *p = ThePlayerList->getNthPlayer(i);
+		players += p && p->isPlayableSide() && p->isPlayerActive();
+	}
+	return players == 2 || m_player->getSide().startsWith("GLA");
+}
+
 // GeneralsX @feature Codex 16/12/2026 Convert the World Series opening observations into faction-specific priorities.
 void AIPlayer::doRushOpening()
 {
@@ -257,7 +272,8 @@ void AIPlayer::doRushOpening()
 		queueDozer();
 
 	// Without it, USA and China can't replace a lost builder: of 38 that lost one, 6 ever had lasting income.
-	const Bool keepsCommandCenter = TheGameLogic->followsAIRules(AI_RULES_RUSH_INCOME) && !gla;
+	const Bool keepsCommandCenter = TheGameLogic->followsAIRules(AI_RULES_RUSH_SELLS_WHEN_NEAR) ? !rushSellsCommandCenter() :
+	    TheGameLogic->followsAIRules(AI_RULES_RUSH_INCOME) && !gla;
 	if (!keepsCommandCenter && builders >= (gla ? 4 : 2) && supplies > 0 && now >= (gla ? 24u : 15u)*second && now <= 65u*second)
 	{
 		for (Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
