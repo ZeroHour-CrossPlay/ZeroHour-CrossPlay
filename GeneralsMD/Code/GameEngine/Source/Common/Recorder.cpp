@@ -738,8 +738,10 @@ void RecorderClass::startRecording(GameDifficulty diff, GameMode originalGameMod
 
 	/// @todo Need to write game options when there are some to be written.
 
+	// @tweak TigerWare 31/12/2026 Off until it has been tested again.
 	m_computerCommandsFrame = 0;
-	AIRecord::beginRecording();
+	if (getenv("GX_RECORD_COMPUTERS"))
+		AIRecord::beginRecording();
 }
 
 void RecorderClass::writeComputerCommands()

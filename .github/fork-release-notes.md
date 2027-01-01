@@ -4,9 +4,7 @@ Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/
 
 ## New in 1.6.28
 
-- Replays now contain what the computer players did. They keep playing back correctly when a later version changes the AI. The files get larger, up to about 600 KB for a long match with many computer players.
-- Replays also name the version they were recorded with.
-- For older replays, `GeneralsXZH.exe -headless -replay <file> -addComputerCommands` saves a copy that contains it too, if the replay still plays back correctly.
+- Replays name the version they were recorded with.
 - The Maverick AI varies more, and Maverick and Rush work with their team:
   - Against people, Maverick draws one of several armies that top players win with, for example Comanches, Marauders, Overlords or Nuke Cannons.
   - They answer the beacons of their teammates. Beside enemy defenses they attack with jets, a general's power and ground forces, beside an attacked base they help. They say what they do, and remove the beacon when it is done.
