@@ -205,7 +205,7 @@ void AIPlayer::watchBuilders()
 			printf("GX_BUILDER_LOST %u %d %d %.0f %.0f\n", now, m_player->getPlayerIndex(), int(trip.builder), trip.site.x, trip.site.y);
 		trip.builder = INVALID_ID;
 	}
-	const Real base = sqr(outpostDistance());
+	const Real base = sqr(expansionDistance());
 	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
 	{
 		if (o->getControllingPlayer() != m_player || !o->isKindOf(KINDOF_DOZER) || o->isEffectivelyDead() || !o->getAI())

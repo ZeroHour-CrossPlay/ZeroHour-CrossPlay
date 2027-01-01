@@ -28,7 +28,7 @@ class ReleaseCheckTest(unittest.TestCase):
 
     def test_names_what_the_enemies_of_a_person_did_not_save_for(self):
         lines = ["GX_DEFENSE_VS_AI 3600 5 0 1", "GX_BUILDING_DUE 9000 6 GLAPalace 700", "GX_INCOME_DUE 9900 3 GLABlackMarket 50 0 1",
-                 "GX_OUTPOST_DEFENSE 2774 5 Chem_GLATunnelNetwork 1907 2530"]
+                 "GX_EXPANSION_DEFENSE 2774 5 Chem_GLATunnelNetwork 1907 2530"]
         self.assertEqual(missing_savings(lines, ("5", "6")), ["income"])
         self.assertEqual(missing_savings(lines, ("3", "5", "6")), [])
         # Without the person the enemies are only computers.

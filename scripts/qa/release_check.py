@@ -90,7 +90,7 @@ def missing_savings(lines, players):
     lines = lines[:gone]
     lines = [line for line in lines if line.split()[2:3] and line.split()[2] in players]
     signs = {"defenses": r"GX_DEFENSE_VS_AI ", "the building behind their income": r"GX_BUILDING_DUE .*(StrategyCenter|Palace|PropagandaCenter) ",
-             "defenses at supplies outside the base": r"GX_OUTPOST_DEFENSE ",
+             "defenses at supplies outside the base": r"GX_EXPANSION_DEFENSE ",
              "income": r"GX_(INCOME_DUE|BUILDING_DUE .*(DropZone|BlackMarket|InternetCenter)) "}
     return [name for name, sign in signs.items() if not any(re.match(sign, line) for line in lines)]
 

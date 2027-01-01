@@ -463,7 +463,7 @@ Bool AIPlayer::keepsIncomeHold(const ThingTemplate *tmpl) const
 	const Bool oilHold = m_captureResearchHold > 0 && tmpl && !tmpl->isKindOf(KINDOF_FS_SUPPLY_CENTER);
 	return (m_winnersIncomeHold > 0 || m_claimHold > 0 || m_stolenPlantHold > 0 || m_tunnelHold > 0 || m_heavyTankHold > 0 || m_styleHold > 0 || oilHold) && tmpl && tmpl != m_winnersHeldBuilding && !tmpl->isKindOf(KINDOF_FS_SUPPLY_DROPZONE) && !tmpl->isKindOf(KINDOF_FS_BLACK_MARKET) &&
 	    !tmpl->isKindOf(KINDOF_FS_INTERNET_CENTER) && !tmpl->isKindOf(KINDOF_CASH_GENERATOR) && !tmpl->isKindOf(KINDOF_FS_POWER) &&
-	    !(tmpl->isKindOf(KINDOF_FS_BASE_DEFENSE) && (defenseBelowShare() || outpostDefenseOrdered()));
+	    !(tmpl->isKindOf(KINDOF_FS_BASE_DEFENSE) && (defenseBelowShare() || expansionDefenseOrdered()));
 }
 
 // TRUE unless training this would spend the money kept for income; workers and Hackers are income themselves.
@@ -495,11 +495,11 @@ Bool AIPlayer::trainsBesideIncomeHold(const ThingTemplate *unit) const
 	}
 	if (m_captureResearchHold > 0 && isOilCapturerType(unit) && oilCapturersMissing() > 0)
 		return TRUE;
-	// Against computers a defense we planned below the winners' share is bought before more units.
+	// A defense we planned below the winners' share is bought before more units.
 	// It waits a minute at most, should the site never let it be built.
 	Int planned = 0;
 	if ((m_defenseToppedUpAt && TheGameLogic->getFrame() < m_defenseToppedUpAt + 60u * LOGICFRAMES_PER_SECOND && defenseBelowShare()) ||
-	    outpostDefenseOrdered())
+	    expansionDefenseOrdered())
 		defenseWorth(&planned);
 	if (m_winnersIncomeHold <= 0 && m_claimHold <= 0 && m_stolenPlantHold <= 0 && m_tunnelHold <= 0 && m_captureResearchHold <= 0 && m_heavyTankHold <= 0 && m_styleHold <= 0 && planned <= 0)
 		return TRUE;
@@ -597,14 +597,14 @@ Bool AIPlayer::humveesHold() const
 	return humvees >= 3;
 }
 
-Bool AIPlayer::outpostDefenseOrdered() const
+Bool AIPlayer::expansionDefenseOrdered() const
 {
-	return m_outpostDefenseAt && TheGameLogic->getFrame() < m_outpostDefenseAt + 60u * LOGICFRAMES_PER_SECOND;
+	return m_expansionDefenseAt && TheGameLogic->getFrame() < m_expansionDefenseAt + 60u * LOGICFRAMES_PER_SECOND;
 }
 
-Bool AIPlayer::isNextOutpostDefense(const BuildListInfo &planned) const
+Bool AIPlayer::isNextExpansionDefense(const BuildListInfo &planned) const
 {
-	return outpostDefenseOrdered() && wingDist(*planned.getLocation(), m_outpostDefenseSite) <= sqr(50.0f);
+	return expansionDefenseOrdered() && wingDist(*planned.getLocation(), m_expansionDefenseSite) <= sqr(50.0f);
 }
 
 // Without lasting income an AI is broke by minute 12 and loses anyway: under pressure, too, it saves for the first three

@@ -85,7 +85,7 @@ const Object *AIPlayer::enemyAtSupplySite()
 	if (!m_supplyUnsafeSince || now < m_supplyUnsafeSince + 5u * LOGICFRAMES_PER_SECOND ||
 	    (m_supplyClearedAt && now < m_supplyClearedAt + 90u * LOGICFRAMES_PER_SECOND))
 		return nullptr;
-	const BuildListInfo *plan = plannedOutside(m_player, m_baseCenter, outpostDistance());
+	const BuildListInfo *plan = plannedOutside(m_player, m_baseCenter, expansionDistance());
 	const Int worth = plan ? armedValueNear(*plan->getLocation(), SITE_RANGE, FALSE) : 0;
 	if (worth <= 0 || armedValueNear(m_baseCenter, 2.5f * m_baseRadius, TRUE) < 2 * worth || isCloserToEnemy(plan->getLocation()))
 		return nullptr;
@@ -105,7 +105,7 @@ void AIPlayer::secureSupplies(const TacticsScan &scan)
 		return;
 	const UnsignedInt now = scan.now;
 	const UnsignedInt second = LOGICFRAMES_PER_SECOND;
-	const Real homeRadius = outpostDistance();
+	const Real homeRadius = expansionDistance();
 	if ((now / (second / 2)) % 4 == 0)
 		defendExpansions();
 

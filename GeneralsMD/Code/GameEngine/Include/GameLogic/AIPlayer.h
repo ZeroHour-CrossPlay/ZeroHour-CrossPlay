@@ -810,10 +810,10 @@ protected:
 	Int defenseWorth(Int *planned = nullptr) const;	///< price of our base defenses standing
 	Bool hasLastingIncome() const;
 	void defendExpansions();
-	UnsignedInt m_outpostDefenseAt = 0;	///< not saved: since when a defense beside a supply center outside the base goes first
-	Coord3D m_outpostDefenseSite = {};	///< not saved
-	Bool outpostDefenseOrdered() const;	///< less than a minute ago
-	Bool isNextOutpostDefense(const BuildListInfo &planned) const;
+	UnsignedInt m_expansionDefenseAt = 0;	///< not saved: since when a defense beside a supply center outside the base goes first
+	Coord3D m_expansionDefenseSite = {};	///< not saved
+	Bool expansionDefenseOrdered() const;	///< less than a minute ago
+	Bool isNextExpansionDefense(const BuildListInfo &planned) const;
 	Bool humveesHold() const;	///< USA with three Humvees
 	Bool incomeComesFirst() const;	///< too few sources of lasting income, or the supplies run low
 	Bool defenseBelowShare() const;	///< our defenses are worth less than the share of our spending wanted against AIs
@@ -876,7 +876,7 @@ protected:
 	void secureSupplies(const MaverickAI::TacticsScan &scan);
 	const Object *enemyAtSupplySite();
 	UnsignedInt m_supplyClearedAt = 0;	///< not saved: frame our last attack on such an enemy left
-	Real outpostDistance() const { return min(1.2f * m_baseRadius, 600.0f); }	///< farther from the base center the defenses of the base do not reach
+	Real expansionDistance() const { return min(1.2f * m_baseRadius, 600.0f); }	///< farther from the base center the defenses of the base do not reach
 	Bool armyHolds(const Coord3D &site) const;	///< enough of our units there for a builder to work
 	Bool isSupplyGuard(ObjectID id) const;
 	struct SupplyGuard { Coord3D site = {}; ObjectID members[8] = {}; Int count = 0; UnsignedInt centerSince = 0; };

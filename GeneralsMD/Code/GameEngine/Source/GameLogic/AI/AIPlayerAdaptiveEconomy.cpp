@@ -220,7 +220,7 @@ void AIPlayer::defendExpansions()
 			// GeneralsX @bugfix ClaudeCode 20/12/2026 Janis: inside the main base the defenses at its entrance cover the
 			// supply; a gun beside each Supply Center there is money not spent at the entrance.
 			if( !defendEntry && TheGameLogic->followsAIRules( AI_RULES_FIELD_FIXES ) &&
-			    sqr( sup->getPosition()->x - m_baseCenter.x ) + sqr( sup->getPosition()->y - m_baseCenter.y ) < sqr( atOnce ? outpostDistance() : m_baseRadius * 1.5f ) )
+			    sqr( sup->getPosition()->x - m_baseCenter.x ) + sqr( sup->getPosition()->y - m_baseCenter.y ) < sqr( atOnce ? expansionDistance() : m_baseRadius * 1.5f ) )
 				continue;
 
 			Bool hasDefense = FALSE;
@@ -268,11 +268,11 @@ void AIPlayer::defendExpansions()
 		}
 
 		// It goes first for a minute, and again after three if it still does not stand.
-		if (awaited && (wingDist(*awaited->getLocation(), m_outpostDefenseSite) > sqr(50.0f) ||
-		    TheGameLogic->getFrame() > m_outpostDefenseAt + 180u * LOGICFRAMES_PER_SECOND))
+		if (awaited && (wingDist(*awaited->getLocation(), m_expansionDefenseSite) > sqr(50.0f) ||
+		    TheGameLogic->getFrame() > m_expansionDefenseAt + 180u * LOGICFRAMES_PER_SECOND))
 		{
-			m_outpostDefenseAt = TheGameLogic->getFrame();
-			m_outpostDefenseSite = *awaited->getLocation();
+			m_expansionDefenseAt = TheGameLogic->getFrame();
+			m_expansionDefenseSite = *awaited->getLocation();
 		}
 
 		if( unprotectedSupply != nullptr )
@@ -375,11 +375,11 @@ void AIPlayer::defendExpansions()
 					m_player->addToPriorityBuildList( defTmpl->getName(), &buildPos, angle );
 					if (atOnce)
 					{
-						m_outpostDefenseAt = TheGameLogic->getFrame();
-						m_outpostDefenseSite = buildPos;
+						m_expansionDefenseAt = TheGameLogic->getFrame();
+						m_expansionDefenseSite = buildPos;
 					}
 					if (atOnce && TheGlobalData->m_aiTrace)
-						printf("GX_OUTPOST_DEFENSE %u %d %s %.0f %.0f\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), defTmpl->getName().str(), buildPos.x, buildPos.y);
+						printf("GX_EXPANSION_DEFENSE %u %d %s %.0f %.0f\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), defTmpl->getName().str(), buildPos.x, buildPos.y);
 				}
 			}
 		}
