@@ -216,9 +216,10 @@ void AIPlayer::secureSupplies(const TacticsScan &scan)
 	const Int room = Int(ARRAY_SIZE(guard.members)) - alive;
 	for (Object *unit = TheGameLogic->getFirstObject(); unit && room > 0; unit = unit->getNextObject())
 	{
+		// A Humvee waiting for its crew does not follow our orders.
 		if (unit->getControllingPlayer() != m_player || unit->isEffectivelyDead() || unit->isContained() || unit->isKindOf(KINDOF_STRUCTURE) ||
 		    unit->isKindOf(KINDOF_AIRCRAFT) || unit->isKindOf(KINDOF_DOZER) || unit->isKindOf(KINDOF_HARVESTER) || unit->isKindOf(KINDOF_DRONE) ||
-		    !unit->isKindOf(KINDOF_CAN_ATTACK) || !unit->getAI() || !unit->getAI()->isIdle() || maverickIsBound(unit) ||
+		    !unit->isKindOf(KINDOF_CAN_ATTACK) || !unit->getAI() || !unit->getAI()->isIdle() || unit->getAI()->isSteered() || maverickIsBound(unit) ||
 		    maverickInTeamArray(unit->getTeam(), scan.assemblingTeams, scan.numAssembling) || maverickIsPureAASupport(unit) ||
 		    maverickIsLongRangeSiege(unit) || maverickGroundReach(unit) <= 0.0f || healthShare(unit) < 0.7f)
 			continue;

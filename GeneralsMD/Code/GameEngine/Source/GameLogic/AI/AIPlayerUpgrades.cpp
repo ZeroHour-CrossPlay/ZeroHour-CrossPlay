@@ -593,7 +593,7 @@ Bool AIPlayer::humveesHold() const
 		return FALSE;
 	Int humvees = 0;
 	for (const Object *o = TheGameLogic->getFirstObject(); o && humvees < 3; o = o->getNextObject())
-		humvees += o->getControllingPlayer() == m_player && !o->isEffectivelyDead() && strstr(o->getTemplate()->getName().str(), "VehicleHumvee");
+		humvees += o->getControllingPlayer() == m_player && !o->isEffectivelyDead() && isHumvee(o->getTemplate());
 	return humvees >= 3;
 }
 
