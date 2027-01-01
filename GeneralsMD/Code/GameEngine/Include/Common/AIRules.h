@@ -595,5 +595,13 @@ enum AIRules
 	AI_RULES_SAFE_SUPPLIES,
 	// @feature TigerWare 31/12/2026 The AI switches between its army and lasting income, and does both once it is rich enough; heavy tanks wait for an army.
 	AI_RULES_ARMY_OR_INCOME,
-	AI_RULES_CURRENT = AI_RULES_ARMY_OR_INCOME
+	// @bugfix TigerWare 01/01/2027 A building saved for goes up once it is paid, its power plant first. One given up gets another try.
+	AI_RULES_PAID_BUILDING_FIRST,
+	// @feature TigerWare 01/01/2027 The Rush AI keeps its Command Center, to replace lost builders, and turns to lasting income once its rush is over.
+	AI_RULES_RUSH_INCOME,
+	// @bugfix TigerWare 01/01/2027 No new workers at a supply center that others fled from, until those may go back.
+	AI_RULES_NO_WORKERS_UNDER_FIRE,
+	// @bugfix TigerWare 01/01/2027 No builder goes to an unfinished building where the last one died, nor past the enemy that killed one on its way.
+	AI_RULES_REMEMBER_LOST_BUILDERS,
+	AI_RULES_CURRENT = AI_RULES_REMEMBER_LOST_BUILDERS
 };

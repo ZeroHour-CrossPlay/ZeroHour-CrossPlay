@@ -549,11 +549,22 @@ const ThingTemplate *AIPlayer::winnersBuildingDue()
 	return first;
 }
 
+// When the Command Center is destroyed, the Rush AI rebuilds it before it runs out of builders.
+Bool AIPlayer::needsCommandCenterForBuilders() const
+{
+	return TheGameLogic->followsAIRules(AI_RULES_RUSH_INCOME) && isRushAI() && !m_player->getSide().startsWith("GLA") &&
+	    TheGameLogic->getFrame() >= 150u * LOGICFRAMES_PER_SECOND &&
+	    m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_COMMANDCENTER), KINDOFMASK_NONE) == 0 &&
+	    m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_DOZER), KINDOFMASK_NONE) < 2;
+}
+
 // The Rush AI's tech building, while none stands and a builder can put it down.
 const ThingTemplate *AIPlayer::rushTechBuildingDue()
 {
-	if (!TheGameLogic->followsAIRules(AI_RULES_RUSH_TECH_BUILDING) || !isRushAI() || TheGameLogic->isInSinglePlayerGame() ||
-	    TheGameLogic->getFrame() < 240u * LOGICFRAMES_PER_SECOND)
+	if (!TheGameLogic->followsAIRules(AI_RULES_RUSH_TECH_BUILDING) || !isRushAI() || TheGameLogic->isInSinglePlayerGame())
+		return nullptr;
+	const Bool needsCenter = needsCommandCenterForBuilders();
+	if (TheGameLogic->getFrame() < 240u * LOGICFRAMES_PER_SECOND && !needsCenter)
 		return nullptr;
 	const AsciiString &side = m_player->getSide();
 	// See AI_RULES_RUSH_STRATEGY_CENTER.
@@ -566,9 +577,9 @@ const ThingTemplate *AIPlayer::rushTechBuildingDue()
 				++humvees;
 		since = humvees >= 3 && m_claimHold <= 0 ? 240 : 330;
 	}
-	if (TheGameLogic->getFrame() < since * LOGICFRAMES_PER_SECOND)
+	if (TheGameLogic->getFrame() < since * LOGICFRAMES_PER_SECOND && !rushIsOver() && !needsCenter)
 		return nullptr;
-	const char *suffix = side.startsWith("America") ? "StrategyCenter" : side.startsWith("China") ? "PropagandaCenter" :
+	const char *suffix = needsCenter ? "CommandCenter" : side.startsWith("America") ? "StrategyCenter" : side.startsWith("China") ? "PropagandaCenter" :
 	    side.startsWith("GLA") ? "Palace" : nullptr;
 	if (!suffix)
 		return nullptr;

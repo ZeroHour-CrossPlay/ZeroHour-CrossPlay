@@ -205,6 +205,11 @@ void AISkirmishPlayer::processBaseBuilding()
 		    !TheGameLogic->isInSinglePlayerGame() && walker && !walker->isEffectivelyDead() &&
 		    TheGameLogic->getFrame() < m_expansionWalkSince + 90u * LOGICFRAMES_PER_SECOND;
 		Bool pickedWalkTarget = false;
+		// A Supply Center out of reach kept the builders from a building that was paid for until it was given up.
+		const ThingTemplate *paidPlan = TheGameLogic->followsAIRules(AI_RULES_PAID_BUILDING_FIRST) && m_winnersHeldBuilding &&
+		    m_player->getMoney()->countMoney() >= UnsignedInt(m_winnersHeldBuilding->calcCostToBuild(m_player)) ? m_winnersHeldBuilding : nullptr;
+		const ThingTemplate *orderedPowerPlan = nullptr;
+		BuildListInfo *orderedPowerInfo = nullptr;
 		for( BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext() )
 		{
 			AsciiString name = info->getTemplateName();
@@ -260,6 +265,9 @@ void AISkirmishPlayer::processBaseBuilding()
 
 							if (myDozer==nullptr) {
 								DEBUG_LOG(("AI's Dozer got killed (or captured).  Find another dozer."));
+								// Janis: the next one went straight to where the last had died.
+								if (TheGameLogic->followsAIRules(AI_RULES_REMEMBER_LOST_BUILDERS) && isMaverickAI() && !isLocationSafe(bldg->getPosition(), curPlan))
+									continue;
 								queueDozer();
  								myDozer = findDozer(bldg->getPosition());
 								if (myDozer==nullptr || myDozer->getAI()==nullptr) {
@@ -325,7 +333,12 @@ void AISkirmishPlayer::processBaseBuilding()
 				const Bool walkTarget = walkFirst && curPlan->isKindOf(KINDOF_CASH_GENERATOR) &&
 				    (!isPriority || bldgPlan->isKindOf(KINDOF_CASH_GENERATOR)) &&
 				    sqr(info->getLocation()->x - m_expansionWalkTo.x) + sqr(info->getLocation()->y - m_expansionWalkTo.y) <= sqr(150.0f);
-				if (!pickedWalkTarget && (!isPriority || isUrgentSupplyCenter || walkTarget || isNextExpansionDefense(*info))) {
+				if (!orderedPowerPlan && curPlan->isKindOf(KINDOF_FS_POWER) && !curPlan->isKindOf(KINDOF_CASH_GENERATOR)) {
+					orderedPowerPlan = curPlan;
+					orderedPowerInfo = info;
+				}
+				const Bool isPaid = paidPlan && curPlan == paidPlan;
+				if (isPaid || (!(paidPlan && bldgPlan == paidPlan) && !pickedWalkTarget && (!isPriority || isUrgentSupplyCenter || walkTarget || isNextExpansionDefense(*info)))) {
 					bldgPlan = curPlan;
 					bldgInfo = info;
 					isPriority = true;
@@ -378,6 +391,12 @@ void AISkirmishPlayer::processBaseBuilding()
 			{
 				if (!pendingProduction && !powerPlan)
 					queueRushStructure(KINDOF_FS_POWER, powerCount + 1);
+				// The ordered plant stands behind the building that needs it, where neither was ever built.
+				if (!powerPlan && TheGameLogic->followsAIRules(AI_RULES_PAID_BUILDING_FIRST))
+				{
+					powerPlan = orderedPowerPlan;
+					powerInfo = orderedPowerInfo;
+				}
 				// Allow a producer now; do not start additional consumers until their power is accounted for.
 				bldgPlan = powerPlan;
 				bldgInfo = powerInfo;
@@ -396,6 +415,10 @@ void AISkirmishPlayer::processBaseBuilding()
 		if (TheGlobalData->m_aiTrace && hasPlannedSupplyCenter() && TheGameLogic->getFrame() % (15 * LOGICFRAMES_PER_SECOND) == 0)
 			printf("GX_BUILD_PICK %u %d %s %d %s\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), bldgPlan ? bldgPlan->getName().str() : "-",
 			       int(isPriority), powerPlan ? powerPlan->getName().str() : "-");
+		// What goes before a building that is paid for.
+		if (TheGlobalData->m_aiTrace && paidPlan && bldgPlan != paidPlan && TheGameLogic->getFrame() % (5 * LOGICFRAMES_PER_SECOND) == 0)
+			printf("GX_PAID_WAITS %u %d %s %s %d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), paidPlan->getName().str(),
+			       bldgPlan ? bldgPlan->getName().str() : "-", int(powerPlan != nullptr));
 		// What takes the builders' turn in the opening.
 		if (TheGlobalData->m_aiTrace && TheGameLogic->getFrame() < 180u * LOGICFRAMES_PER_SECOND && m_player->getMoney()->countMoney() >= 2000)
 			printf("GX_TURN %u %d %s %d %u\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), bldgPlan ? bldgPlan->getName().str() : "-",

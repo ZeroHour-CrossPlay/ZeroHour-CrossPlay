@@ -256,7 +256,9 @@ void AIPlayer::doRushOpening()
 	if (builders < (gla ? 4 : 2) && !late)
 		queueDozer();
 
-	if (builders >= (gla ? 4 : 2) && supplies > 0 && now >= (gla ? 24u : 15u)*second && now <= 65u*second)
+	// Without it, USA and China can't replace a lost builder: of 38 that lost one, 6 ever had lasting income.
+	const Bool keepsCommandCenter = TheGameLogic->followsAIRules(AI_RULES_RUSH_INCOME) && !gla;
+	if (!keepsCommandCenter && builders >= (gla ? 4 : 2) && supplies > 0 && now >= (gla ? 24u : 15u)*second && now <= 65u*second)
 	{
 		for (Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
 		{
@@ -272,6 +274,8 @@ void AIPlayer::doRushOpening()
 					info->setNumRebuilds(0);
 			}
 			TheBuildAssistant->sellObject(obj);
+			if (TheGlobalData->m_aiTrace)
+				printf("GX_RUSH_SELLS %u %d %s\n", now, m_player->getPlayerIndex(), obj->getTemplate()->getName().str());
 			break;
 		}
 	}

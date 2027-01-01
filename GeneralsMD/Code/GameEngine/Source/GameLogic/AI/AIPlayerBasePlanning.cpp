@@ -648,6 +648,9 @@ Bool AIPlayer::investInSecondaryIncome(Int *hold)
 		(armyCoversKnownEnemies() || (keepsDefenseShare() && TheGameLogic->getFrame() >= 120u * LOGICFRAMES_PER_SECOND &&
 		                              !defenseBelowShare()) || incomeComesFirst());
 	m_winnersIncomeHold = 0;
+	// An Infantry General without its Propaganda Center had no income for the rest of a match.
+	if (TheGameLogic->followsAIRules(AI_RULES_PAID_BUILDING_FIRST) && TheGameLogic->getFrame() > m_winnersGivenUpAt + 180u * LOGICFRAMES_PER_SECOND)
+		m_winnersGivenUp.clear();
 	// The Rush AI saves for its tech building even when its army is behind.
 	const Bool rushTech = TheGameLogic->followsAIRules(AI_RULES_RUSH_TECH_BUILDING) && isRushAI();
 	m_winnersHeldBuilding = TheGameLogic->followsAIRules(AI_RULES_INCOME_LIKE_WINNERS) && m_baseCenterSet &&
@@ -669,6 +672,7 @@ Bool AIPlayer::investInSecondaryIncome(Int *hold)
 	else if (m_winnersHeldBuilding && TheGameLogic->getFrame() > m_winnersHeldSince + 120u * LOGICFRAMES_PER_SECOND)
 	{
 		m_winnersGivenUp.push_back(m_winnersHeldBuilding);
+		m_winnersGivenUpAt = TheGameLogic->getFrame();
 		if (TheGlobalData->m_aiTrace)
 			printf("GX_BUILDING_GIVEN_UP %u %d %s\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), m_winnersHeldBuilding->getName().str());
 		m_winnersHeldBuilding = winnersBuildingDue();

@@ -958,9 +958,6 @@ void AIPlayer::processBaseBuilding()
 							Object* myDozer = TheGameLogic->findObjectByID(builder);
 							if (myDozer==nullptr) {
 								DEBUG_LOG(("AI's Dozer got killed.  Find another dozer."));
-								// @bugfix TigerWare 31/12/2026 Janis: the next one went straight to where the last had died.
-								if (TheGameLogic->followsAIRules(AI_RULES_SAFE_SUPPLIES) && isMaverickAI() && !isLocationSafe(bldg->getPosition(), bldgPlan))
-									continue;
  								myDozer = findDozer(bldg->getPosition());
 								if (myDozer==nullptr || myDozer->getAI()==nullptr) {
 									continue;
@@ -1241,7 +1238,8 @@ Bool AIPlayer::isLocationSafe(const Coord3D *pos, const ThingTemplate *tthing )
 	if (tthing == nullptr) return 0;
 	if (TheGameLogic->isNoRushBase(m_player, *pos))
 		return TRUE;
-	if (m_lostBuilders.isNear(pos->x, pos->y, TheGameLogic->getFrame()) && !armyHolds(*pos))
+	if (m_lostBuilders.isNear(pos->x, pos->y, TheGameLogic->getFrame()) &&
+	    (m_lostBuilders.onTheWayTo(pos->x, pos->y, TheGameLogic->getFrame()) || !armyHolds(*pos)))
 		return FALSE;
 
 	// See if we have enemies.

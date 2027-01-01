@@ -792,6 +792,7 @@ protected:
 	void saveForHeavyTank();
 	Bool heavyTankCanWait() const;
 	void chooseMoneyMode();
+	Bool rushIsOver() const;	///< AI_RULES_RUSH_INCOME
 	Int ownArmyValue() const;
 	Int lastingIncomeSources() const;
 	AIMoneyMode m_moneyMode;	///< see AI_RULES_ARMY_OR_INCOME
@@ -808,6 +809,7 @@ protected:
 	const ThingTemplate *m_winnersHeldLast = nullptr;	///< the building last saved for, and since when (not saved)
 	UnsignedInt m_winnersHeldSince = 0;
 	std::vector<const ThingTemplate *> m_winnersGivenUp;	///< buildings saved for two minutes that never went up
+	UnsignedInt m_winnersGivenUpAt = 0;	///< frame of the last one
 	Bool armyCoversKnownEnemies();
 	std::vector<ObjectID> m_seenEnemyUnits;	///< enemy armed units seen so far, sorted (not saved)
 	Bool facesOnlyComputers() const;	///< every enemy still playing is a computer
@@ -858,6 +860,7 @@ protected:
 	void hijackWith(Object *thief, Bool walking);	///< one Hijacker's hunt (doHijack)
 	Int exposedHijackTargets();	///< AI_RULES_STEALTH_HIJACKERS
 	Bool keepsAmbushForKell() const;	///< AI_RULES_DOZER_AMBUSH
+	Bool needsCommandCenterForBuilders() const;	///< AI_RULES_RUSH_INCOME
 	const ThingTemplate *rushTechBuildingDue();	///< AI_RULES_RUSH_TECH_BUILDING
 	Bool baseQuietToSave() const;
 	Int m_claimDueLevel = 0;	///< not saved: supply centers wanted when the hold began
@@ -875,7 +878,7 @@ public:
 protected:
 	void defendBuildings();
 	void protectWorkers();
-	struct BuilderTrip { ObjectID builder = INVALID_ID; Coord3D site = {}; };
+	struct BuilderTrip { ObjectID builder = INVALID_ID; Coord3D site = {}, at = {}; };
 	BuilderTrip m_builderTrips[8];	///< not saved: builders on their way out of the base
 	AILostBuilders m_lostBuilders;	///< not saved
 	void watchBuilders();

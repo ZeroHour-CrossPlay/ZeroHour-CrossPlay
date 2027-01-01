@@ -179,6 +179,10 @@ Bool AIPlayer::isDeadlyForWorkers(const Coord3D &pos) const
 {
 	if (!TheGameLogic->followsAIRules(AI_RULES_SAFE_SUPPLIES) || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame())
 		return FALSE;
+	if (TheGameLogic->followsAIRules(AI_RULES_NO_WORKERS_UNDER_FIRE))
+		for (const std::pair<const ObjectID, WorkerAway> &away : m_workersAway)
+			if (wingDist(away.second.spot, pos) < sqr(600.0f))
+				return TRUE;
 	Real ours = 0.0f, theirs = 0.0f;
 	localGroundPower(m_player, pos, 600.0f, &ours, &theirs);
 	return theirs > ours;
@@ -200,9 +204,10 @@ void AIPlayer::watchBuilders()
 		const Object *builder = trip.builder != INVALID_ID ? TheGameLogic->findObjectByID(trip.builder) : nullptr;
 		if (trip.builder == INVALID_ID || (builder && !builder->isEffectivelyDead()))
 			continue;
-		m_lostBuilders.add(trip.site.x, trip.site.y, now);
+		const Coord3D &diedAt = TheGameLogic->followsAIRules(AI_RULES_REMEMBER_LOST_BUILDERS) ? trip.at : trip.site;
+		m_lostBuilders.add(trip.site.x, trip.site.y, diedAt.x, diedAt.y, now);
 		if (TheGlobalData->m_aiTrace)
-			printf("GX_BUILDER_LOST %u %d %d %.0f %.0f\n", now, m_player->getPlayerIndex(), int(trip.builder), trip.site.x, trip.site.y);
+			printf("GX_BUILDER_LOST %u %d %d %.0f %.0f at %.0f %.0f\n", now, m_player->getPlayerIndex(), int(trip.builder), trip.site.x, trip.site.y, trip.at.x, trip.at.y);
 		trip.builder = INVALID_ID;
 	}
 	const Real base = sqr(expansionDistance());
@@ -221,9 +226,13 @@ void AIPlayer::watchBuilders()
 		if (!trip)
 			continue;
 		const Bool known = trip->builder == o->getID();
+		trip->at = *o->getPosition();
 		const Coord3D *goal = o->getAI()->isMoving() ? o->getAI()->getGoalPosition() : nullptr;
 		if (goal && wingDist(*goal, m_baseCenter) > base)
 		{
+			if (TheGlobalData->m_aiTrace && !(known && wingDist(trip->site, *goal) < 1.0f))
+				printf("GX_BUILDER_TRIP %u %d %d %.0f %.0f %s\n", now, m_player->getPlayerIndex(), int(o->getID()), goal->x, goal->y,
+				       isFleeing(o) ? "fleeing" : dozer && dozer->isAnyTaskPending() ? "building" : "walking");
 			trip->builder = o->getID();
 			trip->site = *goal;
 		}

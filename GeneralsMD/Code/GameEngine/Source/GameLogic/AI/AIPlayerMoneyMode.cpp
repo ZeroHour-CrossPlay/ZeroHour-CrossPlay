@@ -26,6 +26,13 @@
 
 using namespace MaverickAI;
 
+// From minute 6.75, when the Rush AI saves for its tech building, or from minute 4 when the rush has failed.
+Bool AIPlayer::rushIsOver() const
+{
+	const UnsignedInt second = TheGameLogic->getFrame() / LOGICFRAMES_PER_SECOND;
+	return TheGameLogic->followsAIRules(AI_RULES_RUSH_INCOME) && isRushAI() && (second >= 405 || (second >= 240 && rushIsStalled(m_player)));
+}
+
 Int AIPlayer::ownArmyValue() const
 {
 	Int value = 0;
