@@ -8,6 +8,8 @@ bases     Both players get their base, even if one selected a start spot that th
 repeat    The same match of six computers, played twice, goes the same way, and the Rush AIs keep their Command Center.
 person    Against a person the computers save for defenses, also outside the base, the building behind their income, and that income.
 workers   While Humvees shoot the workers at a supply stash, the computer trains and sends no more of them there.
+site      When tanks shoot at a building under construction, the computer cancels it for its full price.
+capture   When a soldier captures a building, the computer sells it before he is done.
 save      Two players on a LAN save their match. The host continues it with a guest who doesn't have the save,
           and both PCs compute the same.
 commands  A LAN match with a computer player plays back from what that player did, and so does an old match after adding
@@ -196,6 +198,12 @@ class Check:
                 return f"too many workers went to a supply stash under fire, see workers-{seed}.txt"
         return None
 
+    def site(self):
+        return None if self.focused("site", "--require-success", scenario="site", frames=7300) else "a building under fire was not cancelled, see site.txt"
+
+    def capture(self):
+        return None if self.focused("capture", "--require-success", scenario="capture", frames=4400) else "a building was captured instead of sold, see capture.txt"
+
     def lan_match(self, name, map_name, frames, guest_folder, *options, extra_env=None):
         # Addresses that never leave this PC.
         addresses = ("127.0.0.1", "127.0.0.2")
@@ -280,7 +288,7 @@ class Check:
         return f"{len(worse)} of {len(names)} differ from the recording" if worse else None
 
 
-CHECKS = {"no-rush": Check.no_rush, "bases": Check.bases, "repeat": Check.repeat, "person": Check.person, "workers": Check.workers, "save": Check.save,
+CHECKS = {"no-rush": Check.no_rush, "bases": Check.bases, "repeat": Check.repeat, "person": Check.person, "workers": Check.workers, "site": Check.site, "capture": Check.capture, "save": Check.save,
           "commands": Check.commands, "recorded": Check.recorded, "replays": Check.replays}
 
 

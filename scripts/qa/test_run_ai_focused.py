@@ -1,5 +1,5 @@
 import unittest
-from run_ai_focused import parse_buster, parse_bus, parse_demo, parse_hijack, parse_workers, summary_hijack, summary_buster
+from run_ai_focused import parse_buster, parse_bus, parse_capture, parse_demo, parse_hijack, parse_site, parse_workers, summary_hijack, summary_buster
 
 
 class FocusedScenarioTests(unittest.TestCase):
@@ -79,6 +79,22 @@ class FocusedScenarioTests(unittest.TestCase):
         self.assertFalse(case["success"])
         self.assertEqual(case["outcome"], "captured-then-destroyed")
         self.assertIn("Actual ownership changes: 1/1", summary_hijack([case]))
+
+    def test_a_building_shot_while_unfinished_has_to_give_its_price_back(self):
+        site = "GX_QA_SITE 3000 2 400 1500 GLASupplyStash"
+        end = "GX_QA_END 3200 2 0 0"
+        cancels = "GX_CANCELS 3150 2 {} 1500 500 40 0 2700 0 0 GLASupplyStash"
+        self.assertTrue(parse_site([site, cancels.format(400), end])["objective_success"])
+        self.assertFalse(parse_site([site, cancels.format(401), end])["objective_success"])
+        self.assertFalse(parse_site([site, end])["objective_success"])
+
+    def test_a_building_has_to_be_sold_before_it_is_captured(self):
+        setup = "GX_QA_CAPTURE 3000 2 400 1500 GLASupplyStash"
+        sells, captured = "GX_SELLS_CAPTURED 3400 2 400 1500 7.9 GLASupplyStash", "GX_CAPTURE 3500 3 2 400 851 2766 GLASupplyStash"
+        end = "GX_QA_END 4350 2 0 0"
+        self.assertTrue(parse_capture([setup, sells, end])["objective_success"])
+        self.assertFalse(parse_capture([setup, sells, captured, end])["objective_success"])
+        self.assertFalse(parse_capture([setup, captured, end])["objective_success"])
 
     def test_counts_workers_sent_into_the_fire_after_the_first_ones(self):
         lines = ["GX_DEATH 4400 2 9 8 3 GLAInfantryWorker", "GX_QA_WORKERS 4500 2 6",
