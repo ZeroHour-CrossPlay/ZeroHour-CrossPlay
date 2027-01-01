@@ -5,8 +5,9 @@ python scripts/qa/release_check.py --exe <GeneralsXZH.exe> --asset-path <ZH> --o
 
 no-rush   A computer hijacker takes vehicles inside an enemy base, but not while No Rush protects the base.
 bases     Both players get their base, even if one selected a start spot that the map doesn't have.
-repeat    The same match of six computers, played twice, goes the same way.
+repeat    The same match of six computers, played twice, goes the same way, and the Rush AIs keep their Command Center.
 person    Against a person the computers save for defenses, also outside the base, the building behind their income, and that income.
+workers   While Humvees shoot the workers at a supply stash, the computer trains and sends no more of them there.
 save      Two players on a LAN save their match. The host continues it with a guest who doesn't have the save,
           and both PCs compute the same.
 commands  A LAN match with a computer player plays back from what that player did, and so does an old match after adding
@@ -133,10 +134,9 @@ class Check:
         data.mkdir(parents=True, exist_ok=True)
         return {**os.environ, "GX_USER_DATA_DIR": str(data)}
 
-    def focused(self, name, *options):
-        frames = 88 + 1800 * 4 + 10
+    def focused(self, name, *options, scenario="hijack-base", frames=88 + 1800 * 4 + 10):
         with (self.out / f"{name}.txt").open("w", encoding="utf8") as output:
-            return subprocess.run([sys.executable, str(HERE / "run_ai_focused.py"), "hijack-base", "--exe", str(self.exe),
+            return subprocess.run([sys.executable, str(HERE / "run_ai_focused.py"), scenario, "--exe", str(self.exe),
                                    "--asset-path", str(self.assets), "--out", str(self.out / name),
                                    "--rules", str(current_rules()), "--frames", str(frames), *options],
                                   stdout=output, stderr=subprocess.STDOUT, env=self.env("user"), check=False).returncode == 0
@@ -176,7 +176,11 @@ class Check:
                 return problem
             matches.append(lines)
         refused = next((line for line in matches[0] if line.startswith("GX_REFUSED ")), None)
-        return f"a computer orders a missile or drone: {refused}" if refused else first_difference(*matches)
+        if refused:
+            return f"a computer orders a missile or drone: {refused}"
+        # The Rush AIs of this match are USA and China.
+        sold = next((line for line in matches[0] if line.startswith("GX_RUSH_SELLS ")), None)
+        return f"a Rush AI can't replace lost builders: {sold}" if sold else first_difference(*matches)
 
     def person(self):
         data = with_person(synthetic((HERE / "bench/hostile-dawn-3v3.rep").read_bytes(), current_rules(), 21600))
@@ -184,6 +188,13 @@ class Check:
         # The person's enemies: the allies face only computers.
         missing = missing_savings(lines, ("5", "6", "7"))
         return problem or (f"no computer saved for {' or '.join(missing)}" if missing else None)
+
+    def workers(self):
+        # Before the fix 11 and 14.
+        for seed in (11, 23):
+            if not self.focused(f"workers-{seed}", "--seed", str(seed), "--max-workers-lost", "6", scenario="workers", frames=7300):
+                return f"too many workers went to a supply stash under fire, see workers-{seed}.txt"
+        return None
 
     def lan_match(self, name, map_name, frames, guest_folder, *options, extra_env=None):
         # Addresses that never leave this PC.
@@ -269,7 +280,7 @@ class Check:
         return f"{len(worse)} of {len(names)} differ from the recording" if worse else None
 
 
-CHECKS = {"no-rush": Check.no_rush, "bases": Check.bases, "repeat": Check.repeat, "person": Check.person, "save": Check.save,
+CHECKS = {"no-rush": Check.no_rush, "bases": Check.bases, "repeat": Check.repeat, "person": Check.person, "workers": Check.workers, "save": Check.save,
           "commands": Check.commands, "recorded": Check.recorded, "replays": Check.replays}
 
 

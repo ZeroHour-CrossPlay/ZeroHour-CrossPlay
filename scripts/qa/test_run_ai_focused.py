@@ -1,5 +1,5 @@
 import unittest
-from run_ai_focused import parse_buster, parse_bus, parse_demo, parse_hijack, summary_hijack, summary_buster
+from run_ai_focused import parse_buster, parse_bus, parse_demo, parse_hijack, parse_workers, summary_hijack, summary_buster
 
 
 class FocusedScenarioTests(unittest.TestCase):
@@ -79,6 +79,14 @@ class FocusedScenarioTests(unittest.TestCase):
         self.assertFalse(case["success"])
         self.assertEqual(case["outcome"], "captured-then-destroyed")
         self.assertIn("Actual ownership changes: 1/1", summary_hijack([case]))
+
+    def test_counts_workers_sent_into_the_fire_after_the_first_ones(self):
+        lines = ["GX_DEATH 4400 2 9 8 3 GLAInfantryWorker", "GX_QA_WORKERS 4500 2 6",
+                 "GX_DEATH 4700 2 10 8 3 Slth_GLAInfantryWorker", "GX_DEATH 5400 2 11 8 3 Slth_GLAInfantryWorker",
+                 "GX_DEATH 5400 2 12 8 3 Slth_GLAInfantryRebel", "GX_DEATH 5400 3 13 8 2 GLAInfantryWorker",
+                 "GX_QA_END 7200 2 0 1", "GX_DEATH 7250 2 14 8 3 Slth_GLAInfantryWorker"]
+        data = parse_workers(lines)
+        self.assertEqual((data["lost_at"], data["lost_later"], data["complete"]), ([7, 30], 1, True))
 
     def test_hijacker_actual_capture_and_cancellation_are_distinct(self):
         rows = [

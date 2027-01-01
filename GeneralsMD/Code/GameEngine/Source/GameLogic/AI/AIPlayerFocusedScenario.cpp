@@ -57,6 +57,58 @@ void clear(FocusedState &s)
 			}
 	s.objects.clear();
 }
+
+// Two Humvees shoot the workers at a supply stash one by one for 90 seconds; a lost Humvee is replaced.
+void huntWorkers(FocusedState &s, Player *gla, Player *enemy)
+{
+	const UnsignedInt now = TheGameLogic->getFrame(), from = 150 * LOGICFRAMES_PER_SECOND, second = LOGICFRAMES_PER_SECOND;
+	if (now < from || now > from + 90 * second || now % (second / 2))
+		return;
+	const auto isWorker = [gla](const Object *o) {
+		return o->getControllingPlayer() == gla && !o->isEffectivelyDead() && !o->isContained() && o->isKindOf(KINDOF_HARVESTER);
+	};
+	if (s.objects.empty())
+	{
+		Object *stash = nullptr;
+		for (Object *o = TheGameLogic->getFirstObject(); o && !stash; o = o->getNextObject())
+			if (o->getControllingPlayer() == gla && o->isKindOf(KINDOF_FS_SUPPLY_CENTER) && wingFinished(o))
+				stash = o;
+		if (!stash) { printf("GX_QA_ERROR %u no-supply-stash\n", now); return; }
+		s.center = *stash->getPosition();
+		Int count = 0;
+		for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+			count += isWorker(o) && wingDist(*o->getPosition(), s.center) < sqr(450.0f);
+		printf("GX_QA_WORKERS %u %d %d\n", now, gla->getPlayerIndex(), count);
+		s.jets[0] = stash->getID();
+		maverickStartPositionLoc(gla->getMpStartIndex(), &s.home);
+	}
+	s.objects.erase(std::remove_if(s.objects.begin(), s.objects.end(), [](ObjectID id) { return !get(id) || get(id)->isEffectivelyDead(); }), s.objects.end());
+	// They come from the side away from the base.
+	while (s.objects.size() < 2)
+	{
+		Coord3D at = maverickComputeOffsetToward(s.center, s.home, -450.0f);
+		at.y += s.objects.size() * 60.0f;
+		if (!spawn(s, enemy, "AmericaVehicleHumvee", ground(at)))
+			return;
+	}
+	for (ObjectID id : s.objects)
+	{
+		Object *humvee = get(id), *nearest = nullptr;
+		const Object *victim = humvee->getAI()->getCurrentVictim();
+		if (victim && isWorker(victim))
+			continue;
+		for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+			if (isWorker(o) && wingDist(*o->getPosition(), s.center) < sqr(450.0f) &&
+			    (!nearest || wingDist(*o->getPosition(), *humvee->getPosition()) < wingDist(*nearest->getPosition(), *humvee->getPosition())))
+				nearest = o;
+		if (nearest)
+			humvee->getAI()->aiAttackObject(nearest, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
+		else if (victim)
+			humvee->getAI()->aiIdle(CMD_FROM_AI);	// not the stash
+	}
+	if (now == from + 90 * second)
+		printf("GX_QA_END %u %d 0 %d\n", now, gla->getPlayerIndex(), int(get(s.jets[0]) && !get(s.jets[0])->isEffectivelyDead()));
+}
 }
 
 Bool AIPlayer::runFocusedScenario()
@@ -74,10 +126,11 @@ Bool AIPlayer::runFocusedScenario()
 	const Bool salvage = strcmp(mode, "demo-salvage") == 0;
 	const Bool demo = strcmp(mode, "demo") == 0 || salvage;
 	const Bool oil = strcmp(mode, "oil") == 0;
+	const Bool workers = strcmp(mode, "workers") == 0;
 	const Bool hijackDetector = strcmp(mode, "hijack-detector") == 0;
 	const Bool hijackInBase = strcmp(mode, "hijack-base") == 0;
 	const Bool hijack = strcmp(mode, "hijack") == 0 || hijackDetector || hijackInBase;
-	if (!buster && !bus && !demo && !oil && !hijack) return FALSE;
+	if (!buster && !bus && !demo && !oil && !hijack && !workers) return FALSE;
 	if (!m_player->getSide().startsWith(buster ? "America" : oil ? "China" : "GLA")) return TRUE;
 	Player *enemy = nullptr;
 	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
@@ -89,6 +142,12 @@ Bool AIPlayer::runFocusedScenario()
 	if (!enemy) return TRUE;
 	static FocusedState s;
 	const UnsignedInt now = TheGameLogic->getFrame();
+	// The computer with the workers plays on as usual.
+	if (workers)
+	{
+		huntWorkers(s, m_player, enemy);
+		return FALSE;
+	}
 	if (now < 90) return TRUE;
 	if (!s.start)
 	{

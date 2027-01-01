@@ -211,6 +211,23 @@ def parse_oil(lines):
 HIJACK_MOTIONS = ("stationary", "towards", "crossing", "away", "construction")
 
 
+def parse_workers(lines):
+    """Workers a GLA computer loses while two Humvees shoot them at its supply stash for 90 seconds."""
+    setup, lost, complete = None, [], False
+    for line in lines:
+        p = line.split()
+        if not p:
+            continue
+        if p[0] == "GX_QA_WORKERS":
+            setup = dict(zip(("frame", "player", "workers"), map(int, p[1:])))
+        elif p[0] == "GX_QA_END":
+            complete = True
+        elif setup and not complete and p[0] == "GX_DEATH" and int(p[2]) == setup["player"] and p[-1].endswith("InfantryWorker"):
+            lost.append(round((int(p[1]) - setup["frame"]) / 30))
+    # The first ones can't outrun a Humvee. Later ones were sent or trained there under fire.
+    return dict(setup=setup, lost_at=lost, lost_later=sum(second > 20 for second in lost), complete=complete)
+
+
 def parse_hijack(lines):
     cases, actors = [], {}
     for line in lines:
@@ -336,7 +353,7 @@ def summary_hijack(cases):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("scenario", choices=["buster", "buster-split", "buster-confirm", "buster-adaptive", "buster-preferred-stage", "bus", "demo", "demo-salvage", "oil", "hijack", "hijack-base", "hijack-detector"])
+    p.add_argument("scenario", choices=["buster", "buster-split", "buster-confirm", "buster-adaptive", "buster-preferred-stage", "bus", "demo", "demo-salvage", "oil", "hijack", "hijack-base", "hijack-detector", "workers"])
     p.add_argument("--exe", required=True, type=Path)
     p.add_argument("--asset-path", required=True, type=Path)
     p.add_argument("--out", required=True, type=Path)
@@ -348,8 +365,11 @@ def main():
     p.add_argument("--require-success", action="store_true", help="For demo fixtures, fail unless actual source-linked objectives succeed")
     p.add_argument("--min-capture-rate", type=float, help="Fail hijack matrix if actual capture fraction is below this value (0..1)")
     p.add_argument("--max-captures", type=int, help="Fail the hijack scenarios if more vehicles are captured")
+    p.add_argument("--max-workers-lost", type=int, help="Fail the workers scenario if more are lost after the first 20 seconds")
     p.add_argument("--no-rush", type=int, choices=(5, 10, 15, 20), help="Protect the bases for the first minutes")
     args = p.parse_args()
+    if args.max_workers_lost is not None and args.scenario != "workers":
+        p.error("--max-workers-lost requires the workers scenario")
     if args.max_captures is not None and not args.scenario.startswith("hijack"):
         p.error("--max-captures requires a hijack scenario")
     if args.min_capture_rate is not None and (not args.scenario.startswith("hijack") or not 0 <= args.min_capture_rate <= 1):
@@ -358,7 +378,7 @@ def main():
     if out.exists() and any(out.iterdir()):
         p.error("Use an empty output directory")
     out.mkdir(parents=True, exist_ok=True)
-    frames = args.frames or (81100 if args.scenario.startswith("buster") else 5400 if args.scenario.startswith("demo") else 2000 if args.scenario == "oil" else 22050 if args.scenario == "hijack-detector" else 72090 if args.scenario.startswith("hijack") else 3600)
+    frames = args.frames or (81100 if args.scenario.startswith("buster") else 5400 if args.scenario.startswith("demo") else 2000 if args.scenario == "oil" else 7300 if args.scenario == "workers" else 22050 if args.scenario == "hijack-detector" else 72090 if args.scenario.startswith("hijack") else 3600)
     replay = out / "scenario.rep"
     data = synthetic(args.fixture.read_bytes(), args.rules, frames, seed=args.seed if args.seed is not None else (31415928 if args.scenario.startswith("demo") else None))
     replay.write_bytes(with_no_rush(data, args.no_rush) if args.no_rush else data)
@@ -386,6 +406,8 @@ def main():
                 case["defense"]["power"] = power.get(case["trial"], [])
     elif args.scenario == "oil":
         data = parse_oil(lines)
+    elif args.scenario == "workers":
+        data = parse_workers(lines)
     elif args.scenario.startswith("demo"):
         data = parse_demo(lines)
     else:
@@ -399,6 +421,8 @@ def main():
     elif args.scenario.startswith("buster"):
         expected = min(90, max(0, (frames - 88) // 900))
         scenario_complete = bool(data) and sum(c["complete"] for c in data) >= expected
+    elif args.scenario == "workers":
+        scenario_complete = data["complete"] and bool(data["setup"]["workers"])
     elif args.scenario.startswith("demo") or args.scenario == "oil":
         scenario_complete = bool(data.get("setup") and data.get("last_state"))
     else:
@@ -411,11 +435,13 @@ def main():
     print(report)
     print(f"Completed={complete}, last={last}, wall={manifest['seconds']}s")
     (out/"summary.md").write_text(report+"\n", encoding="utf8")
-    capture_gate_failed = (args.min_capture_rate is not None and
-                           (not completed or sum(c["success"] for c in completed) / len(completed) < args.min_capture_rate))
+    gate_failed = (args.min_capture_rate is not None and
+                   (not completed or sum(c["success"] for c in completed) / len(completed) < args.min_capture_rate))
     if args.max_captures is not None and sum(c["actual_capture"] for c in data) > args.max_captures:
-        capture_gate_failed = True
-    return int(not complete or not scenario_complete or bool(manifest["errors"]) or capture_gate_failed or
+        gate_failed = True
+    if args.max_workers_lost is not None and data["lost_later"] > args.max_workers_lost:
+        gate_failed = True
+    return int(not complete or not scenario_complete or bool(manifest["errors"]) or gate_failed or
                (args.require_success and (args.scenario.startswith("demo") or args.scenario == "oil") and not data["objective_success"]))
 
 
