@@ -671,7 +671,7 @@ void AIPlayer::crewTransports()
 		const Int affordable = Int(m_player->getMoney()->countMoney()) / max(1, cheapest->calcCostToBuild(m_player));
 		count = min(affordable, (sniperMissing ? 1 : min(missingRockets, 3 * max(1, barracks))) - queued);
 	}
-	if (cheapest && count > 0 && queueMaverickDefaultTeamUnit(cheapest, FALSE, count))
+	if (cheapest && count > 0 && queueMaverickDefaultTeamUnit(cheapest, !waitForCrew, count))
 	{
 		if (!waitForCrew || !trainee || m_crewTraineeType != cheapest)
 			m_crewTraineeFloor = floor;
