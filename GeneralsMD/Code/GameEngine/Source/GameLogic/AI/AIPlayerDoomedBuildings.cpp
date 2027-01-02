@@ -28,10 +28,8 @@
 
 using namespace MaverickAI;
 
-namespace
-{
 // Captured civilian and tech buildings have no Sell button.
-Bool canBeSold(const Object *building)
+Bool MaverickAI::canBeSold(const Object *building)
 {
 	if (building->isKindOf(KINDOF_COMMANDCENTER) && TheGameLogic->getNoRushMinutes())
 		return FALSE;
@@ -43,7 +41,6 @@ Bool canBeSold(const Object *building)
 		if (const CommandButton *button = set->getCommandButton(b); button && button->getCommandType() == GUI_COMMAND_SELL)
 			return TRUE;
 	return FALSE;
-}
 }
 
 void AIPlayer::cancelConstruction(Object *building)

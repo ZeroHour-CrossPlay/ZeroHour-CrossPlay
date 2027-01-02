@@ -594,6 +594,13 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 	if (dozer==nullptr) {
 		return nullptr;
 	}
+	const Bool retriesRefused = TheGameLogic->followsAIRules(AI_RULES_BLOCKED_BUILDING_WAITS) && isMaverickAI() && !TheGameLogic->isInSinglePlayerGame();
+	if (retriesRefused)
+	{
+		bldgPlan = findAbleBuilder(bldgPlan, *info->getLocation(), &dozer);
+		if (!bldgPlan)
+			return nullptr;
+	}
 	// Check available funds.
 	Money *money = m_player->getMoney();
 	if (money->countMoney()<bldgPlan->calcCostToBuild(m_player)) {
@@ -658,7 +665,7 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 		sqr( pos.x - m_baseCenter.x ) + sqr( pos.y - m_baseCenter.y ) <= sqr( m_baseRadius );
 
 	// validate the the position to build at is valid
-	if( (stayOnBaseLevel && !isOnBaseLevel( &pos )) || TheBuildAssistant->isLocationLegalToBuild( &pos, bldgPlan, angle,
+	if( (stayOnBaseLevel && !isOnBaseLevel( &pos )) || (retriesRefused && wasRefused( pos )) || TheBuildAssistant->isLocationLegalToBuild( &pos, bldgPlan, angle,
 																								 BuildAssistant::CLEAR_PATH |
 																								 BuildAssistant::TERRAIN_RESTRICTIONS |
 																								 BuildAssistant::NO_OBJECT_OVERLAP,
@@ -677,7 +684,7 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 			}
 			Coord3D newPos = pos;
 			const auto isLegal = [&]( const Coord3D &where ) -> Bool {
-				return (!stayOnBaseLevel || isOnBaseLevel( &where )) &&
+				return (!stayOnBaseLevel || isOnBaseLevel( &where )) && !(retriesRefused && wasRefused( where )) &&
 					TheBuildAssistant->isLocationLegalToBuild( &where, bldgPlan, angle,
 						BuildAssistant::CLEAR_PATH | BuildAssistant::TERRAIN_RESTRICTIONS | BuildAssistant::NO_OBJECT_OVERLAP,
 						dozer, m_player ) == LBC_OK;
@@ -843,8 +850,16 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 																						&pos,
 																						angle,
 																						m_player );
-
-
+	if (bldg && retriesRefused && dozer->getID() == m_expansionWalker)
+		m_expansionWalker = INVALID_ID;
+	// What can't be moved aside there stays: another spot next time.
+	if (!bldg && retriesRefused)
+	{
+		m_refusedBuilding.spot = pos;
+		if (TheGlobalData->m_aiTrace)
+			printf("GX_BUILD_REFUSED %u %d %d %s %.0f %.0f possible=%d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), int(dozer->getID()), bldgPlan->getName().str(),
+			       pos.x, pos.y, int(TheBuildAssistant->isPossibleToMakeUnit(dozer, bldgPlan)));
+	}
 
 #if defined(RTS_DEBUG)
 	if (TheGlobalData->m_debugAI == AI_DEBUG_PATHS)
@@ -1253,6 +1268,9 @@ Bool AIPlayer::isLocationSafe(const Coord3D *pos, const ThingTemplate *tthing )
 	// A builder that died outside doesn't keep us from building inside.
 	if (m_lostBuilders.find(pos->x, pos->y, TheGameLogic->getFrame(), !isInside) &&
 	    (needsSafeWay || m_lostBuilders.onTheWayTo(pos->x, pos->y, TheGameLogic->getFrame()) || !armyHolds(*pos)))
+		return FALSE;
+
+	if (m_lostBuildings.isNear(pos->x, pos->y, TheGameLogic->getFrame()))
 		return FALSE;
 
 	// See if we have enemies.

@@ -262,7 +262,7 @@ Bool AIPlayer::isBuildersWayBlocked(const Object *builder, const Coord3D &site, 
 }
 
 // Our army holds the place, or the enemy left it: we see that, or know of none there for five minutes.
-Bool AIPlayer::isLossOver(const AILostBuilders::Loss &loss) const
+Bool AIPlayer::isLossOver(const AILostBuilders::Loss &loss, UnsignedInt forgetSeconds) const
 {
 	Coord3D at = { loss.diedX, loss.diedY, 0.0f };
 	at.z = TheTerrainLogic->getGroundHeight(at.x, at.y);
@@ -277,7 +277,7 @@ Bool AIPlayer::isLossOver(const AILostBuilders::Loss &loss) const
 		    m_player->getRelationship(killer->getTeam()) == ENEMIES && maverickKnowsAbout(killer, m_player->getPlayerIndex()) &&
 		    wingDist(*killer->getPosition(), at) < sqr(max(600.0f, maverickGroundReach(killer)));
 		over = !stillThere && (ThePartitionManager->getShroudStatusForPlayer(m_player->getPlayerIndex(), &at) == CELLSHROUD_CLEAR ||
-		    TheGameLogic->getFrame() >= loss.since + 300u * LOGICFRAMES_PER_SECOND) &&
+		    TheGameLogic->getFrame() >= loss.since + forgetSeconds * LOGICFRAMES_PER_SECOND) &&
 		    armedValueNear(at, 600.0f, FALSE) == 0;
 	}
 	if (over && TheGlobalData->m_aiTrace)

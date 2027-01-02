@@ -249,14 +249,17 @@ Real costOf(const Object *o)
 UnsignedInt AIPlayer::onlineBuildingsDue(UnsignedInt late, UnsignedInt early) const
 {
 	if (!TheGameLogic->followsAIRules(AI_RULES_ONLINE_BUILD_ORDER) || !isMaverickAI() || isRushAI() ||
-	    m_wingRole == WingPocket || TheGameLogic->isInSinglePlayerGame() || TheGameLogic->isNoRushEconomyPhase())
+	    (m_wingRole == WingPocket && !TheGameLogic->followsAIRules(AI_RULES_MIDDLE_PLAYER_INCOME)) || TheGameLogic->isInSinglePlayerGame() ||
+	    TheGameLogic->isNoRushEconomyPhase())
 		return 0;
 	DueBuilding schedule[8];
 	const Int count = onlineSchedule(m_player->getSide(), schedule);
 	const UnsignedInt now = TheGameLogic->getFrame();
 	UnsignedInt due = 0;
 	for (Int i = 0; i < count; ++i)
-		if (now + early >= UnsignedInt(schedule[i].tenths) * 6u * LOGICFRAMES_PER_SECOND + late)
+		// The one in the middle lives on its jets.
+		if (now + early >= UnsignedInt(schedule[i].tenths) * 6u * LOGICFRAMES_PER_SECOND + late &&
+		    (m_wingRole != WingPocket || (!endsWith(schedule[i].suffix, "WarFactory") && !endsWith(schedule[i].suffix, "FireBase"))))
 			due |= 1u << i;
 	for (Object *o = TheGameLogic->getFirstObject(); o && due; o = o->getNextObject())
 	{
@@ -275,6 +278,8 @@ UnsignedInt AIPlayer::onlineBuildingsDue(UnsignedInt late, UnsignedInt early) co
 // of ours can put down now, so its price is kept back; null if none, or under older rules.
 const ThingTemplate *AIPlayer::winnersBuildingDue()
 {
+	if (m_mostNeeded)
+		return m_mostNeeded;
 	// The opening (Barracks, supplies, the War Factory) is left as it is.
 	if (!TheGameLogic->followsAIRules(AI_RULES_INCOME_LIKE_WINNERS) || TheGameLogic->getFrame() < 120u * LOGICFRAMES_PER_SECOND)
 		return nullptr;
@@ -392,7 +397,8 @@ void AIPlayer::layOutOnlineBuildings(UnsignedInt cash)
 	// GeneralsX @feature ClaudeCode 24/12/2026 With money kept back for a scheduled building, its price is enough: the
 	// AI held $1-2k for a $1000 Fire Base for 16 minutes, never the $2500 this asked for.
 	const UnsignedInt enough = m_winnersHeldBuilding ? min(2500u, UnsignedInt(m_winnersHeldBuilding->calcCostToBuild(m_player))) : 2500u;
-	if ((!late && !m_winnersHeldBuilding) || cash < enough || now < m_onlineLayoutFrame + minute)
+	if ((!late && !m_winnersHeldBuilding) || cash < enough || (m_mostNeeded && m_winnersHeldBuilding == m_mostNeeded) ||
+	    now < m_onlineLayoutFrame + minute)
 		return;
 	// The one saved for goes down as soon as its price is in hand: with $8k in the bank a GLA AI still had no Palace
 	// a minute after it was due, as the build list did not bring it.
@@ -406,7 +412,7 @@ void AIPlayer::layOutOnlineBuildings(UnsignedInt cash)
 				if (info->isPriorityBuild() && info->getObjectID() == INVALID_ID && info->isBuildable() &&
 				    info->getTemplateName() == m_winnersHeldBuilding->getName())
 				{
-					info->setNumRebuilds(0);
+					cancelPlan(info);
 					++givenUp;
 				}
 			buildSpecificBuildingNearPosition(m_winnersHeldBuilding->getName(), &m_baseCenter);
@@ -439,7 +445,7 @@ void AIPlayer::layOutOnlineBuildings(UnsignedInt cash)
 				if (info->isPriorityBuild() && info->getObjectID() == INVALID_ID && info->isBuildable() &&
 				    endsWith(info->getTemplateName(), schedule[i].suffix))
 				{
-					info->setNumRebuilds(0);
+					cancelPlan(info);
 					++givenUp;
 				}
 			buildSpecificBuildingNearPosition(structure->getName(), &m_baseCenter);

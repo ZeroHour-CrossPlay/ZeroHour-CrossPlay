@@ -925,9 +925,40 @@ protected:
 	void protectWorkers();
 	struct BuilderTrip { ObjectID builder = INVALID_ID; Coord3D site = {}, at = {}; ObjectID attacker = INVALID_ID; };
 	BuilderTrip m_builderTrips[8];	///< not saved: builders on their way out of the base
+	void watchBuildings();
+	Bool canTakeSupplies(const Coord3D &at, const ThingTemplate *center);
+	Bool isBuilderWalkingTo(const Coord3D &at) const;
+	const ThingTemplate *mostNeededBuilding(const class CommandSet *menu);
+	void buildMostNeeded();
+	Real homeRange() const;
+	Bool isBaseLost() const;
+	Bool findNewHome(Coord3D *home) const;
+	void moveLostBase();
+	void sellEmptySupplyCenters();
+	Bool findsNoSupplies(const ThingTemplate *plan, const Coord3D &at) const;
+	Bool canHqWait() const;
+	Bool waitsForWalker(const Coord3D &at) const;
+	Int countBuilders() const;
+	Bool wasRefused(const Coord3D &at) const;
+	const ThingTemplate *findAbleBuilder(const ThingTemplate *plan, const Coord3D &at, Object **builder) const;
+	void cancelPlan(BuildListInfo *info) const;
+	void giveTurnAway(const ThingTemplate *plan, BuildListInfo *info);
+	struct WatchedBuilding { Coord3D at = {}; Int cost = 0; ObjectID attacker = INVALID_ID; Bool sold = FALSE; KindOfType factory = KINDOF_INVALID; };
+	std::map<ObjectID, WatchedBuilding> m_watchedBuildings;	///< not saved
+	struct BuildingLoss { Coord3D at; Int cost; UnsignedInt when; };
+	std::vector<BuildingLoss> m_buildingLosses;	///< not saved: of the last five minutes
+	AILostBuilders m_lostBuildings;	///< not saved: where the enemy that destroyed a building may still be
+	struct AirRaid { Coord3D at = {}; UnsignedInt when = 0; };
+	AirRaid m_airRaid;	///< not saved: the last building that aircraft destroyed
+	const ThingTemplate *m_mostNeeded = nullptr;	///< not saved: what goes before the money kept for income
+	UnsignedInt m_mostNeededOrdered = 0;	///< not saved
+	Bool m_baseMoved = FALSE;	///< not saved
+	Bool m_hadWarFactory = FALSE, m_hadBarracks = FALSE;	///< not saved: one of ours is gone
+	struct RefusedBuilding { Coord3D at = {}; UnsignedInt since = 0; UnsignedInt last = 0; Coord3D spot = {}; };
+	RefusedBuilding m_refusedBuilding;	///< not saved: a planned building that couldn't be placed
 	AILostBuilders m_lostBuilders;	///< not saved
 	void watchBuilders();
-	Bool isLossOver(const AILostBuilders::Loss &loss) const;	///< AI_RULES_BUILDERS_NEED_SAFE_WAY
+	Bool isLossOver(const AILostBuilders::Loss &loss, UnsignedInt forgetSeconds = 300u) const;	///< AI_RULES_BUILDERS_NEED_SAFE_WAY
 	Bool isBuildersWayBlocked(const Object *builder, const Coord3D &site, Coord3D *at = nullptr) const;	///< AI_RULES_BUILDERS_NEED_SAFE_WAY
 	Bool findShelter(const Object *worker, const Object *threat, Coord3D *at) const;	///< AI_RULES_BUILDERS_NEED_SAFE_WAY
 	Bool findEnemyOnTheWay(const Coord3D &from, const Coord3D &to, Coord3D *at = nullptr) const;	///< AI_RULES_BUILDERS_NEED_SAFE_WAY

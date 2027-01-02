@@ -451,7 +451,7 @@ void AIPlayer::doAdaptiveEconomy()
 		for (BuildListInfo *info = m_player->getBuildList(); (needed || settled) && info && !planned; info = info->getNext())
 			planned = info->getTemplateName() == hq->getName() && info->getObjectID() == INVALID_ID && info->isBuildable() &&
 			    info->isPriorityBuild();
-		if ((needed || settled) && !planned)
+		if ((needed || settled) && !planned && !canHqWait())
 		{
 			const UnsignedInt cost = hq->calcCostToBuild(m_player);
 			const Bool placed = cashOnHand >= cost && TheBuildAssistant->canMakeUnit(builder, hq) == CANMAKE_OK;
@@ -732,7 +732,7 @@ void AIPlayer::doAdaptiveEconomy()
 			}
 
 			const UnsignedInt cash = m_player->getMoney()->countMoney();
-			const Bool needRebuildCC = (ccCount == 0);
+			const Bool needRebuildCC = (ccCount == 0) && !canHqWait();
 			const Bool wantSecondCC = (ccCount == 1 && cash >= 6000 && myCombatGround >= 6);
 			if( needRebuildCC && cash < (UnsignedInt)ccTmpl->calcCostToBuild( m_player ) + 500 )
 				savingForCC = TRUE;

@@ -22,6 +22,8 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include <algorithm>
+#include <set>
 #include "MaverickAI.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
@@ -311,4 +313,68 @@ Bool AIPlayer::supplyCenterSpot(const Object *pile, const ThingTemplate *center,
 	}
 	TheTerrainVisual->removeAllBibs();	// isLocationLegalToBuild adds bib feedback
 	return found;
+}
+
+namespace
+{
+std::vector<Coord3D> fullSupplyPiles()
+{
+	static const NameKeyType warehouseKey = NAMEKEY("SupplyWarehouseDockUpdate");
+	std::vector<Coord3D> piles;
+	for (Object *pile = TheGameLogic->getFirstObject(); pile; pile = pile->getNextObject())
+		if (pile->isKindOf(KINDOF_SUPPLY_SOURCE) && !pile->isEffectivelyDead())
+			if (const SupplyWarehouseDockUpdate *dock = (const SupplyWarehouseDockUpdate *)pile->findUpdateModule(warehouseKey); dock && dock->getBoxesStored() > 0)
+				piles.push_back(*pile->getPosition());
+	return piles;
+}
+
+Bool isNearOne(const std::vector<Coord3D> &piles, const Coord3D &at)
+{
+	return std::any_of(piles.begin(), piles.end(), [&at](const Coord3D &pile) { return wingDist(pile, at) <= sqr(600.0f); });
+}
+}
+
+// TRUE for a planned supply center that would be sold again.
+Bool AIPlayer::findsNoSupplies(const ThingTemplate *plan, const Coord3D &at) const
+{
+	return plan->isKindOf(KINDOF_FS_SUPPLY_CENTER) && TheGameLogic->followsAIRules(AI_RULES_SELL_EMPTY_SUPPLY_CENTERS) && isMaverickAI() &&
+	    !TheGameLogic->isInSinglePlayerGame() && m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_SUPPLY_CENTER), KINDOFMASK_NONE) > 0 &&
+	    !isNearOne(fullSupplyPiles(), at);
+}
+
+// @feature TigerWare 02/01/2027 Janis: a supply center whose supplies have run out is worth more sold. The one nearest to
+// the base stays, as factories and everything after them need it.
+void AIPlayer::sellEmptySupplyCenters()
+{
+	const UnsignedInt now = TheGameLogic->getFrame();
+	if (!TheGameLogic->followsAIRules(AI_RULES_SELL_EMPTY_SUPPLY_CENTERS) || !isMaverickAI() || TheGameLogic->isInSinglePlayerGame() || !m_baseCenterSet ||
+	    (now / LOGICFRAMES_PER_SECOND) % 15 != 0)
+		return;
+	std::vector<Object *> centers;
+	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+		if (o->getControllingPlayer() == m_player && o->isKindOf(KINDOF_FS_SUPPLY_CENTER) && !o->isEffectivelyDead() &&
+		    !o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) && !o->testStatus(OBJECT_STATUS_SOLD))
+			centers.push_back(o);
+	if (centers.size() < 2)
+		return;
+	const auto nearest = [&centers](const Coord3D &to) {
+		return *std::min_element(centers.begin(), centers.end(), [&to](const Object *a, const Object *b) { return wingDist(*a->getPosition(), to) < wingDist(*b->getPosition(), to); });
+	};
+	const std::vector<Coord3D> piles = fullSupplyPiles();
+	std::set<ObjectID> needed = { nearest(m_baseCenter)->getID() };
+	for (const Coord3D &pile : piles)
+		if (const Object *center = nearest(pile); wingDist(*center->getPosition(), pile) <= sqr(1500.0f))
+			needed.insert(center->getID());
+	for (Object *center : centers)
+	{
+		if (needed.count(center->getID()) || isNearOne(piles, *center->getPosition()) || !canBeSold(center))
+			continue;
+		for (BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext())
+			if (info->getObjectID() == center->getID())
+				cancelPlan(info);
+		if (TheGlobalData->m_aiTrace)
+			printf("GX_SELLS_EMPTY %u %d %d %s %u\n", now, m_player->getPlayerIndex(), int(center->getID()), center->getTemplate()->getName().str(), UnsignedInt(centers.size()));
+		TheBuildAssistant->sellObject(center);
+		return;
+	}
 }

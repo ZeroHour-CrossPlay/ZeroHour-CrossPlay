@@ -155,7 +155,8 @@ void AIPlayer::doAvengers()
 {
 	const UnsignedInt now = TheGameLogic->getFrame();
 	const Int me = m_player->getPlayerIndex();
-	if (!TheGameLogic->followsAIRules(AI_RULES_AVENGERS_WITH_ARMY) || !isMaverickAI() || isRushAI() || !m_baseCenterSet ||
+	if (!TheGameLogic->followsAIRules(AI_RULES_AVENGERS_WITH_ARMY) || !isMaverickAI() ||
+	    (isRushAI() && !TheGameLogic->followsAIRules(AI_RULES_AVENGERS_GUARD_BASE)) || !m_baseCenterSet ||
 	    TheGameLogic->isInSinglePlayerGame() || !m_player->getSide().startsWith("America") || (now + 13 * me) % LOGICFRAMES_PER_SECOND != 0)
 		return;
 	m_avengerCover.clear();
@@ -188,7 +189,8 @@ void AIPlayer::doAvengers()
 	// One in four stays by the defenses, the nearest to home.
 	std::stable_sort(avengers.begin(), avengers.end(), [this](const Object *a, const Object *b) {
 		return wingDist(*a->getPosition(), m_baseCenter) < wingDist(*b->getPosition(), m_baseCenter); });
-	const size_t guards = avengers.size() / 4;
+	const Bool raided = TheGameLogic->followsAIRules(AI_RULES_AVENGERS_GUARD_BASE) && m_airRaid.when && now < m_airRaid.when + 180u * LOGICFRAMES_PER_SECOND;
+	const size_t guards = raided ? (avengers.size() + 1) / 2 : avengers.size() / 4;
 
 	const Object *group = armyAwayFromHome(*avengers.back()->getPosition());
 	// At home they wait among the tanks, to set out with them.
@@ -201,8 +203,8 @@ void AIPlayer::doAvengers()
 	{
 		Object *avenger = avengers[i];
 		const Coord3D &at = *avenger->getPosition();
-		Coord3D spot = m_baseCenter;
-		Real slack = 1.5f * m_baseRadius;
+		Coord3D spot = raided ? m_airRaid.at : m_baseCenter;
+		Real slack = raided ? 200.0f : 1.5f * m_baseRadius;
 		if (i >= guards && (group || amongTanks))
 		{
 			// Towards aircraft that come, they stand in front of what those are after.

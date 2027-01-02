@@ -572,6 +572,10 @@ void AIPlayer::doTactics()
 	{
 		protectWorkers();
 		watchBuilders();
+		watchBuildings();
+		moveLostBase();
+		buildMostNeeded();
+		sellEmptySupplyCenters();
 		secureSupplies(scan);
 	}
 	if (TheGameLogic->followsAIRules(AI_RULES_CANCEL_DOOMED_BUILDINGS))

@@ -877,6 +877,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/AIPlayerMoneyMode.cpp
     Source/GameLogic/AI/AIPlayerCycleRaids.cpp
     Source/GameLogic/AI/AIPlayerDoomedBuildings.cpp
+    Source/GameLogic/AI/AIPlayerLostBuildings.cpp
     Source/GameLogic/AI/AIPlayerHitAndRun.cpp
     Source/GameLogic/AI/AIPlayerSafeRoutes.cpp
     Source/GameLogic/AI/AIPlayerTechnicalRaids.cpp

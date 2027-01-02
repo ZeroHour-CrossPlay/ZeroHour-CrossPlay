@@ -125,7 +125,7 @@ void AIPlayer::secureSupplies(const TacticsScan &scan)
 			if (TheGlobalData->m_aiTrace)
 				printf("GX_SUPPLY_ELSEWHERE %u %d %.0f %.0f %.0f %.0f\n", now, scan.me, plan->getLocation()->x, plan->getLocation()->y,
 				       other->getPosition()->x, other->getPosition()->y);
-			plan->setNumRebuilds(0);
+			cancelPlan(plan);
 			queueNextSupplyCenter();
 			m_supplyUnsafeSince = 0;
 			plan = plannedOutside(m_player, m_baseCenter, homeRadius);

@@ -288,7 +288,7 @@ void AIPlayer::doRushOpening()
 			for (BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext())
 			{
 				if (info->getObjectID() == obj->getID())
-					info->setNumRebuilds(0);
+					cancelPlan(info);
 			}
 			TheBuildAssistant->sellObject(obj);
 			if (TheGlobalData->m_aiTrace)

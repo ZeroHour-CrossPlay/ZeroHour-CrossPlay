@@ -90,7 +90,8 @@ void AIPlayer::buildSpecificBuildingNearPosition(const AsciiString &thingName, c
 		// try to fix.
 		Real posOffset;
 		// Wiggle it a little :)
-		for( posOffset = 0; posOffset < 2 * SUPPLY_CENTER_CLOSE_DIST; posOffset += 2 * PATHFIND_CELL_SIZE_F )
+		const Real searched = (TheGameLogic->followsAIRules(AI_RULES_BLOCKED_BUILDING_WAITS) && isMaverickAI() ? 4 : 2) * SUPPLY_CENTER_CLOSE_DIST;
+		for( posOffset = 0; posOffset < searched; posOffset += 2 * PATHFIND_CELL_SIZE_F )
 		{
 			Real offset = posOffset / 2;
 			Real xPos, yPos;
@@ -270,7 +271,7 @@ static Bool isInBaseArea( Int startNdx, const Coord3D *pos )
 
 Bool AIPlayer::isInOwnBase( const Coord3D *pos ) const
 {
-	return isOnBaseLevel( pos ) && isInBaseArea( m_player->getMpStartIndex(), pos ) &&
+	return isOnBaseLevel( pos ) && (m_baseMoved || isInBaseArea( m_player->getMpStartIndex(), pos )) &&
 		sqr( pos->x - m_baseCenter.x ) + sqr( pos->y - m_baseCenter.y ) <= sqr( m_baseRadius * 1.5f );
 }
 

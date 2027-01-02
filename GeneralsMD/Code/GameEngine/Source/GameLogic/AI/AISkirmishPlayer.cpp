@@ -311,12 +311,20 @@ void AISkirmishPlayer::processBaseBuilding()
 			if (curPlan->isKindOf(KINDOF_FS_BASE_DEFENSE) && !m_player->getSide().startsWith("GLA") &&
 			    !wingDefenseSite(*info->getLocation()))
 				continue;
+			if (findsNoSupplies(curPlan, *info->getLocation()) || waitsForWalker(*info->getLocation()))
+				continue;
+			if (curPlan->isKindOf(KINDOF_COMMANDCENTER) && canHqWait() &&
+			    m_player->getMoney()->countMoney() < UnsignedInt(curPlan->calcCostToBuild(m_player) + m_mostNeeded->calcCostToBuild(m_player)))
+				continue;
 			// Make sure it is safe to build here.
 			if (!isLocationSafe(info->getLocation(), curPlan)) {
 				// A lost Command Center whose old site is held by the enemy goes behind the base instead of waiting.
 				// GeneralsX @bugfix ClaudeCode 23/12/2026 Janis: a Rush AI's opening building planned where enemies came
 				// waited there for good, and nothing else of its kind was planned: an Air Force rush had no War Factory.
-				const Bool rushOpening = TheGameLogic->followsAIRules(AI_RULES_GUNSHIP_RUSH) && isRushAI() && info->isPriorityBuild();
+				// A second supply center has no use there without supplies.
+				const Bool rushOpening = TheGameLogic->followsAIRules(AI_RULES_GUNSHIP_RUSH) && isRushAI() && info->isPriorityBuild() &&
+				    !(TheGameLogic->followsAIRules(AI_RULES_SELL_EMPTY_SUPPLY_CENTERS) && curPlan->isKindOf(KINDOF_FS_SUPPLY_CENTER) &&
+				      m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_SUPPLY_CENTER), KINDOFMASK_NONE) > 0);
 				if (!rushOpening && (!TheGameLogic->followsAIRules(AI_RULES_HQ_BEHIND_BASE) || !isMaverickAI() || !curPlan->isKindOf(KINDOF_COMMANDCENTER) ||
 				    m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_COMMANDCENTER), KINDOFMASK_NONE) != 0))
 					continue;
@@ -328,16 +336,19 @@ void AISkirmishPlayer::processBaseBuilding()
 			if (info->isPriorityBuild() && curPlan->isKindOf(KINDOF_CASH_GENERATOR) && isCloserToEnemy(info->getLocation())) {
 				continue;
 			}
+			// One of the base's own plan will do as well: in a crowded base no other could be ordered, and the Strategy Center
+			// waited for its power for eight minutes.
+			if (!orderedPowerPlan && curPlan->isKindOf(KINDOF_FS_POWER) && !curPlan->isKindOf(KINDOF_CASH_GENERATOR) &&
+			    (info->isPriorityBuild() || TheGameLogic->followsAIRules(AI_RULES_BLOCKED_BUILDING_WAITS))) {
+				orderedPowerPlan = curPlan;
+				orderedPowerInfo = info;
+			}
 			if (info->isPriorityBuild()) {
 				// Always take priority build, unless we already have priority build.
 				const Bool isUrgentSupplyCenter = isOpening && curPlan->isKindOf(KINDOF_FS_SUPPLY_CENTER) && !(isPriority && bldgPlan->isKindOf(KINDOF_FS_SUPPLY_CENTER));
 				const Bool walkTarget = walkFirst && curPlan->isKindOf(KINDOF_CASH_GENERATOR) &&
 				    (!isPriority || bldgPlan->isKindOf(KINDOF_CASH_GENERATOR)) &&
 				    sqr(info->getLocation()->x - m_expansionWalkTo.x) + sqr(info->getLocation()->y - m_expansionWalkTo.y) <= sqr(150.0f);
-				if (!orderedPowerPlan && curPlan->isKindOf(KINDOF_FS_POWER) && !curPlan->isKindOf(KINDOF_CASH_GENERATOR)) {
-					orderedPowerPlan = curPlan;
-					orderedPowerInfo = info;
-				}
 				const Bool isPaid = paidPlan && curPlan == paidPlan;
 				if (isPaid || (!(paidPlan && bldgPlan == paidPlan) && !pickedWalkTarget && (!isPriority || isUrgentSupplyCenter || walkTarget || isNextExpansionDefense(*info)))) {
 					bldgPlan = curPlan;
@@ -447,6 +458,8 @@ void AISkirmishPlayer::processBaseBuilding()
 				m_frameLastBuildingBuilt = TheGameLogic->getFrame();
 				// only build one building per delay loop
 			}
+			else
+				giveTurnAway(bldgPlan, bldgInfo);
 
 #else
 			// force delay between rebuilds
@@ -1036,7 +1049,7 @@ void AISkirmishPlayer::giveUpContestedForwardSites()
 			++i;
 			continue;
 		}
-		found->setNumRebuilds(0);
+		cancelPlan(found);
 		if (site.gap >= 0 && site.gap < (Int)m_chokeGivenUp.size())
 			m_chokeGivenUp[site.gap] = now;
 		if (TheGlobalData->m_aiTrace)

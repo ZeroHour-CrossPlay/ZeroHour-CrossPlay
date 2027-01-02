@@ -637,5 +637,19 @@ enum AIRules
 	AI_RULES_BUILDERS_STAY_AT_WORK,
 	// @bugfix TigerWare 01/01/2027 Soldiers leave and enter buildings no faster than good players do.
 	AI_RULES_HUMAN_PACED_GARRISONS,
-	AI_RULES_CURRENT = AI_RULES_HUMAN_PACED_GARRISONS
+	// @bugfix TigerWare 02/01/2027 A building that can't be placed no longer keeps the builders from all others.
+	AI_RULES_BLOCKED_BUILDING_WAITS,
+	// @feature TigerWare 02/01/2027 A lost War Factory or Barracks comes back first, with the buildings it needs.
+	AI_RULES_REBUILD_LOST_FACTORIES,
+	// @feature TigerWare 02/01/2027 No rebuilding where the enemy that destroyed a building still is.
+	AI_RULES_NO_REBUILDING_UNDER_FIRE,
+	// @feature TigerWare 02/01/2027 A destroyed base moves to where our other buildings or a teammate are.
+	AI_RULES_MOVE_LOST_BASE,
+	// @feature TigerWare 02/01/2027 The Air Force General between two teammates builds lasting income as well.
+	AI_RULES_MIDDLE_PLAYER_INCOME,
+	// @feature TigerWare 02/01/2027 The Rush AI buys Avengers too, and half of them guard what aircraft attack at home.
+	AI_RULES_AVENGERS_GUARD_BASE,
+	// @feature TigerWare 02/01/2027 Supply centers without supplies are sold, all but one.
+	AI_RULES_SELL_EMPTY_SUPPLY_CENTERS,
+	AI_RULES_CURRENT = AI_RULES_SELL_EMPTY_SUPPLY_CENTERS
 };

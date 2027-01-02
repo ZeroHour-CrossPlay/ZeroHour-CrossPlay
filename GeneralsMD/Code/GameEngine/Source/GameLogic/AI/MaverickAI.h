@@ -83,6 +83,7 @@ inline Bool usefulHijackVehicle(const Object *o)
 }
 ObjectID activeCaptureTarget(const Object *unit);
 Bool isMicrowaveTank(const ThingTemplate *unit);
+Bool canBeSold(const Object *building);
 Bool captureUpgradeDone(const Player *player);
 Bool worthTaking(const Object *o, Player *player);
 Bool captureTargetClaimed(const Object *target, const Object *except, const Player *player);
