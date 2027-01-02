@@ -1,5 +1,5 @@
 import unittest
-from run_ai_focused import parse_buster, parse_bus, parse_capture, parse_demo, parse_hijack, parse_site, parse_workers, summary_hijack, summary_buster
+from run_ai_focused import parse_bunker, parse_buster, parse_bus, parse_capture, parse_demo, parse_hijack, parse_site, parse_workers, summary_hijack, summary_buster
 
 
 class FocusedScenarioTests(unittest.TestCase):
@@ -95,6 +95,13 @@ class FocusedScenarioTests(unittest.TestCase):
         self.assertTrue(parse_capture([setup, sells, end])["objective_success"])
         self.assertFalse(parse_capture([setup, sells, captured, end])["objective_success"])
         self.assertFalse(parse_capture([setup, captured, end])["objective_success"])
+
+    def test_a_bunker_needs_a_soldier_early_and_more_before_an_attack(self):
+        setup, tanks = "GX_QA_BUNKER 3000 2 400", "GX_QA_TANKS 4800 2"
+        crew = "GX_BUNKER {} 2 {} {} 1 0 1.00 ChinaBunker"
+        self.assertTrue(parse_bunker([setup, crew.format(4500, 400, 1), tanks, crew.format(5400, 400, 3)])["objective_success"])
+        self.assertFalse(parse_bunker([setup, crew.format(4500, 401, 1), tanks, crew.format(5400, 400, 3)])["objective_success"])
+        self.assertFalse(parse_bunker([setup, crew.format(4500, 400, 1), tanks, crew.format(5400, 400, 1)])["objective_success"])
 
     def test_counts_workers_sent_into_the_fire_after_the_first_ones(self):
         lines = ["GX_DEATH 4400 2 9 8 3 GLAInfantryWorker", "GX_QA_WORKERS 4500 2 6",

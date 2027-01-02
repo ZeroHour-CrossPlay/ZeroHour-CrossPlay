@@ -262,6 +262,25 @@ def parse_capture(lines):
     return dict(setup=setup, sold=sold, captured=captured, complete=complete, objective_success=sold and not captured)
 
 
+def parse_bunker(lines):
+    """Soldiers in a new bunker after a minute, and at most once tanks stand near it."""
+    bunker, tanks, before, near = None, None, 0, 0
+    for line in lines:
+        p = line.split()
+        if not p:
+            continue
+        if p[0] == "GX_QA_BUNKER":
+            bunker = p[3]
+        elif p[0] == "GX_QA_TANKS":
+            tanks = int(p[1])
+        elif p[0] == "GX_BUNKER" and p[3] == bunker:
+            if tanks is None:
+                before = int(p[4])
+            else:
+                near = max(near, int(p[4]))
+    return dict(setup=bunker, before=before, near=near, complete=tanks is not None, objective_success=before >= 1 and near >= 3)
+
+
 def parse_hijack(lines):
     cases, actors = [], {}
     for line in lines:
@@ -387,7 +406,7 @@ def summary_hijack(cases):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("scenario", choices=["buster", "buster-split", "buster-confirm", "buster-adaptive", "buster-preferred-stage", "bus", "demo", "demo-salvage", "oil", "hijack", "hijack-base", "hijack-detector", "workers", "site", "capture"])
+    p.add_argument("scenario", choices=["buster", "buster-split", "buster-confirm", "buster-adaptive", "buster-preferred-stage", "bus", "demo", "demo-salvage", "oil", "hijack", "hijack-base", "hijack-detector", "workers", "site", "capture", "capture-microwaved", "bunker"])
     p.add_argument("--exe", required=True, type=Path)
     p.add_argument("--asset-path", required=True, type=Path)
     p.add_argument("--out", required=True, type=Path)
@@ -396,7 +415,7 @@ def main():
     p.add_argument("--seed", type=int)
     p.add_argument("--rules", type=int, default=204)
     p.add_argument("--timeout", type=int, default=600)
-    p.add_argument("--require-success", action="store_true", help="Fail the demo, oil, site and capture scenarios unless their objective succeeds")
+    p.add_argument("--require-success", action="store_true", help="Fail the demo, oil, site, capture and bunker scenarios unless their objective succeeds")
     p.add_argument("--min-capture-rate", type=float, help="Fail hijack matrix if actual capture fraction is below this value (0..1)")
     p.add_argument("--max-captures", type=int, help="Fail the hijack scenarios if more vehicles are captured")
     p.add_argument("--max-workers-lost", type=int, help="Fail the workers scenario if more are lost after the first 20 seconds")
@@ -446,6 +465,11 @@ def main():
         data = parse_site(lines)
     elif args.scenario == "capture":
         data = parse_capture(lines)
+    elif args.scenario == "capture-microwaved":
+        data = parse_capture(lines)
+        data["objective_success"] = data["captured"] and not data["sold"]
+    elif args.scenario == "bunker":
+        data = parse_bunker(lines)
     elif args.scenario.startswith("demo"):
         data = parse_demo(lines)
     else:
@@ -461,7 +485,7 @@ def main():
         scenario_complete = bool(data) and sum(c["complete"] for c in data) >= expected
     elif args.scenario == "workers":
         scenario_complete = data["complete"] and bool(data["setup"]["workers"])
-    elif args.scenario in ("site", "capture"):
+    elif args.scenario in ("site", "capture", "capture-microwaved", "bunker"):
         scenario_complete = data["complete"] and bool(data["setup"])
     elif args.scenario.startswith("demo") or args.scenario == "oil":
         scenario_complete = bool(data.get("setup") and data.get("last_state"))
@@ -482,7 +506,7 @@ def main():
     if args.max_workers_lost is not None and data["lost_later"] > args.max_workers_lost:
         gate_failed = True
     return int(not complete or not scenario_complete or bool(manifest["errors"]) or gate_failed or
-               (args.require_success and (args.scenario.startswith("demo") or args.scenario in ("oil", "site", "capture")) and not data["objective_success"]))
+               (args.require_success and (args.scenario.startswith("demo") or args.scenario in ("oil", "site", "capture", "capture-microwaved", "bunker")) and not data["objective_success"]))
 
 
 if __name__ == "__main__":

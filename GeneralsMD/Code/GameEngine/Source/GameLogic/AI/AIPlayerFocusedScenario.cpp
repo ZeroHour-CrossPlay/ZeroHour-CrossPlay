@@ -146,8 +146,8 @@ void attackSite(FocusedState &s, const Player *builder, Player *enemy)
 	}
 }
 
-// An enemy soldier that cannot die captures a finished building.
-void captureBuilding(FocusedState &s, const Player *owner, Player *enemy)
+// An enemy soldier that cannot die captures a finished building, which a Microwave Tank may have switched off.
+void captureBuilding(FocusedState &s, const Player *owner, Player *enemy, Bool microwaved)
 {
 	const UnsignedInt now = TheGameLogic->getFrame(), from = 100 * LOGICFRAMES_PER_SECOND;
 	if (now == from)
@@ -158,8 +158,10 @@ void captureBuilding(FocusedState &s, const Player *owner, Player *enemy)
 			if (o->getControllingPlayer() == owner && o->isKindOf(KINDOF_STRUCTURE) && !o->isKindOf(KINDOF_COMMANDCENTER) &&
 			    !o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) && o->getTemplate()->calcCostToBuild(owner) >= 500)
 				s.lead = o->getID();
-		if (const Object *building = get(s.lead))
+		if (Object *building = get(s.lead))
 		{
+			if (microwaved)
+				building->setDisabled(DISABLED_SUBDUED);
 			Coord3D at = *building->getPosition();
 			at.x += 90.0f;
 			if (Object *soldier = spawn(s, enemy, "AmericaInfantryRanger", ground(at)))
@@ -178,6 +180,30 @@ void captureBuilding(FocusedState &s, const Player *owner, Player *enemy)
 				AIRecord::specialPowerAtObject(power, building, 0);
 	if (now == from + 45 * LOGICFRAMES_PER_SECOND)
 		printf("GX_QA_END %u %d 0 %d\n", now, owner->getPlayerIndex(), int(building != nullptr));
+}
+
+// A new bunker outside the base, and a minute later three tanks near it that wait.
+void approachBunker(FocusedState &s, Player *owner, Player *enemy)
+{
+	const UnsignedInt now = TheGameLogic->getFrame(), from = 100 * LOGICFRAMES_PER_SECOND, attack = from + 60 * LOGICFRAMES_PER_SECOND;
+	if (now != from && now != attack)
+		return;
+	Coord3D home{}, other{};
+	if (!maverickStartPositionLoc(owner->getMpStartIndex(), &home) || !maverickStartPositionLoc(enemy->getMpStartIndex(), &other))
+		return;
+	if (now == from)
+	{
+		if (const Object *bunker = spawn(s, owner, "ChinaBunker", ground(maverickComputeOffsetToward(home, other, 600.0f))))
+			printf("GX_QA_BUNKER %u %d %d\n", now, owner->getPlayerIndex(), int(bunker->getID()));
+		return;
+	}
+	printf("GX_QA_TANKS %u %d\n", now, owner->getPlayerIndex());
+	for (Int i = 0; i < 3; ++i)
+	{
+		Coord3D at = maverickComputeOffsetToward(home, other, 1400.0f);
+		at.y += (i - 1) * 60.0f;
+		spawn(s, enemy, "GLATankScorpion", ground(at));
+	}
 }
 }
 
@@ -198,31 +224,35 @@ Bool AIPlayer::runFocusedScenario()
 	const Bool oil = strcmp(mode, "oil") == 0;
 	const Bool workers = strcmp(mode, "workers") == 0;
 	const Bool site = strcmp(mode, "site") == 0;
-	const Bool capture = strcmp(mode, "capture") == 0;
+	const Bool microwaved = strcmp(mode, "capture-microwaved") == 0;
+	const Bool capture = strcmp(mode, "capture") == 0 || microwaved;
+	const Bool bunker = strcmp(mode, "bunker") == 0;
 	const Bool hijackDetector = strcmp(mode, "hijack-detector") == 0;
 	const Bool hijackInBase = strcmp(mode, "hijack-base") == 0;
 	const Bool hijack = strcmp(mode, "hijack") == 0 || hijackDetector || hijackInBase;
-	if (!buster && !bus && !demo && !oil && !hijack && !workers && !site && !capture) return FALSE;
-	if (!m_player->getSide().startsWith(buster ? "America" : oil ? "China" : "GLA")) return TRUE;
+	if (!buster && !bus && !demo && !oil && !hijack && !workers && !site && !capture && !bunker) return FALSE;
+	if (!m_player->getSide().startsWith(buster ? "America" : oil || bunker ? "China" : "GLA")) return TRUE;
 	Player *enemy = nullptr;
 	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
 	{
 		Player *p = ThePlayerList->getNthPlayer(i);
-		if (p && p->isPlayableSide() && (hijack ? (p->getSide().startsWith("China") || p->getSide().startsWith("America")) : demo ? p->getSide().startsWith("China") : p->getSide().startsWith(buster || oil ? "GLA" : "America")) &&
+		if (p && p->isPlayableSide() && (hijack ? (p->getSide().startsWith("China") || p->getSide().startsWith("America")) : demo ? p->getSide().startsWith("China") : p->getSide().startsWith(buster || oil || bunker ? "GLA" : "America")) &&
 		    m_player->getRelationship(p->getDefaultTeam()) == ENEMIES) { enemy = p; break; }
 	}
 	if (!enemy) return TRUE;
 	static FocusedState s;
 	const UnsignedInt now = TheGameLogic->getFrame();
 	// The attacked computer plays on as usual.
-	if (workers || site || capture)
+	if (workers || site || capture || bunker)
 	{
 		if (workers)
 			huntWorkers(s, m_player, enemy);
 		else if (site)
 			attackSite(s, m_player, enemy);
+		else if (bunker)
+			approachBunker(s, m_player, enemy);
 		else
-			captureBuilding(s, m_player, enemy);
+			captureBuilding(s, m_player, enemy, microwaved);
 		return FALSE;
 	}
 	if (now < 90) return TRUE;

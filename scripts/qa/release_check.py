@@ -9,7 +9,8 @@ repeat    The same match of six computers, played twice, goes the same way, and 
 person    Against a person the computers save for defenses, also outside the base, the building behind their income, and that income.
 workers   While Humvees shoot the workers at a supply stash, the computer trains and sends no more of them there.
 site      When tanks shoot at a building under construction, the computer cancels it for its full price.
-capture   When a soldier captures a building, the computer sells it before he is done.
+capture   When a soldier captures a building, the computer sells it before he is done, but not while a Microwave Tank switches it off.
+bunker    A computer puts a soldier into its new bunker, and more when tanks come near.
 save      Two players on a LAN save their match. The host continues it with a guest who doesn't have the save,
           and both PCs compute the same.
 commands  A LAN match with a computer player plays back from what that player did, and so does an old match after adding
@@ -202,7 +203,12 @@ class Check:
         return None if self.focused("site", "--require-success", scenario="site", frames=7300) else "a building under fire was not cancelled, see site.txt"
 
     def capture(self):
-        return None if self.focused("capture", "--require-success", scenario="capture", frames=4400) else "a building was captured instead of sold, see capture.txt"
+        if not self.focused("capture", "--require-success", scenario="capture", frames=4400):
+            return "a building was captured instead of sold, see capture.txt"
+        return None if self.focused("capture-microwaved", "--require-success", scenario="capture-microwaved", frames=4400) else "a microwaved building was sold, see capture-microwaved.txt"
+
+    def bunker(self):
+        return None if self.focused("bunker", "--require-success", "--fixture", str(HERE / "bench/1v1/tournament-desert-gla-china.rep"), scenario="bunker", frames=6600) else "a bunker stayed empty or nearly empty, see bunker.txt"
 
     def lan_match(self, name, map_name, frames, guest_folder, *options, extra_env=None):
         # Addresses that never leave this PC.
@@ -288,7 +294,7 @@ class Check:
         return f"{len(worse)} of {len(names)} differ from the recording" if worse else None
 
 
-CHECKS = {"no-rush": Check.no_rush, "bases": Check.bases, "repeat": Check.repeat, "person": Check.person, "workers": Check.workers, "site": Check.site, "capture": Check.capture, "save": Check.save,
+CHECKS = {"no-rush": Check.no_rush, "bases": Check.bases, "repeat": Check.repeat, "person": Check.person, "workers": Check.workers, "site": Check.site, "capture": Check.capture, "bunker": Check.bunker, "save": Check.save,
           "commands": Check.commands, "recorded": Check.recorded, "replays": Check.replays}
 
 
