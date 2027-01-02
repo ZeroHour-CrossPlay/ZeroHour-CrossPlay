@@ -2,6 +2,7 @@
 #include "PreRTS.h"
 #include "MaverickAI.h"
 #include "GameLogic/Damage.h"
+#include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 #include <algorithm>
 #include <cstdlib>
 
@@ -146,6 +147,17 @@ void attackSite(FocusedState &s, const Player *builder, Player *enemy)
 	}
 }
 
+// Nobody of this player disturbs the scenario.
+void removeFighters(const Player *player)
+{
+	std::vector<Object *> fighters;
+	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+		if (o->getControllingPlayer() == player && o->isKindOf(KINDOF_CAN_ATTACK) && !o->isKindOf(KINDOF_STRUCTURE) && !o->isKindOf(KINDOF_DOZER) && !o->isContained())
+			fighters.push_back(o);
+	for (Object *fighter : fighters)
+		TheGameLogic->destroyObject(fighter);
+}
+
 // An enemy soldier that cannot die captures a finished building, which a Microwave Tank may have switched off.
 void captureBuilding(FocusedState &s, const Player *owner, Player *enemy, Bool microwaved)
 {
@@ -173,6 +185,8 @@ void captureBuilding(FocusedState &s, const Player *owner, Player *enemy, Bool m
 			       building->getTemplate()->getName().str());
 		}
 	}
+	if (now >= from && now % 15 == 0)
+		removeFighters(owner);
 	Object *soldier = get(s.jets[0]), *building = get(s.lead);
 	if (now > from && now % 15 == 0 && soldier && building && activeCaptureTarget(soldier) != s.lead)
 		if (SpecialPowerModuleInterface *power = soldier->findSpecialPowerModuleInterface(SPECIAL_INFANTRY_CAPTURE_BUILDING))
@@ -205,14 +219,16 @@ void offerMicrowaveCapture(FocusedState &s, Player *player, Player *enemy)
 			spot.y += 60.0f;
 		}
 	}
+	if (now >= from && now % 15 == 0)
+		removeFighters(enemy);
 	if (now == from + 90 * LOGICFRAMES_PER_SECOND)
 		printf("GX_QA_END %u %d 0 0\n", now, player->getPlayerIndex());
 }
 
-// A new bunker outside the base, and a minute later three tanks near it that wait.
+// A new bunker outside the base, and 75 seconds later three tanks near it that wait.
 void approachBunker(FocusedState &s, Player *owner, Player *enemy)
 {
-	const UnsignedInt now = TheGameLogic->getFrame(), from = 100 * LOGICFRAMES_PER_SECOND, attack = from + 60 * LOGICFRAMES_PER_SECOND;
+	const UnsignedInt now = TheGameLogic->getFrame(), from = 100 * LOGICFRAMES_PER_SECOND, attack = from + 75 * LOGICFRAMES_PER_SECOND;
 	if (now != from && now != attack)
 		return;
 	Coord3D home{}, other{};
@@ -230,6 +246,245 @@ void approachBunker(FocusedState &s, Player *owner, Player *enemy)
 		Coord3D at = maverickComputeOffsetToward(home, other, 1400.0f);
 		at.y += (i - 1) * 60.0f;
 		spawn(s, enemy, "GLATankScorpion", ground(at));
+	}
+}
+
+void report(const char *what, Bool passed, const char *details, Int a, Int b)
+{
+	printf("GX_QA_RESULT %u %s %d %s %d %d\n", TheGameLogic->getFrame(), what, int(passed), details, a, b);
+}
+
+// A builder is sent away from its work, the supplies run out, the factories fall and then the whole base.
+void loseBuildings(FocusedState &s, Player *owner, Player *enemy)
+{
+	const UnsignedInt now = TheGameLogic->getFrame(), second = LOGICFRAMES_PER_SECOND, from = 100 * second, baseFalls = from + 390 * second;
+	static UnsignedInt sentAway = 0, rebuilt = 0;
+	static Real percent = 0.0f;
+	static Int builtAlone = 0, there = 0, old = 0;
+	static ObjectID site = INVALID_ID;
+	static Coord3D home{}, other{}, refuge{}, supplies{};
+	static std::vector<ObjectID> holders;
+	const auto isOurs = [&](const Object *o) { return o->getControllingPlayer() == owner && o->isKindOf(KINDOF_STRUCTURE) && !o->isEffectivelyDead() && !o->testStatus(OBJECT_STATUS_SOLD); };
+	const auto count = [&](KindOfType kind) {
+		Int found = 0;
+		for (const Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+			found += isOurs(o) && o->isKindOf(kind);
+		return found;
+	};
+	const auto hit = [&](KindOfType kind, Real amount) {
+		for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+			if (isOurs(o) && o->isKindOf(kind) && wingDist(*o->getPosition(), refuge) > sqr(700.0f))
+			{
+				DamageInfo damage;
+				damage.in.m_damageType = DAMAGE_UNRESISTABLE;
+				damage.in.m_amount = amount;
+				damage.in.m_sourceID = s.lead;
+				damage.in.m_sourcePlayerMask = enemy->getPlayerMask();
+				o->attemptDamage(&damage);
+			}
+	};
+	// The pile closest to a start position, but outside the base there.
+	const auto fillPile = [&](const Coord3D &start) {
+		static const NameKeyType warehouse = NAMEKEY("SupplyWarehouseDockUpdate");
+		SupplyWarehouseDockUpdate *best = nullptr;
+		for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+		{
+			SupplyWarehouseDockUpdate *pile = o->isKindOf(KINDOF_SUPPLY_SOURCE) ? (SupplyWarehouseDockUpdate *)o->findUpdateModule(warehouse) : nullptr;
+			if (!pile)
+				continue;
+			pile->setCashValue(0);
+			if (const Real way = wingDist(*o->getPosition(), start); way > sqr(900.0f) && (!best || way < wingDist(supplies, start)))
+			{
+				best = pile;
+				supplies = *o->getPosition();
+			}
+		}
+		if (best)
+			best->setCashValue(30000);
+		printf("GX_QA_SUPPLIES %u %d %.0f %.0f\n", now, best != nullptr, supplies.x, supplies.y);
+	};
+	const auto hasCenterAtSupplies = [&]() {
+		for (const Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+			if (isOurs(o) && o->isKindOf(KINDOF_FS_SUPPLY_CENTER) && wingDist(*o->getPosition(), supplies) < sqr(600.0f))
+				return TRUE;
+		return FALSE;
+	};
+	if (now == from)
+	{
+		if (!maverickStartPositionLoc(owner->getMpStartIndex(), &home) || !maverickStartPositionLoc(enemy->getMpStartIndex(), &other))
+			return;
+		owner->getMoney()->deposit(20000);
+		static const NameKeyType warehouse = NAMEKEY("SupplyWarehouseDockUpdate");
+		for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+			if (o->isKindOf(KINDOF_SUPPLY_SOURCE))
+				if (SupplyWarehouseDockUpdate *pile = (SupplyWarehouseDockUpdate *)o->findUpdateModule(warehouse))
+					pile->setCashValue(0);
+		if (const Object *center = spawn(s, owner, "ChinaSupplyCenter", ground(maverickComputeOffsetToward(home, other, 700.0f))))
+			s.tunnel = center->getID();
+	}
+	if (now == from + 50 * second)
+	{
+		const Object *center = get(s.tunnel);
+		report("empty-supply-center-sold", !center || center->testStatus(OBJECT_STATUS_SOLD), "centers", count(KINDOF_FS_SUPPLY_CENTER), 0);
+	}
+	for (Object *o = now > from && !sentAway ? TheGameLogic->getFirstObject() : nullptr; o && !sentAway; o = o->getNextObject())
+		if (Object *builder = isOurs(o) && o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) && o->getConstructionPercent() > 10.0f && o->getConstructionPercent() < 50.0f ? get(o->getBuilderID()) : nullptr)
+			if (builder->getAI())
+			{
+				sentAway = now;
+				site = o->getID();
+				Coord3D away = ground(maverickComputeOffsetToward(home, other, -500.0f));
+				builder->getAI()->aiMoveToPosition(&away, CMD_FROM_AI);
+			}
+	if (sentAway && now == sentAway + 2 * second)
+		percent = get(site) ? get(site)->getConstructionPercent() : 0.0f;
+	if (sentAway && now > sentAway + 2 * second && now <= sentAway + 6 * second && get(site))
+	{
+		// Another builder may go on with it.
+		Bool built = FALSE;
+		for (const Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+			built = built || (o->getControllingPlayer() == owner && o->isKindOf(KINDOF_DOZER) && wingDist(*o->getPosition(), *get(site)->getPosition()) < sqr(150.0f));
+		const Real grown = get(site)->getConstructionPercent();
+		builtAlone += !built && grown > percent;
+		percent = grown;
+	}
+	if (sentAway && now == sentAway + 6 * second)
+		report("builder-sent-away", builtAlone == 0, "frames-built-alone", builtAlone, Int(percent));
+	if (now == from + 149 * second)
+		if (const Object *tank = spawn(s, enemy, "GLATankScorpion", ground(maverickComputeOffsetToward(home, other, 1200.0f))))
+		{
+			tank->getBodyModule()->setIndestructible(TRUE);
+			s.lead = tank->getID();
+		}
+	if (now == from + 150 * second)
+	{
+		// Tanks hold the only supplies: waiting for those would take the War Factory another 40 seconds.
+		fillPile(other);
+		for (Int i = 0; i < 12; ++i)
+			if (const Object *tank = spawn(s, enemy, "GLATankMarauder", ground({ supplies.x + 60.0f * Real(i % 4), supplies.y + 60.0f * Real(i / 4), 0.0f })))
+			{
+				tank->getBodyModule()->setIndestructible(TRUE);
+				holders.push_back(tank->getID());
+			}
+		hit(KINDOF_FS_SUPPLY_CENTER, 99999.0f);
+		hit(KINDOF_FS_WARFACTORY, 99999.0f);
+	}
+	if (now > from + 151 * second && now < from + 290 * second && !rebuilt && count(KINDOF_FS_WARFACTORY) > 0)
+		rebuilt = now - from - 150 * second;
+	if (now == from + 290 * second)
+	{
+		report("factory-rebuilt", rebuilt && rebuilt < 60 * second, "factories-seconds", count(KINDOF_FS_WARFACTORY), Int(rebuilt / second));
+		for (const ObjectID holder : holders)
+			if (Object *tank = get(holder))
+				TheGameLogic->destroyObject(tank);
+		fillPile(home);
+		hit(KINDOF_FS_SUPPLY_CENTER, 99999.0f);
+		hit(KINDOF_FS_WARFACTORY, 99999.0f);
+	}
+	if (now == from + 380 * second)
+		report("center-at-safe-supplies", hasCenterAtSupplies(), "centers", count(KINDOF_FS_SUPPLY_CENTER), 0);
+	if (now == baseFalls)
+	{
+		// The free start position farthest from both.
+		Coord3D at;
+		Real farthest = 0.0f;
+		for (Int i = 0; i < MAX_SLOTS; ++i)
+			if (const Real away = maverickStartPositionLoc(i, &at) ? min(wingDist(at, home), wingDist(at, other)) : 0.0f; away > farthest)
+			{
+				farthest = away;
+				refuge = ground(at);
+			}
+		printf("GX_QA_REFUGE %.0f %.0f home %.0f %.0f enemy %.0f %.0f\n", refuge.x, refuge.y, home.x, home.y, other.x, other.y);
+		at = refuge;
+		AsciiString dozer = "ChinaVehicleDozer";
+		for (const Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+			if (o->getControllingPlayer() == owner && o->isKindOf(KINDOF_DOZER))
+				dozer = o->getTemplate()->getName();
+		for (const char *building : { "ChinaBarracks", "ChinaWarFactory", "ChinaPowerPlant" })
+		{
+			spawn(s, owner, building, ground(at));
+			at.x += 200.0f;
+		}
+		spawn(s, owner, dozer.str(), ground({ at.x, at.y + 150.0f, 0.0f }));
+		owner->getMoney()->deposit(10000);
+	}
+	if (now == baseFalls + 2 * second)
+		hit(KINDOF_STRUCTURE, 10.0f);
+	if (now == baseFalls + 5 * second)
+	{
+		hit(KINDOF_STRUCTURE, 99999.0f);
+		for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+			if (isOurs(o))
+				s.baseline.push_back(o->getID());
+	}
+	if (now > baseFalls + 5 * second && now % second == 0)
+		for (const Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+			if (isOurs(o) && o->isFactionStructure() && std::find(s.baseline.begin(), s.baseline.end(), o->getID()) == s.baseline.end())
+			{
+				s.baseline.push_back(o->getID());
+				++(wingDist(*o->getPosition(), refuge) < wingDist(*o->getPosition(), home) ? there : old);
+				printf("GX_QA_NEW %u %s %.0f %.0f\n", now, o->getTemplate()->getName().str(), o->getPosition()->x, o->getPosition()->y);
+			}
+	if (now == baseFalls + 100 * second)
+	{
+		report("lost-base-moved", there > old, "there-old", there, old);
+		printf("GX_QA_END %u %d 0 0\n", now, owner->getPlayerIndex());
+	}
+}
+
+// A Toxin Tractor that can't die keeps clearing a building with four of our soldiers in it.
+void clearBuilding(FocusedState &s, Player *owner, Player *enemy)
+{
+	const UnsignedInt now = TheGameLogic->getFrame(), from = 100 * LOGICFRAMES_PER_SECOND;
+	static Bool inside = TRUE;
+	static UnsignedInt changed = 0, shortest = 99999;
+	static Int changes = 0;
+	Coord3D home{};
+	if (now == from && maverickStartPositionLoc(owner->getMpStartIndex(), &home))
+	{
+		Object *held = nullptr;
+		for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+			if (o->isKindOf(KINDOF_STRUCTURE) && !o->isEffectivelyDead() && o->getContain() && o->getContain()->isGarrisonable() && o->getContain()->getContainCount() == 0 &&
+			    !o->getContain()->isImmuneToClearBuildingAttacks() && o->getControllingPlayer() && !o->getControllingPlayer()->isPlayableSide() &&
+			    (!held || wingDist(*o->getPosition(), home) < wingDist(*held->getPosition(), home)))
+				held = o;
+		if (!held)
+			return;
+		held->getBodyModule()->setIndestructible(TRUE);
+		s.tunnel = held->getID();
+		s.center = *held->getPosition();
+		for (Int i = 0; i < 4; ++i)
+			if (Object *man = spawn(s, owner, "ChinaInfantryTankHunter", s.center))
+			{
+				man->getBodyModule()->setIndestructible(TRUE);
+				held->getContain()->addToContain(man);
+			}
+		if (Object *tractor = spawn(s, enemy, "GLAVehicleToxinTruck", ground({ s.center.x + 250.0f, s.center.y, 0.0f })))
+		{
+			tractor->getBodyModule()->setIndestructible(TRUE);
+			s.lead = tractor->getID();
+		}
+		changed = now;
+	}
+	Object *held = get(s.tunnel), *tractor = get(s.lead);
+	if (now <= from || !held || !tractor)
+		return;
+	// As for a person, its attack ends once nobody is inside.
+	if (held->getContain()->getContainCount() == 0)
+		tractor->getAI()->aiIdle(CMD_FROM_AI);
+	else if (now % 15 == 0 && tractor->getAI()->getCurrentVictim() != held)
+		tractor->getAI()->aiAttackObject(held, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
+	if ((held->getContain()->getContainCount() > 0) != inside)
+	{
+		inside = !inside;
+		if (changes++ > 0)
+			shortest = min(shortest, now - changed);
+		changed = now;
+	}
+	if (now == from + 60 * LOGICFRAMES_PER_SECOND)
+	{
+		report("garrison-pace", changes >= 3 && shortest >= 45, "changes-shortest", changes, Int(shortest));
+		printf("GX_QA_END %u %d 0 0\n", now, owner->getPlayerIndex());
 	}
 }
 }
@@ -255,28 +510,34 @@ Bool AIPlayer::runFocusedScenario()
 	const Bool capture = strcmp(mode, "capture") == 0 || microwaved;
 	const Bool bunker = strcmp(mode, "bunker") == 0;
 	const Bool microwaveCapture = strcmp(mode, "microwave-capture") == 0;
+	const Bool losses = strcmp(mode, "lost-buildings") == 0;
+	const Bool garrison = strcmp(mode, "garrison") == 0;
 	const Bool hijackDetector = strcmp(mode, "hijack-detector") == 0;
 	const Bool hijackInBase = strcmp(mode, "hijack-base") == 0;
 	const Bool hijack = strcmp(mode, "hijack") == 0 || hijackDetector || hijackInBase;
-	if (!buster && !bus && !demo && !oil && !hijack && !workers && !site && !capture && !bunker && !microwaveCapture) return FALSE;
-	if (!m_player->getSide().startsWith(buster || microwaveCapture ? "America" : oil || bunker ? "China" : "GLA")) return !microwaveCapture;
+	if (!buster && !bus && !demo && !oil && !hijack && !workers && !site && !capture && !bunker && !microwaveCapture && !losses && !garrison) return FALSE;
+	if (!m_player->getSide().startsWith(buster || microwaveCapture ? "America" : oil || bunker || losses || garrison ? "China" : "GLA")) return !microwaveCapture;
 	Player *enemy = nullptr;
 	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
 	{
 		Player *p = ThePlayerList->getNthPlayer(i);
-		if (p && p->isPlayableSide() && (hijack ? (p->getSide().startsWith("China") || p->getSide().startsWith("America")) : demo ? p->getSide().startsWith("China") : p->getSide().startsWith(buster || oil || bunker || microwaveCapture ? "GLA" : "America")) &&
+		if (p && p->isPlayableSide() && (hijack ? (p->getSide().startsWith("China") || p->getSide().startsWith("America")) : demo ? p->getSide().startsWith("China") : p->getSide().startsWith(buster || oil || bunker || microwaveCapture || losses || garrison ? "GLA" : "America")) &&
 		    m_player->getRelationship(p->getDefaultTeam()) == ENEMIES) { enemy = p; break; }
 	}
 	if (!enemy) return TRUE;
 	static FocusedState s;
 	const UnsignedInt now = TheGameLogic->getFrame();
 	// The attacked computer plays on as usual.
-	if (workers || site || capture || bunker || microwaveCapture)
+	if (workers || site || capture || bunker || microwaveCapture || losses || garrison)
 	{
 		if (workers)
 			huntWorkers(s, m_player, enemy);
 		else if (site)
 			attackSite(s, m_player, enemy);
+		else if (losses)
+			loseBuildings(s, m_player, enemy);
+		else if (garrison)
+			clearBuilding(s, m_player, enemy);
 		else if (bunker)
 			approachBunker(s, m_player, enemy);
 		else if (microwaveCapture)

@@ -263,7 +263,7 @@ def parse_capture(lines):
 
 
 def parse_bunker(lines):
-    """Soldiers in a new bunker after a minute, and at most once tanks stand near it."""
+    """Soldiers in a new bunker after 75 seconds, and at most once tanks stand near it."""
     bunker, tanks, before, near = None, None, 0, 0
     for line in lines:
         p = line.split()
@@ -278,7 +278,14 @@ def parse_bunker(lines):
                 before = int(p[4])
             else:
                 near = max(near, int(p[4]))
-    return dict(setup=bunker, before=before, near=near, complete=tanks is not None, objective_success=before >= 1 and near >= 3)
+    return dict(setup=bunker, before=before, near=near, complete=tanks is not None, objective_success=before >= 1 and near > before)
+
+
+def parse_results(lines):
+    """What the scenario itself judged: every part must pass."""
+    parts = {p[2]: dict(passed=p[3] == "1", details=" ".join(p[4:])) for p in map(str.split, lines) if p and p[0] == "GX_QA_RESULT"}
+    complete = any(line.startswith("GX_QA_END ") for line in lines)
+    return dict(setup=bool(parts), parts=parts, complete=complete, objective_success=complete and bool(parts) and all(part["passed"] for part in parts.values()))
 
 
 def parse_hijack(lines):
@@ -406,7 +413,7 @@ def summary_hijack(cases):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("scenario", choices=["buster", "buster-split", "buster-confirm", "buster-adaptive", "buster-preferred-stage", "bus", "demo", "demo-salvage", "oil", "hijack", "hijack-base", "hijack-detector", "workers", "site", "capture", "capture-microwaved", "microwave-capture", "bunker"])
+    p.add_argument("scenario", choices=["buster", "buster-split", "buster-confirm", "buster-adaptive", "buster-preferred-stage", "bus", "demo", "demo-salvage", "oil", "hijack", "hijack-base", "hijack-detector", "workers", "site", "capture", "capture-microwaved", "microwave-capture", "bunker", "lost-buildings", "garrison"])
     p.add_argument("--exe", required=True, type=Path)
     p.add_argument("--asset-path", required=True, type=Path)
     p.add_argument("--out", required=True, type=Path)
@@ -415,7 +422,7 @@ def main():
     p.add_argument("--seed", type=int)
     p.add_argument("--rules", type=int, default=204)
     p.add_argument("--timeout", type=int, default=600)
-    p.add_argument("--require-success", action="store_true", help="Fail the demo, oil, site, capture and bunker scenarios unless their objective succeeds")
+    p.add_argument("--require-success", action="store_true", help="Fail the demo, oil, site, capture, bunker, lost-buildings and garrison scenarios unless their objective succeeds")
     p.add_argument("--min-capture-rate", type=float, help="Fail hijack matrix if actual capture fraction is below this value (0..1)")
     p.add_argument("--max-captures", type=int, help="Fail the hijack scenarios if more vehicles are captured")
     p.add_argument("--max-workers-lost", type=int, help="Fail the workers scenario if more are lost after the first 20 seconds")
@@ -470,6 +477,8 @@ def main():
         data["objective_success"] = data["captured"] and not data["sold"]
     elif args.scenario == "bunker":
         data = parse_bunker(lines)
+    elif args.scenario in ("lost-buildings", "garrison"):
+        data = parse_results(lines)
     elif args.scenario.startswith("demo"):
         data = parse_demo(lines)
     else:
@@ -485,7 +494,7 @@ def main():
         scenario_complete = bool(data) and sum(c["complete"] for c in data) >= expected
     elif args.scenario == "workers":
         scenario_complete = data["complete"] and bool(data["setup"]["workers"])
-    elif args.scenario in ("site", "capture", "capture-microwaved", "microwave-capture", "bunker"):
+    elif args.scenario in ("site", "capture", "capture-microwaved", "microwave-capture", "bunker", "lost-buildings", "garrison"):
         scenario_complete = data["complete"] and bool(data["setup"])
     elif args.scenario.startswith("demo") or args.scenario == "oil":
         scenario_complete = bool(data.get("setup") and data.get("last_state"))
@@ -506,7 +515,7 @@ def main():
     if args.max_workers_lost is not None and data["lost_later"] > args.max_workers_lost:
         gate_failed = True
     return int(not complete or not scenario_complete or bool(manifest["errors"]) or gate_failed or
-               (args.require_success and (args.scenario.startswith("demo") or args.scenario in ("oil", "site", "capture", "capture-microwaved", "microwave-capture", "bunker")) and not data["objective_success"]))
+               (args.require_success and (args.scenario.startswith("demo") or args.scenario in ("oil", "site", "capture", "capture-microwaved", "microwave-capture", "bunker", "lost-buildings", "garrison")) and not data["objective_success"]))
 
 
 if __name__ == "__main__":

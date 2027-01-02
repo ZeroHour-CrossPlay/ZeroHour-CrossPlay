@@ -12,6 +12,10 @@ site      When tanks shoot at a building under construction, the computer cancel
 capture   When a soldier captures a building, the computer sells it before he is done, but not while a Microwave Tank switches it off.
 microwave A Microwave Tank switches off an enemy building, so a soldier captures it before its computer sells it.
 bunker    A computer puts a soldier into its new bunker, and more when tanks come near.
+garrison  Soldiers that a Toxin Tractor drives out of a building leave and enter it no faster than people do.
+losses    A builder sent away stops building. The computer sells a supply center without supplies, gets a lost War
+          Factory back with what it needs, puts a new supply center only at supplies it can hold, and builds elsewhere
+          once its base has fallen.
 save      Two players on a LAN save their match. The host continues it with a guest who doesn't have the save,
           and both PCs compute the same.
 commands  A LAN match with a computer player plays back from what that player did, and so does an old match after adding
@@ -212,7 +216,13 @@ class Check:
         return None if self.focused("microwave", "--require-success", "--fixture", str(HERE / "bench/1v1/tournament-desert-gla-usa.rep"), scenario="microwave-capture", frames=5800) else "the building was not captured, see microwave.txt"
 
     def bunker(self):
-        return None if self.focused("bunker", "--require-success", "--fixture", str(HERE / "bench/1v1/tournament-desert-gla-china.rep"), scenario="bunker", frames=6600) else "a bunker stayed empty or nearly empty, see bunker.txt"
+        return None if self.focused("bunker", "--require-success", "--fixture", str(HERE / "bench/1v1/tournament-desert-gla-china.rep"), scenario="bunker", frames=7050) else "a bunker stayed empty or nearly empty, see bunker.txt"
+
+    def garrison(self):
+        return None if self.focused("garrison", "--require-success", "--fixture", str(HERE / "bench/1v1/tournament-desert-gla-china.rep"), scenario="garrison", frames=4900) else "soldiers popped in and out of a building, see garrison.txt"
+
+    def losses(self):
+        return None if self.focused("losses", "--require-success", "--fixture", str(HERE / "bench/tournament-island/tournament-island-gla-china-adjacent.rep"), scenario="lost-buildings", frames=17900) else "the computer handled its losses badly, see losses.txt"
 
     def lan_match(self, name, map_name, frames, guest_folder, *options, extra_env=None):
         # Addresses that never leave this PC.
@@ -298,7 +308,7 @@ class Check:
         return f"{len(worse)} of {len(names)} differ from the recording" if worse else None
 
 
-CHECKS = {"no-rush": Check.no_rush, "bases": Check.bases, "repeat": Check.repeat, "person": Check.person, "workers": Check.workers, "site": Check.site, "capture": Check.capture, "microwave": Check.microwave, "bunker": Check.bunker, "save": Check.save,
+CHECKS = {"no-rush": Check.no_rush, "bases": Check.bases, "repeat": Check.repeat, "person": Check.person, "workers": Check.workers, "site": Check.site, "capture": Check.capture, "microwave": Check.microwave, "bunker": Check.bunker, "garrison": Check.garrison, "losses": Check.losses, "save": Check.save,
           "commands": Check.commands, "recorded": Check.recorded, "replays": Check.replays}
 
 
