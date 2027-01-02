@@ -625,5 +625,9 @@ enum AIRules
 	// @feature TigerWare 01/01/2027 The Demolition General's Combat Cycles, which come with a Terrorist, drive round the known guns to
 	// power plants and lasting income.
 	AI_RULES_CYCLE_RAIDS,
-	AI_RULES_CURRENT = AI_RULES_CYCLE_RAIDS
+	// @feature TigerWare 01/01/2027 Crewed Battle Buses keep their distance as Humvees do. All but one leave a wreck before it falls.
+	AI_RULES_BUSES_KEEP_DISTANCE,
+	// @feature TigerWare 01/01/2027 The Demolition General's Combat Cycles also hit expensive vehicles that are busy firing.
+	AI_RULES_CYCLES_HIT_VEHICLES,
+	AI_RULES_CURRENT = AI_RULES_CYCLES_HIT_VEHICLES
 };

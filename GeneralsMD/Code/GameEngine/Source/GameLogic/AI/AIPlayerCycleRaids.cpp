@@ -33,6 +33,8 @@ const Int MAX_CYCLES = 3;
 const Real BOMB_DAMAGE = 650.0f;	// SuicideBikeBomb does 700
 const Real CYCLE_COST = 550.0f;
 const Real CLOSE_TO_TARGET = 260.0f;
+const Real EXPENSIVE_VEHICLE = 900.0f;
+const Real VEHICLE_DISTANCE = 1500.0f;
 
 Bool carriesTerrorist(const Object *cycle)
 {
@@ -50,6 +52,10 @@ Bool isCycle(const ThingTemplate *unit)
 Real worthOf(const Object *o)
 {
 	const Real cost = Real(o->getTemplate()->friend_getBuildCost());
+	// Only while it is busy firing.
+	if (TheGameLogic->followsAIRules(AI_RULES_CYCLES_HIT_VEHICLES) && o->isKindOf(KINDOF_VEHICLE) && !o->isKindOf(KINDOF_AIRCRAFT) &&
+	    o->isKindOf(KINDOF_CAN_ATTACK) && cost >= EXPENSIVE_VEHICLE)
+		return o->getAI() && o->getAI()->getCurrentVictim() ? cost : 0.0f;
 	if (!o->isKindOf(KINDOF_STRUCTURE) || o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) || o->testStatus(OBJECT_STATUS_SOLD))
 		return 0.0f;
 	// Without power its defenses, radar and factories slow down or stop.
@@ -80,7 +86,8 @@ Object *AIPlayer::cycleRaidTarget(Object *cycle, const Coord3D &from, Int cycles
 			continue;
 		const Real worth = worthOf(o);
 		const Int bombs = max(1, Int(ceilf(o->getBodyModule()->getHealth() / BOMB_DAMAGE)));
-		if (worth <= CYCLE_COST * bombs || bombs > cycles)
+		if (worth <= CYCLE_COST * bombs || bombs > cycles ||
+		    (!o->isKindOf(KINDOF_STRUCTURE) && wingDist(*o->getPosition(), from) > sqr(VEHICLE_DISTANCE)))
 			continue;
 		prey.push_back({o, bombs, (worth - 0.5f * CYCLE_COST * bombs) / (1.0f + WWMath::Sqrtf(wingDist(*o->getPosition(), from)) / 4000.0f)});
 	}
@@ -95,12 +102,14 @@ Object *AIPlayer::cycleRaidTarget(Object *cycle, const Coord3D &from, Int cycles
 		*spot = *o->getPosition();
 		if (!cycle)
 			return o;
-		*spot = maverickComputeOffsetToward(*spot, from, o->getGeometryInfo().getBoundingCircleRadius() + 30.0f);
-		const Bool reachable = TheAI->pathfinder()->adjustToPossibleDestination(cycle, cycle->getAI()->getLocomotorSet(), spot) &&
-		    wingDist(*spot, *o->getPosition()) <= sqr(CLOSE_TO_TARGET - 30.0f);
+		const Bool vehicle = !o->isKindOf(KINDOF_STRUCTURE);
+		if (!vehicle)
+			*spot = maverickComputeOffsetToward(*spot, from, o->getGeometryInfo().getBoundingCircleRadius() + 30.0f);
+		const Bool reachable = vehicle || (TheAI->pathfinder()->adjustToPossibleDestination(cycle, cycle->getAI()->getLocomotorSet(), spot) &&
+		    wingDist(*spot, *o->getPosition()) <= sqr(CLOSE_TO_TARGET - 30.0f));
 		Coord3D next;
 		// They set out only past every known gun: with a way past the defenses alone, Tank Hunters and Gattlings stopped half.
-		if (reachable && wayRoundGuns(cycle, *spot, m_cycleRaid.started != 0, &next))
+		if (reachable && wayRoundGuns(cycle, *spot, vehicle || m_cycleRaid.started != 0, &next))
 			return o;
 		if (TheGlobalData->m_aiTrace)
 			printf("GX_CYCLE_REFUSED %u %d %s reachable=%d guns=%d\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(),
@@ -181,7 +190,7 @@ Bool AIPlayer::startCycleRaid()
 		m_cyclesWithArmyUntil = now + 120u * LOGICFRAMES_PER_SECOND;
 		return FALSE;
 	}
-	if (!target || (m_lastCycleRaid && now < m_lastCycleRaid + 60u * LOGICFRAMES_PER_SECOND))
+	if (!target || (m_lastCycleRaid && now < m_lastCycleRaid + (target->isKindOf(KINDOF_STRUCTURE) ? 60u : 10u) * LOGICFRAMES_PER_SECOND))
 		return FALSE;
 	raid.count = needed;
 	raid.started = m_lastCycleRaid = now;
@@ -238,6 +247,8 @@ void AIPlayer::doCycleRaids()
 		endCycleRaid("nothing left");
 		return;
 	}
+	if (!target->isKindOf(KINDOF_STRUCTURE))
+		raid.spot = *target->getPosition();
 	for (Int i = 0; i < alive; ++i)
 	{
 		AIUpdateInterface *ai = cycles[i]->getAI();

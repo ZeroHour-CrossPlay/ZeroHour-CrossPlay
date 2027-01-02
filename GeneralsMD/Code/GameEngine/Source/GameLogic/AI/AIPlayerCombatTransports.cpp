@@ -381,7 +381,7 @@ void AIPlayer::doCombatTransports()
 	{
 		if (o->getControllingPlayer() != m_player || o->isEffectivelyDead())
 			continue;
-		if (isWheeledCombatTransport(o) && !loadsOwnBus(o))
+		if (isWheeledCombatTransport(o) && (!loadsOwnBus(o) || steersLikeHumvee(o)))
 			transports.push_back(o);
 		else if (fieldRepairs && o->getAI() && !o->isContained() && !o->isDisabled() && maverickIsMobileHealer(o))
 			ambulances.push_back(o);

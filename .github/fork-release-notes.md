@@ -14,7 +14,8 @@ Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/
   - Against people, Maverick draws one of several armies that top players win with, for example Comanches, Marauders, Battle Buses, Overlords, Helixes or Nuke Cannons.
   - Maverick buys what winning top players buy early, in the middle and late in a match: later fewer Rangers and Rebels and more Auroras, Comanches and Rocket Buggies. It no longer builds Sentry Drones.
   - With USA, Maverick builds Avengers for the number of enemy aircraft it has seen. Most of them drive among the tanks, which are as slow. Humvees stay fast, and close up to the Avengers when aircraft come. Late in the match a single Microwave Tank comes along and switches off defenses, preferably healthy ones.
-  - Combat Cycles of Maverick's Demolition General, which come with a Terrorist, drive round the defenses to power plants and lasting income.
+  - Combat Cycles of Maverick's Demolition General, which come with a Terrorist, drive round the defenses to power plants and lasting income, and hit expensive tanks and artillery that are busy firing.
+  - Maverick's Battle Buses keep their distance as Humvees do, and all passengers but one leave a shot-down bus before its wreck falls.
   - They answer the beacons of their teammates. Beside enemy defenses they attack with jets, a general's power and ground forces, beside an attacked base they help. They say what they do, and remove the beacon when it is done.
   - The Air Force General's Raptors gather for big strikes on tanks, troop transports and defenses, most of all where the team attacks, and fly home around air defenses.
   - Maverick's Auroras can destroy all air defenses of a place at once.

@@ -37,6 +37,12 @@ Bool isBattleBus(const Object *o)
 	return strstr(o->getTemplate()->getName().str(), "BattleBus") != nullptr;
 }
 
+// Shot down the first time, a bus stands still as a bunker. When that falls, everyone in it dies.
+Bool isBusWreck(const Object *o)
+{
+	return isBattleBus(o) && o->testArmorSetFlag(ARMORSET_SECOND_LIFE);
+}
+
 Bool isRocketSoldier(const Object *o)
 {
 	return strstr(o->getTemplate()->getName().str(), "TunnelDefender") != nullptr;
@@ -49,8 +55,46 @@ Bool AIPlayer::loadsOwnBus(const Object *unit) const
 	return TheGameLogic->followsAIRules(AI_RULES_BATTLE_BUSES) && m_player->getSide().startsWith("GLA") && isBattleBus(unit);
 }
 
+Bool AIPlayer::steersLikeHumvee(const Object *bus) const
+{
+	return TheGameLogic->followsAIRules(AI_RULES_BUSES_KEEP_DISTANCE) && !isBusWreck(bus) && bus->getContain() &&
+	    bus->getContain()->getContainCount() >= 4;
+}
+
+// They fire from a wreck until it is about to fall, then all but one get out. After the fight everyone leaves it.
+void AIPlayer::leaveBusWrecks()
+{
+	const UnsignedInt now = TheGameLogic->getFrame();
+	if (!TheGameLogic->followsAIRules(AI_RULES_BUSES_KEEP_DISTANCE) || (now + 3 * m_player->getPlayerIndex()) % (LOGICFRAMES_PER_SECOND / 3) != 0)
+		return;
+	for (Object *bus = TheGameLogic->getFirstObject(); bus; bus = bus->getNextObject())
+	{
+		if (bus->getControllingPlayer() != m_player || bus->isEffectivelyDead() || !isBusWreck(bus) || !bus->getContain() ||
+		    bus->getContain()->getContainCount() == 0)
+			continue;
+		const Bool falls = maverickHealthShare(bus) < 0.45f;
+		const Bool over = armedValueNear(*bus->getPosition(), 450.0f, FALSE) <= 0;
+		if (!falls && !over)
+			continue;
+		const ContainedItemsList riders = *bus->getContain()->getContainedItemsList();
+		const Object *stays = over ? nullptr : riders.back();
+		Int told = 0;
+		for (Object *rider : riders)
+		{
+			if (rider == stays || !rider->getAI() || rider->getAI()->getAIStateType() == AI_EXIT)
+				continue;
+			rider->getAI()->aiExit(bus, CMD_FROM_AI);
+			++told;
+		}
+		if (told && TheGlobalData->m_aiTrace)
+			printf("GX_BUS_WRECK %u %d %d aboard=%d health=%.2f %s\n", now, m_player->getPlayerIndex(), int(bus->getID()), int(riders.size()),
+			       maverickHealthShare(bus), over ? "over" : "falls");
+	}
+}
+
 void AIPlayer::doBattleBuses(Bool focused)
 {
+	leaveBusWrecks();
 	if (!TheGameLogic->followsAIRules(AI_RULES_BATTLE_BUSES) || !m_baseCenterSet || !m_player->getSide().startsWith("GLA"))
 		return;
 	const UnsignedInt now = TheGameLogic->getFrame();
@@ -72,6 +116,7 @@ void AIPlayer::doBattleBuses(Bool focused)
 		for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
 		{
 			if (o->getControllingPlayer() != m_player || o->isEffectivelyDead() || !o->getAI()) continue;
+			if (TheGameLogic->followsAIRules(AI_RULES_BUSES_KEEP_DISTANCE) && isBusWreck(o)) continue;
 			if (isBattleBus(o) && o->getContain())
 				buses.push_back({o, Int(o->getContain()->getContainCount()), 0, o->getContain()->getContainMax()});
 			else if (isRocketSoldier(o) && !o->isContained()) rockets.push_back(o);

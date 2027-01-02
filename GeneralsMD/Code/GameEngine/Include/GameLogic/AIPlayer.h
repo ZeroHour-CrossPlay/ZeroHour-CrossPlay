@@ -757,6 +757,8 @@ protected:
 	std::vector<Coord3D> m_avengerCover;	///< not saved: our Avengers in the field with enemy aircraft near, each second anew
 	Object *armyAwayFromHome(const Coord3D &front) const;
 	Int battleBusGoal() const;
+	void leaveBusWrecks();
+	Bool steersLikeHumvee(const Object *bus) const;
 	Bool wantsMicrowaveTank() const;
 	void doMicrowaveTank();
 	void doCycleRaids();
