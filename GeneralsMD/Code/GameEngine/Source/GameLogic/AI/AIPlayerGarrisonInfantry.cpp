@@ -387,6 +387,13 @@ void AIPlayer::garrisonInfantry()
 	for (Int i = 0; i < numInfantry; ++i)
 		if (isRocketInfantry(infantry[i]->getTemplate()))
 			return;
+	trainGarrisonSoldier(wanted, frontInside[0] + frontInside[1] + frontInside[2]);
+}
+
+void AIPlayer::trainGarrisonSoldier(Int wanted, Int inside)
+{
+	const UnsignedInt now = TheGameLogic->getFrame();
+	const Int me = m_player->getPlayerIndex();
 	// One at a time: the next once the last went in, or after 90 s.
 	if (wanted <= 0 || now < m_garrisonerOrdered + 20u * LOGICFRAMES_PER_SECOND || m_player->getMoney()->countMoney() < 600 ||
 	    (m_garrisonTraineeType && now < m_garrisonerOrdered + 90u * LOGICFRAMES_PER_SECOND))
@@ -405,8 +412,106 @@ void AIPlayer::garrisonInfantry()
 		m_garrisonTraineeFloor = floor;
 		if (TheGlobalData->m_aiTrace)
 			printf("GX_GARRISON_TRAIN_ROCKET %u %d %s %d %d\n", now, me, cheapest->getName().str(), wanted,
-			       frontInside[0] + frontInside[1] + frontInside[2]);
+			       inside);
 	}
+}
+
+// A bunker only shoots with soldiers inside, and everyone sees that it is empty.
+void AIPlayer::manBunkers()
+{
+	if (!isMaverickAI() || !m_baseCenterSet || TheGameLogic->isInSinglePlayerGame())
+		return;
+	const Bool enabled = TheGameLogic->followsAIRules(AI_RULES_MANNED_BUNKERS);
+	if (!enabled && !TheGlobalData->m_aiTrace)
+		return;
+	const UnsignedInt now = TheGameLogic->getFrame();
+	const Int me = m_player->getPlayerIndex();
+	struct Bunker { Object *building; Int missing; Int inside; Bool expectsAttack; };
+	std::vector<Bunker> bunkers;
+	for (Object *b = TheGameLogic->getFirstObject(); b; b = b->getNextObject())
+	{
+		const ContainModuleInterface *contain = b->getContain();
+		if (b->getControllingPlayer() != m_player || !contain || !contain->isGarrisonable() || !b->isKindOf(KINDOF_FS_BASE_DEFENSE) ||
+		    b->isKindOf(KINDOF_CAN_ATTACK) || b->isEffectivelyDead() || b->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) || b->testStatus(OBJECT_STATUS_SOLD))
+			continue;
+		const Int enemies = armedValueNear(*b->getPosition(), 1000.0f, FALSE);
+		const Int front = garrisonFront(*b->getPosition(), 500.0f);
+		const Bool attackedLately = front >= 0 && m_frontAttacked[front] && now < m_frontAttacked[front] + 240u * LOGICFRAMES_PER_SECOND;
+		const Int wants = min(Int(contain->getContainMax()), enemies > 0 ? min(5, 2 + enemies / 1000) : attackedLately ? 3 : 1);
+		const Int inside = contain->getContainCount();
+		if (TheGlobalData->m_aiTrace && (now / (2 * LOGICFRAMES_PER_SECOND)) % 5 == 0)
+			printf("GX_BUNKER %u %d %d %d %d %d %.2f %s\n", now, me, int(b->getID()), inside, wants, enemies, healthShare(b), b->getTemplate()->getName().str());
+		const Bool steppedOut = std::any_of(std::begin(m_garrisonEvades), std::end(m_garrisonEvades), [b](const GarrisonEvade &e) { return e.building == b->getID(); });
+		if (inside < wants && !steppedOut)
+			bunkers.push_back({ b, wants - inside, inside, enemies > 0 });
+	}
+	if (!enabled || bunkers.empty())
+		return;
+	std::stable_sort(bunkers.begin(), bunkers.end(), [](const Bunker &a, const Bunker &b) {
+		return a.expectsAttack != b.expectsAttack ? a.expectsAttack : a.inside < b.inside; });
+
+	std::vector<Object *> soldiers;
+	for (Object *unit = TheGameLogic->getFirstObject(); unit; unit = unit->getNextObject())
+	{
+		if (unit->getControllingPlayer() != m_player || unit->isEffectivelyDead() || unit->isContained() || !unit->isKindOf(KINDOF_INFANTRY) ||
+		    !unit->isKindOf(KINDOF_CAN_ATTACK) || unit->isKindOf(KINDOF_HERO) || !unit->getAI() || maverickIsBound(unit) ||
+		    maverickGroundReach(unit) <= 0.0f)
+			continue;
+		if (unit->getAI()->getAIStateType() == AI_ENTER)
+		{
+			for (Bunker &bunker : bunkers)
+				bunker.missing -= unit->getAI()->getEnterTarget() == bunker.building;
+			continue;
+		}
+		const ObjectID id = unit->getID();
+		if (id != m_capturerID && id != m_hijackerID && id != m_scoutID[0] && id != m_scoutID[1] && !isOnOwnJob(id) && !isOilCapturer(id) &&
+		    activeCaptureTarget(unit) == INVALID_ID && !strstr(unit->getTeam()->getPrototype()->getName().str(), "Capture"))
+			soldiers.push_back(unit);
+	}
+
+	const auto isTrainee = [this](const Object *unit) {
+		return m_garrisonTraineeType && unit->getTemplate() == m_garrisonTraineeType && unit->getID() >= m_garrisonTraineeFloor; };
+	Int wanted = 0, inside = 0;
+	for (const Bunker &bunker : bunkers)
+	{
+		const Coord3D &at = *bunker.building->getPosition();
+		inside += bunker.inside;
+		for (Int missing = bunker.missing; missing > 0; --missing)
+		{
+			std::vector<Object *>::iterator best = soldiers.end();
+			Real bestScore = 0.0f;
+			for (std::vector<Object *>::iterator it = soldiers.begin(); it != soldiers.end(); ++it)
+			{
+				Object *unit = *it;
+				// Before an attack those who fight beside the bunker go in, too.
+				const Real reach = isTrainee(unit) ? 3000.0f : unit->getAI()->isIdle() ? 1200.0f : bunker.expectsAttack ? 400.0f : 0.0f;
+				const Real d = wingDist(*unit->getPosition(), at);
+				if (d >= sqr(reach) || !bunker.building->getContain()->isValidContainerFor(unit, TRUE))
+					continue;
+				const Real score = (isRocketInfantry(unit->getTemplate()) ? 2.0f : 1.0f) / (1.0f + WWMath::Sqrtf(d) / 300.0f);
+				if (score > bestScore && (d < sqr(300.0f) || !findEnemyOnTheWay(*unit->getPosition(), at)))
+				{
+					bestScore = score;
+					best = it;
+				}
+			}
+			if (best == soldiers.end())
+			{
+				wanted += missing;
+				break;
+			}
+			Object *unit = *best;
+			soldiers.erase(best);
+			if (unit->getTeam() != m_player->getDefaultTeam())
+				unit->setTeam(m_player->getDefaultTeam());
+			if (isTrainee(unit))
+				m_garrisonTraineeType = nullptr;
+			unit->getAI()->aiEnter(bunker.building, CMD_FROM_AI);
+			if (TheGlobalData->m_aiTrace)
+				printf("GX_BUNKER_ENTER %u %d %d %s %d\n", now, me, int(unit->getID()), unit->getTemplate()->getName().str(), int(bunker.building->getID()));
+		}
+	}
+	trainGarrisonSoldier(wanted, inside);
 }
 
 Bool MaverickAI::ridesInHumvees(const ThingTemplate *infantry)

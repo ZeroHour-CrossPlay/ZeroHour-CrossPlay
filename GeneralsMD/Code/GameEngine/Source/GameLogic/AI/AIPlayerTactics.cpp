@@ -588,7 +588,10 @@ void AIPlayer::doTactics()
 		rallyAtBarracks();
 	}
 	if (TheGameLogic->followsAIRules(AI_RULES_GARRISON_INFANTRY) && (now / (LOGICFRAMES_PER_SECOND / 2)) % 4 == 0)
+	{
+		manBunkers();
 		garrisonInfantry();
+	}
 	if (TheGameLogic->followsAIRules(AI_RULES_GARRISON_HOPS) && (now / (LOGICFRAMES_PER_SECOND / 2)) % 2 == 1)
 		leaveCivilianBuildings();
 	if (TheGameLogic->followsAIRules(AI_RULES_CLAIM_SUPPLIES) && (now / (LOGICFRAMES_PER_SECOND / 2)) % 6 == 1)

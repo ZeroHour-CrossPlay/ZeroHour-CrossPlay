@@ -966,6 +966,8 @@ protected:
 	ObjectID m_garrisonTraineeFloor = INVALID_ID;	///< not saved: it has this id or a higher one
 	UnsignedInt m_frontAttacked[3] = {};	///< not saved: when enemies last came into the base by each way in
 	Int garrisonFront(const Coord3D &at, Real reach) const;
+	void manBunkers();
+	void trainGarrisonSoldier(Int wanted, Int inside);
 	enum { GARRISON_MEMORY = 16 };
 	struct GarrisonSent { ObjectID unit = INVALID_ID; ObjectID building = INVALID_ID; UnsignedInt at = 0; };
 	struct GarrisonRefused { ObjectID building = INVALID_ID; UnsignedInt until = 0; };

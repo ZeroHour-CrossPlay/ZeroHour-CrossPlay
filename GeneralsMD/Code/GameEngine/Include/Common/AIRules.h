@@ -629,5 +629,7 @@ enum AIRules
 	AI_RULES_BUSES_KEEP_DISTANCE,
 	// @feature TigerWare 01/01/2027 The Demolition General's Combat Cycles also hit expensive vehicles that are busy firing.
 	AI_RULES_CYCLES_HIT_VEHICLES,
-	AI_RULES_CURRENT = AI_RULES_CYCLES_HIT_VEHICLES
+	// @feature TigerWare 01/01/2027 One soldier in each of our bunkers, and up to five once enemies come near.
+	AI_RULES_MANNED_BUNKERS,
+	AI_RULES_CURRENT = AI_RULES_MANNED_BUNKERS
 };
