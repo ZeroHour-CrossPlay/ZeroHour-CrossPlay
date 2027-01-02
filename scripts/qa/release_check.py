@@ -10,6 +10,7 @@ person    Against a person the computers save for defenses, also outside the bas
 workers   While Humvees shoot the workers at a supply stash, the computer trains and sends no more of them there.
 site      When tanks shoot at a building under construction, the computer cancels it for its full price.
 capture   When a soldier captures a building, the computer sells it before he is done, but not while a Microwave Tank switches it off.
+microwave A Microwave Tank switches off an enemy building, so a soldier captures it before its computer sells it.
 bunker    A computer puts a soldier into its new bunker, and more when tanks come near.
 save      Two players on a LAN save their match. The host continues it with a guest who doesn't have the save,
           and both PCs compute the same.
@@ -207,6 +208,9 @@ class Check:
             return "a building was captured instead of sold, see capture.txt"
         return None if self.focused("capture-microwaved", "--require-success", scenario="capture-microwaved", frames=4400) else "a microwaved building was sold, see capture-microwaved.txt"
 
+    def microwave(self):
+        return None if self.focused("microwave", "--require-success", "--fixture", str(HERE / "bench/1v1/tournament-desert-gla-usa.rep"), scenario="microwave-capture", frames=5800) else "the building was not captured, see microwave.txt"
+
     def bunker(self):
         return None if self.focused("bunker", "--require-success", "--fixture", str(HERE / "bench/1v1/tournament-desert-gla-china.rep"), scenario="bunker", frames=6600) else "a bunker stayed empty or nearly empty, see bunker.txt"
 
@@ -294,7 +298,7 @@ class Check:
         return f"{len(worse)} of {len(names)} differ from the recording" if worse else None
 
 
-CHECKS = {"no-rush": Check.no_rush, "bases": Check.bases, "repeat": Check.repeat, "person": Check.person, "workers": Check.workers, "site": Check.site, "capture": Check.capture, "bunker": Check.bunker, "save": Check.save,
+CHECKS = {"no-rush": Check.no_rush, "bases": Check.bases, "repeat": Check.repeat, "person": Check.person, "workers": Check.workers, "site": Check.site, "capture": Check.capture, "microwave": Check.microwave, "bunker": Check.bunker, "save": Check.save,
           "commands": Check.commands, "recorded": Check.recorded, "replays": Check.replays}
 
 

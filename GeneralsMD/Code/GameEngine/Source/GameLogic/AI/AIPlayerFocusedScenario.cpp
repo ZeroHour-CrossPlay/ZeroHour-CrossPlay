@@ -182,6 +182,33 @@ void captureBuilding(FocusedState &s, const Player *owner, Player *enemy, Bool m
 		printf("GX_QA_END %u %d 0 %d\n", now, owner->getPlayerIndex(), int(building != nullptr));
 }
 
+// An army with Rangers and a Microwave Tank stands beside an enemy building that its computer sells before a capture.
+void offerMicrowaveCapture(FocusedState &s, Player *player, Player *enemy)
+{
+	const UnsignedInt now = TheGameLogic->getFrame(), from = 100 * LOGICFRAMES_PER_SECOND;
+	Coord3D home{}, other{};
+	if (now == from && maverickStartPositionLoc(player->getMpStartIndex(), &home) && maverickStartPositionLoc(enemy->getMpStartIndex(), &other))
+	{
+		if (const UpgradeTemplate *u = TheUpgradeCenter->findUpgrade("Upgrade_InfantryCaptureBuilding"))
+			player->addUpgrade(u, UPGRADE_STATUS_COMPLETE);
+		// Away from both bases.
+		Coord3D spot = maverickComputeOffsetToward(home, other, 650.0f);
+		spot.x += 600.0f;
+		if (const Object *building = spawn(s, enemy, "GLAArmsDealer", ground(spot)))
+			printf("GX_QA_CAPTURE %u %d %d %d %s\n", now, enemy->getPlayerIndex(), int(building->getID()), building->getTemplate()->calcCostToBuild(enemy),
+			       building->getTemplate()->getName().str());
+		spot.x -= 300.0f;
+		spot.y -= 120.0f;
+		for (const char *unit : { "AmericaTankPaladin", "AmericaTankPaladin", "AmericaTankPaladin", "AmericaTankMicrowave", "AmericaInfantryRanger", "AmericaInfantryRanger", "AmericaInfantryRanger" })
+		{
+			spawn(s, player, unit, ground(spot));
+			spot.y += 60.0f;
+		}
+	}
+	if (now == from + 90 * LOGICFRAMES_PER_SECOND)
+		printf("GX_QA_END %u %d 0 0\n", now, player->getPlayerIndex());
+}
+
 // A new bunker outside the base, and a minute later three tanks near it that wait.
 void approachBunker(FocusedState &s, Player *owner, Player *enemy)
 {
@@ -227,23 +254,24 @@ Bool AIPlayer::runFocusedScenario()
 	const Bool microwaved = strcmp(mode, "capture-microwaved") == 0;
 	const Bool capture = strcmp(mode, "capture") == 0 || microwaved;
 	const Bool bunker = strcmp(mode, "bunker") == 0;
+	const Bool microwaveCapture = strcmp(mode, "microwave-capture") == 0;
 	const Bool hijackDetector = strcmp(mode, "hijack-detector") == 0;
 	const Bool hijackInBase = strcmp(mode, "hijack-base") == 0;
 	const Bool hijack = strcmp(mode, "hijack") == 0 || hijackDetector || hijackInBase;
-	if (!buster && !bus && !demo && !oil && !hijack && !workers && !site && !capture && !bunker) return FALSE;
-	if (!m_player->getSide().startsWith(buster ? "America" : oil || bunker ? "China" : "GLA")) return TRUE;
+	if (!buster && !bus && !demo && !oil && !hijack && !workers && !site && !capture && !bunker && !microwaveCapture) return FALSE;
+	if (!m_player->getSide().startsWith(buster || microwaveCapture ? "America" : oil || bunker ? "China" : "GLA")) return !microwaveCapture;
 	Player *enemy = nullptr;
 	for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
 	{
 		Player *p = ThePlayerList->getNthPlayer(i);
-		if (p && p->isPlayableSide() && (hijack ? (p->getSide().startsWith("China") || p->getSide().startsWith("America")) : demo ? p->getSide().startsWith("China") : p->getSide().startsWith(buster || oil || bunker ? "GLA" : "America")) &&
+		if (p && p->isPlayableSide() && (hijack ? (p->getSide().startsWith("China") || p->getSide().startsWith("America")) : demo ? p->getSide().startsWith("China") : p->getSide().startsWith(buster || oil || bunker || microwaveCapture ? "GLA" : "America")) &&
 		    m_player->getRelationship(p->getDefaultTeam()) == ENEMIES) { enemy = p; break; }
 	}
 	if (!enemy) return TRUE;
 	static FocusedState s;
 	const UnsignedInt now = TheGameLogic->getFrame();
 	// The attacked computer plays on as usual.
-	if (workers || site || capture || bunker)
+	if (workers || site || capture || bunker || microwaveCapture)
 	{
 		if (workers)
 			huntWorkers(s, m_player, enemy);
@@ -251,6 +279,8 @@ Bool AIPlayer::runFocusedScenario()
 			attackSite(s, m_player, enemy);
 		else if (bunker)
 			approachBunker(s, m_player, enemy);
+		else if (microwaveCapture)
+			offerMicrowaveCapture(s, m_player, enemy);
 		else
 			captureBuilding(s, m_player, enemy, microwaved);
 		return FALSE;

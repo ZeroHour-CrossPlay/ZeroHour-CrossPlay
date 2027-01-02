@@ -406,7 +406,7 @@ def summary_hijack(cases):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("scenario", choices=["buster", "buster-split", "buster-confirm", "buster-adaptive", "buster-preferred-stage", "bus", "demo", "demo-salvage", "oil", "hijack", "hijack-base", "hijack-detector", "workers", "site", "capture", "capture-microwaved", "bunker"])
+    p.add_argument("scenario", choices=["buster", "buster-split", "buster-confirm", "buster-adaptive", "buster-preferred-stage", "bus", "demo", "demo-salvage", "oil", "hijack", "hijack-base", "hijack-detector", "workers", "site", "capture", "capture-microwaved", "microwave-capture", "bunker"])
     p.add_argument("--exe", required=True, type=Path)
     p.add_argument("--asset-path", required=True, type=Path)
     p.add_argument("--out", required=True, type=Path)
@@ -465,7 +465,7 @@ def main():
         data = parse_site(lines)
     elif args.scenario == "capture":
         data = parse_capture(lines)
-    elif args.scenario == "capture-microwaved":
+    elif args.scenario in ("capture-microwaved", "microwave-capture"):
         data = parse_capture(lines)
         data["objective_success"] = data["captured"] and not data["sold"]
     elif args.scenario == "bunker":
@@ -485,7 +485,7 @@ def main():
         scenario_complete = bool(data) and sum(c["complete"] for c in data) >= expected
     elif args.scenario == "workers":
         scenario_complete = data["complete"] and bool(data["setup"]["workers"])
-    elif args.scenario in ("site", "capture", "capture-microwaved", "bunker"):
+    elif args.scenario in ("site", "capture", "capture-microwaved", "microwave-capture", "bunker"):
         scenario_complete = data["complete"] and bool(data["setup"])
     elif args.scenario.startswith("demo") or args.scenario == "oil":
         scenario_complete = bool(data.get("setup") and data.get("last_state"))
@@ -506,7 +506,7 @@ def main():
     if args.max_workers_lost is not None and data["lost_later"] > args.max_workers_lost:
         gate_failed = True
     return int(not complete or not scenario_complete or bool(manifest["errors"]) or gate_failed or
-               (args.require_success and (args.scenario.startswith("demo") or args.scenario in ("oil", "site", "capture", "capture-microwaved", "bunker")) and not data["objective_success"]))
+               (args.require_success and (args.scenario.startswith("demo") or args.scenario in ("oil", "site", "capture", "capture-microwaved", "microwave-capture", "bunker")) and not data["objective_success"]))
 
 
 if __name__ == "__main__":
