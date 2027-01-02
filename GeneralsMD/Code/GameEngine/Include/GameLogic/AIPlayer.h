@@ -746,6 +746,41 @@ protected:
 	Int drawForMatch(UnsignedInt topic, Int choices) const;
 	Bool makesBigStrikes() const;
 	Bool isStyleMainUnit(const ThingTemplate *unit) const;
+	Bool hasNoShare(const ThingTemplate *unit) const;
+	void fadeArmySpending();
+	Int enemyAircraft(Bool *airForce = nullptr) const;
+	Int avengersWanted() const;
+	void doAvengers();
+	Bool tanksAround(const Coord3D &at, Real range, Coord3D *middle) const;
+	const Object *aircraftNear(const Coord3D &at, Real range) const;
+	Bool avengerCover(const Coord3D &from, Coord3D *to) const;
+	std::vector<Coord3D> m_avengerCover;	///< not saved: our Avengers in the field with enemy aircraft near, each second anew
+	Object *armyAwayFromHome(const Coord3D &front) const;
+	Int battleBusGoal() const;
+	Bool wantsMicrowaveTank() const;
+	void doMicrowaveTank();
+	void doCycleRaids();
+	Object *cycleRaidTarget(Object *cycle, const Coord3D &from, Int cycles, Coord3D *spot, Int *needed);
+	Bool startCycleRaid();
+	void endCycleRaid(const char *why);
+	Bool isCycleRaider(ObjectID id) const;
+	Bool wayRoundGuns(Object *unit, const Coord3D &to, Bool onlyDefenses, Coord3D *next) const;
+	struct CycleRaid
+	{
+		ObjectID members[3] = {};
+		Coord3D way[3] = {};	///< the point each drives to now
+		Int count = 0;
+		ObjectID target = INVALID_ID;
+		Coord3D spot = {};	///< beside the target
+		Int looks = 0;	///< one target a look, as searching ways takes long
+		UnsignedInt found = 0;	///< frames: last target with a way, the first cycle came home, they set out, guns closed the way
+		UnsignedInt waiting = 0;
+		UnsignedInt started = 0;
+		UnsignedInt blocked = 0;
+	};
+	CycleRaid m_cycleRaid;	///< not saved: the Combat Cycles kept for a raid, or out on one (started)
+	UnsignedInt m_lastCycleRaid = 0;
+	UnsignedInt m_cyclesWithArmyUntil = 0;
 	Bool wantsStyleUpgrade(const UpgradeTemplate *upgrade) const;
 	const char *styleScience() const;
 	Bool needsSalvageForGun(const Object *unit) const;
@@ -773,8 +808,9 @@ protected:
 		Real money = 0;
 	};
 	enum { MAX_UNIT_SPEND = 48 };
-	std::vector<UnitSpend> m_unitSpend;	///< money spent on each army unit trained, in the order first trained
-	Real m_armySpend = 0;	///< total of m_unitSpend
+	std::vector<UnitSpend> m_unitSpend;	///< money spent on each army unit trained, in the order first trained; fades from AI_RULES_ARMY_BY_MINUTE
+	Real m_armySpend = 0;	///< the same for all units, never fading
+	Real armyMixSpend() const;
 	struct AirStrike
 	{
 		ObjectID unit[4] = { INVALID_ID, INVALID_ID, INVALID_ID, INVALID_ID };

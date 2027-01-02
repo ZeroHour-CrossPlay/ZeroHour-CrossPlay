@@ -510,6 +510,12 @@ Real MaverickAI::maverickAttackRange( const Object *obj )
 // GeneralsX @feature ClaudeCode 18/12/2026 How far the gun a unit fires on its own reaches the ground. A Patriot
 // Battery's linked secondary (450) only fires while another Patriot does, so reading the current weapon
 // made artillery (300-350) think it never outranged one. Found by Zero Hour Reforged.
+Real MaverickAI::maverickHealthShare( const Object *obj )
+{
+	const BodyModuleInterface *body = obj->getBodyModule();
+	return body && body->getMaxHealth() > 0.0f ? body->getHealth() / body->getMaxHealth() : 1.0f;
+}
+
 Real MaverickAI::maverickGroundReach( const Object *obj )
 {
 	const Weapon *w = obj ? obj->getWeaponInWeaponSlot( PRIMARY_WEAPON ) : nullptr;

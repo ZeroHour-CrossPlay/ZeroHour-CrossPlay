@@ -378,7 +378,7 @@ Bool limitedExposureRoute(const Object *unit,const Coord3D &from,const Coord3D &
 	return reached && length<=240.0f && risk<=90.0f;
 }
 Bool detectorFlank(Object *unit,const Coord3D &from,const Coord3D &to,
-                   const std::vector<RouteCircle> &circles,Coord3D *way,Real *costOut)
+                   const std::vector<RouteCircle> &circles,Coord3D *way,Real *costOut,Int maxProbes=12)
 {
 	if (circles.empty() || !onMap(to)) return FALSE;
 	for (const RouteCircle &c:circles) if (wingDist(to,c.center)<sqr(c.radius)) return FALSE;
@@ -405,7 +405,7 @@ Bool detectorFlank(Object *unit,const Coord3D &from,const Coord3D &to,
 	Int probes=0;
 	for (const Way &w:candidates)
 	{
-		if (w.bound>=best || probes++>=12) break;
+		if (w.bound>=best || probes++>=maxProbes) break;
 		Real a=0,b=0;
 		if (clearGroundRoute(unit,from,w.point,circles,&a) && clearGroundRoute(unit,w.point,to,circles,&b) && a+b<best)
 		{best=a+b;*way=w.point;}
@@ -423,6 +423,31 @@ Bool AIPlayer::safeSneakPath(const Object *unit,const Coord3D &from,const Coord3
 	std::vector<RouteCircle> circles;
 	for (Int i=0;i<eyes.count;++i) circles.push_back({eyes.at[i],350.0f});
 	return clearGroundRoute(unit,from,to,circles);
+}
+
+// Where to drive next on a way to 'to' that stays out of the reach of every enemy gun we know, or only of the defenses:
+// there, or to one point beside them first. FALSE when there is no such way.
+Bool AIPlayer::wayRoundGuns(Object *unit, const Coord3D &to, Bool onlyDefenses, Coord3D *next) const
+{
+	std::vector<RouteCircle> circles;
+	for (Object *e = TheGameLogic->getFirstObject(); e && circles.size() < 64; e = e->getNextObject())
+	{
+		if (e->isEffectivelyDead() || !e->isKindOf(KINDOF_CAN_ATTACK) || e->isKindOf(KINDOF_AIRCRAFT) || e->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) ||
+		    (onlyDefenses && !e->isKindOf(KINDOF_STRUCTURE)) ||
+		    m_player->getRelationship(e->getTeam()) != ENEMIES || !maverickKnowsAbout(e, m_player->getPlayerIndex()))
+			continue;
+		const Real reach = maverickGroundReach(e);
+		if (reach > 0.0f)
+			circles.push_back({*e->getPosition(), reach + (e->isKindOf(KINDOF_STRUCTURE) ? 50.0f : 20.0f)});
+	}
+	const Coord3D from = *unit->getPosition();
+	if (clearGroundRoute(unit, from, to, circles))
+	{
+		*next = to;
+		return TRUE;
+	}
+	Real length = 0.0f;
+	return detectorFlank(unit, from, to, circles, next, &length, 4);
 }
 
 // GeneralsX @feature Codex 21/12/2026 Try an early walking stealth Hijacker

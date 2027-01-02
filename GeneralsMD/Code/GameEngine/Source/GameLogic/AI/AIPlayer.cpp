@@ -4059,7 +4059,11 @@ void AIPlayer::update()
 		doTechnicalSafety();
 		doAirStrikes();
 		saveForHeavyTank();
+		fadeArmySpending();
 		followArmyStyle();
+		doAvengers();
+		doMicrowaveTank();
+		doCycleRaids();
 		fitTankAddons();
 		scanInvisibleAttackers();
 		buyUpgradesThatPay();

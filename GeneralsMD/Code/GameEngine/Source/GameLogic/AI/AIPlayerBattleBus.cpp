@@ -24,6 +24,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "AIArmyShares.h"
 #include "MaverickAI.h"
 #include <algorithm>
 
@@ -223,7 +224,7 @@ void AIPlayer::doBattleBuses(Bool focused)
 		}
 		if (focused) return;
 		Int queued = 0;
-		const Int wanted = money >= 6000 ? 3 : 2;
+		const Int wanted = battleBusGoal();
 		if (!TheGameLogic->followsAIRules(AI_RULES_FORWARD_STAGING))
 		{
 			if (Int(buses.size()) < wanted && money >= 2500)
@@ -479,7 +480,7 @@ void AIPlayer::unloadDoomedTransports()
 	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
 	{
 		if (o->getControllingPlayer() != m_player || o->isEffectivelyDead() || !o->isKindOf(KINDOF_VEHICLE) ||
-		    o->isKindOf(KINDOF_AIRCRAFT) || !o->getAI() || strstr(o->getTemplate()->getName().str(), "BattleBus"))
+		    o->isKindOf(KINDOF_AIRCRAFT) || !o->getAI() || strstr(o->getTemplate()->getName().str(), "BattleBus") || isCycleRaider(o->getID()))
 			continue;
 		ContainModuleInterface *contain = o->getContain();
 		const BodyModuleInterface *body = o->getBodyModule();
@@ -491,4 +492,12 @@ void AIPlayer::unloadDoomedTransports()
 			printf("GX_TRANSPORT_BAILOUT %u %d %d %s %u\n", now, m_player->getPlayerIndex(), int(o->getID()),
 			       o->getTemplate()->getName().str(), contain->getContainCount());
 	}
+}
+
+// Two or three, and where buses are the army one more every three minutes, up to six.
+Int AIPlayer::battleBusGoal() const
+{
+	if (armyStyle() == STYLE_BUSES)
+		return min(6, 2 + Int(TheGameLogic->getFrame() / (180u * LOGICFRAMES_PER_SECOND)));
+	return m_player->getMoney()->countMoney() >= 6000 ? 3 : 2;
 }

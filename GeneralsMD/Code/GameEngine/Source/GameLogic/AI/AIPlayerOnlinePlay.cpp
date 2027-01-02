@@ -26,6 +26,7 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 #include <algorithm>
+#include "AIArmyShares.h"
 #include "MaverickAI.h"
 #include "GameNetwork/NetworkInterface.h"
 
@@ -33,12 +34,6 @@ using namespace MaverickAI;
 
 namespace
 {
-Bool endsWith(const AsciiString &name, const char *suffix)
-{
-	const Int length = Int(strlen(suffix));
-	return name.getLength() >= length && strcmp(name.str() + name.getLength() - length, suffix) == 0;
-}
-
 // ---- Build order --------------------------------------------------------------------------------
 
 struct DueBuilding
@@ -46,13 +41,6 @@ struct DueBuilding
 	const char *suffix;
 	Int tenths;	///< minute of the first one, in tenths
 };
-
-// @bugfix TigerWare 30/12/2026 Replays of 1.6.22 and 1.6.23 ran apart: their AI took its build times and army mix from
-// all online players, newer ones from the winners.
-Bool playsLikeWinners()
-{
-	return TheGameLogic->followsAIRules(AI_RULES_UPGRADES_THAT_PAY);
-}
 
 // Median minute of the first building of each kind online, for the buildings that at least half the players
 // of a general had in their first ten minutes; power, Barracks and supplies come first anyway. The winners' minutes
@@ -87,227 +75,6 @@ Int onlineSchedule(const AsciiString &side, DueBuilding *out)
 }
 
 // ---- Army mix -----------------------------------------------------------------------------------
-
-const Int MAX_SHARES = 12;
-
-struct UnitShare
-{
-	const char *unit;	///< end of the template name, so every general's variant counts
-	Int percent;
-};
-
-struct GeneralShares
-{
-	const char *side;
-	UnitShare units[MAX_SHARES];
-};
-
-// Share of all army spending (infantry, vehicles, aircraft; not builders and supply trucks) of the winners of the
-// online games, per general, for the general's own units at 2% and more (analysis/winners_tables.py in the replay lab).
-const GeneralShares kOnlineArmy[] =
-{
-	{ "America", { {"AmericaVehicleHumvee", 19}, {"AmericaJetAurora", 16}, {"AmericaVehicleComanche", 14},
-		{"AmericaInfantryMissileDefender", 12}, {"AmericaTankAvenger", 11}, {"AmericaTankPaladin", 10},
-		{"AmericaVehicleTomahawk", 6}, {"AmericaTankCrusader", 5} } },
-	{ "AmericaAirForceGeneral", { {"AmericaVehicleComanche", 29}, {"AmericaVehicleHumvee", 16},
-		{"AmericaJetAurora", 15}, {"AmericaInfantryMissileDefender", 13}, {"AmericaVehicleTomahawk", 9},
-		{"AmericaTankAvenger", 8}, {"AmericaJetRaptor", 5} } },
-	{ "AmericaLaserGeneral", { {"AmericaVehicleHumvee", 24}, {"AmericaTankCrusader", 20}, {"AmericaJetAurora", 16},
-		{"AmericaInfantryMissileDefender", 12}, {"AmericaVehicleComanche", 10}, {"AmericaTankAvenger", 10},
-		{"AmericaInfantryPathfinder", 2} } },
-	{ "AmericaSuperWeaponGeneral", { {"AmericaJetAurora", 39}, {"AmericaVehicleHumvee", 21},
-		{"AmericaInfantryMissileDefender", 11}, {"AmericaVehicleComanche", 9}, {"AmericaVehicleTomahawk", 8},
-		{"AmericaTankAvenger", 7} } },
-	{ "China", { {"ChinaTankOverlord", 26}, {"ChinaInfantryHacker", 14}, {"ChinaJetMIG", 10},
-		{"ChinaTankGattling", 10}, {"ChinaVehicleInfernoCannon", 9}, {"ChinaInfantryTankHunter", 7},
-		{"ChinaTankBattleMaster", 6}, {"ChinaVehicleHelix", 5}, {"ChinaVehicleNukeLauncher", 3},
-		{"ChinaVehicleListeningOutpost", 2} } },
-	{ "ChinaInfantryGeneral", { {"ChinaVehicleTroopCrawler", 22}, {"ChinaVehicleListeningOutpost", 20},
-		{"ChinaInfantryHacker", 13}, {"ChinaInfantryTankHunter", 10}, {"ChinaVehicleInfernoCannon", 10},
-		{"ChinaJetMIG", 9}, {"ChinaVehicleHelix", 5}, {"ChinaInfantryMiniGunner", 5} } },
-	{ "ChinaNukeGeneral", { {"ChinaTankOverlord", 23}, {"ChinaJetMIG", 20}, {"ChinaInfantryHacker", 14},
-		{"ChinaTankGattling", 11}, {"ChinaTankBattleMaster", 7}, {"ChinaVehicleInfernoCannon", 6},
-		{"ChinaInfantryTankHunter", 5}, {"ChinaVehicleHelix", 3}, {"ChinaVehicleListeningOutpost", 3},
-		{"ChinaVehicleNukeLauncher", 2} } },
-	{ "ChinaTankGeneral", { {"ChinaTankEmperor", 23}, {"ChinaInfantryHacker", 19}, {"ChinaTankGattling", 14},
-		{"ChinaTankBattleMaster", 11}, {"ChinaJetMIG", 11}, {"ChinaInfantryTankHunter", 6}, {"ChinaVehicleHelix", 4},
-		{"ChinaVehicleListeningOutpost", 3}, {"ChinaInfantryRedguard", 2} } },
-	{ "GLA", { {"GLAVehicleQuadCannon", 33}, {"GLAVehicleRocketBuggy", 18}, {"GLATankScorpion", 14},
-		{"GLAInfantryTunnelDefender", 11}, {"GLAVehicleScudLauncher", 5}, {"GLATankMarauder", 4},
-		{"GLAInfantryStingerSoldier", 2}, {"GLAVehicleBattleBus", 2} } },
-	{ "GLADemolitionGeneral", { {"GLAVehicleQuadCannon", 31}, {"GLAVehicleRocketBuggy", 17},
-		{"GLAVehicleCombatBike", 14}, {"GLATankScorpion", 10}, {"GLAInfantryTunnelDefender", 8},
-		{"GLAVehicleScudLauncher", 4}, {"GLATankMarauder", 3} } },
-	{ "GLAStealthGeneral", { {"GLAVehicleQuadCannon", 46}, {"GLAVehicleRocketBuggy", 23},
-		{"GLAInfantryTunnelDefender", 14}, {"GLAVehicleBattleBus", 3}, {"GLAInfantryStingerSoldier", 2} } },
-	{ "GLAToxinGeneral", { {"GLAVehicleQuadCannon", 31}, {"GLAVehicleRocketBuggy", 17}, {"GLATankScorpion", 15},
-		{"GLAInfantryTunnelDefender", 12}, {"GLATankMarauder", 6}, {"GLAVehicleScudLauncher", 6},
-		{"GLAVehicleBattleBus", 3}, {"GLAInfantryStingerSoldier", 2} } },
-};
-
-const GeneralShares kAllPlayersArmy[] =
-{
-	{ "America", { {"AmericaVehicleHumvee", 18}, {"AmericaJetAurora", 13}, {"AmericaTankAvenger", 13},
-		{"AmericaTankPaladin", 13}, {"AmericaInfantryMissileDefender", 12}, {"AmericaVehicleComanche", 11},
-		{"AmericaVehicleTomahawk", 8}, {"AmericaTankCrusader", 5}, {"AmericaInfantryPathfinder", 2}, {"AmericaJetRaptor", 2} } },
-	{ "AmericaAirForceGeneral", { {"AmericaVehicleComanche", 25}, {"AmericaVehicleHumvee", 19},
-		{"AmericaInfantryMissileDefender", 15}, {"AmericaJetAurora", 12}, {"AmericaTankAvenger", 9},
-		{"AmericaVehicleTomahawk", 8}, {"AmericaJetRaptor", 7} } },
-	{ "AmericaLaserGeneral", { {"AmericaVehicleHumvee", 21}, {"AmericaTankCrusader", 19}, {"AmericaJetAurora", 15},
-		{"AmericaInfantryMissileDefender", 13}, {"AmericaTankAvenger", 13}, {"AmericaVehicleComanche", 10},
-		{"AmericaInfantryPathfinder", 2} } },
-	{ "AmericaSuperWeaponGeneral", { {"AmericaJetAurora", 31}, {"AmericaVehicleHumvee", 23},
-		{"AmericaInfantryMissileDefender", 11}, {"AmericaVehicleComanche", 11}, {"AmericaTankAvenger", 10},
-		{"AmericaVehicleTomahawk", 8} } },
-	{ "China", { {"ChinaTankOverlord", 21}, {"ChinaInfantryHacker", 15}, {"ChinaTankGattling", 12}, {"ChinaJetMIG", 11},
-		{"ChinaVehicleInfernoCannon", 9}, {"ChinaTankBattleMaster", 7}, {"ChinaInfantryTankHunter", 7},
-		{"ChinaVehicleHelix", 5}, {"ChinaVehicleNukeLauncher", 2}, {"ChinaVehicleListeningOutpost", 2},
-		{"ChinaInfantryRedguard", 2} } },
-	{ "ChinaInfantryGeneral", { {"ChinaVehicleListeningOutpost", 20}, {"ChinaVehicleTroopCrawler", 19},
-		{"ChinaInfantryHacker", 14}, {"ChinaInfantryTankHunter", 11}, {"ChinaJetMIG", 10}, {"ChinaVehicleInfernoCannon", 9},
-		{"ChinaInfantryMiniGunner", 5}, {"ChinaVehicleHelix", 5}, {"ChinaVehicleNukeLauncher", 2} } },
-	{ "ChinaNukeGeneral", { {"ChinaTankOverlord", 19}, {"ChinaJetMIG", 19}, {"ChinaInfantryHacker", 16},
-		{"ChinaTankGattling", 12}, {"ChinaTankBattleMaster", 9}, {"ChinaInfantryTankHunter", 6},
-		{"ChinaVehicleInfernoCannon", 5}, {"ChinaVehicleHelix", 3}, {"ChinaVehicleListeningOutpost", 2},
-		{"ChinaVehicleNukeLauncher", 2}, {"ChinaInfantryRedguard", 2} } },
-	{ "ChinaTankGeneral", { {"ChinaTankEmperor", 23}, {"ChinaInfantryHacker", 18}, {"ChinaTankGattling", 14},
-		{"ChinaTankBattleMaster", 11}, {"ChinaJetMIG", 11}, {"ChinaInfantryTankHunter", 7}, {"ChinaVehicleHelix", 4},
-		{"ChinaVehicleListeningOutpost", 3}, {"ChinaInfantryRedguard", 2}, {"ChinaTankDragon", 2} } },
-	{ "GLA", { {"GLAVehicleQuadCannon", 33}, {"GLAVehicleRocketBuggy", 19}, {"GLATankScorpion", 13},
-		{"GLAInfantryTunnelDefender", 12}, {"GLAVehicleScudLauncher", 5}, {"GLATankMarauder", 4},
-		{"GLAInfantryStingerSoldier", 2}, {"GLAVehicleBattleBus", 2} } },
-	{ "GLADemolitionGeneral", { {"GLAVehicleQuadCannon", 32}, {"GLAVehicleRocketBuggy", 15}, {"GLAVehicleCombatBike", 13},
-		{"GLATankScorpion", 12}, {"GLAInfantryTunnelDefender", 10}, {"GLAVehicleScudLauncher", 4},
-		{"GLAVehicleBattleBus", 2}, {"GLAInfantryStingerSoldier", 2}, {"GLATankMarauder", 2} } },
-	{ "GLAStealthGeneral", { {"GLAVehicleQuadCannon", 42}, {"GLAVehicleRocketBuggy", 23}, {"GLAInfantryTunnelDefender", 15},
-		{"GLAVehicleBattleBus", 4}, {"GLAInfantryStingerSoldier", 2} } },
-	{ "GLAToxinGeneral", { {"GLAVehicleQuadCannon", 32}, {"GLAVehicleRocketBuggy", 17}, {"GLATankScorpion", 15},
-		{"GLAInfantryTunnelDefender", 12}, {"GLAVehicleScudLauncher", 5}, {"GLATankMarauder", 4},
-		{"GLAInfantryStingerSoldier", 3}, {"GLAVehicleBattleBus", 3} } },
-};
-
-// Armies top players win with besides their usual one, about as often.
-enum ArmyStyle { STYLE_USUAL, STYLE_HEAVY_TANKS, STYLE_MIGS, STYLE_NUKE_CANNONS, STYLE_INFERNOS, STYLE_LIGHT_TANKS,
-	STYLE_HUMVEES, STYLE_COMANCHES, STYLE_AURORAS, STYLE_TANKS, STYLE_BUGGIES, STYLE_QUADS,
-	STYLE_RAPTORS, STYLE_SCUDS, STYLE_MARAUDERS, STYLE_OUTPOSTS, STYLE_COUNT };
-
-struct StyleShares
-{
-	Int style;
-	GeneralShares army;
-};
-
-const StyleShares kArmyStyles[] =
-{
-	{ STYLE_HEAVY_TANKS, { "China", { {"ChinaTankOverlord", 36}, {"ChinaJetMIG", 14}, {"ChinaInfantryHacker", 14}, {"ChinaTankGattling", 13},
-		{"ChinaVehicleInfernoCannon", 8}, {"ChinaTankECM", 5}, {"ChinaInfantryTankHunter", 5} } } },
-	{ STYLE_MIGS, { "China", { {"ChinaJetMIG", 38}, {"ChinaInfantryHacker", 14}, {"ChinaTankOverlord", 13}, {"ChinaInfantryTankHunter", 13},
-		{"ChinaTankGattling", 10}, {"ChinaTankDragon", 5} } } },
-	{ STYLE_LIGHT_TANKS, { "China", { {"ChinaTankGattling", 24}, {"ChinaTankBattleMaster", 20}, {"ChinaInfantryHacker", 14},
-		{"ChinaTankOverlord", 12}, {"ChinaJetMIG", 12}, {"ChinaInfantryTankHunter", 8}, {"ChinaVehicleInfernoCannon", 5} } } },
-
-	{ STYLE_HEAVY_TANKS, { "ChinaNukeGeneral", { {"ChinaTankOverlord", 36}, {"ChinaInfantryHacker", 14}, {"ChinaTankGattling", 13},
-		{"ChinaJetMIG", 10}, {"ChinaInfantryTankHunter", 10}, {"ChinaVehicleHelix", 6}, {"ChinaTankECM", 5} } } },
-	{ STYLE_MIGS, { "ChinaNukeGeneral", { {"ChinaJetMIG", 36}, {"ChinaTankOverlord", 14}, {"ChinaInfantryHacker", 14},
-		{"ChinaInfantryTankHunter", 13}, {"ChinaTankGattling", 8}, {"ChinaVehicleNukeLauncher", 6}, {"ChinaTankDragon", 4} } } },
-	{ STYLE_LIGHT_TANKS, { "ChinaNukeGeneral", { {"ChinaTankBattleMaster", 22}, {"ChinaTankGattling", 16}, {"ChinaInfantryHacker", 14},
-		{"ChinaTankOverlord", 12}, {"ChinaVehicleInfernoCannon", 10}, {"ChinaJetMIG", 10}, {"ChinaTankDragon", 8}, {"ChinaInfantryTankHunter", 6} } } },
-
-	{ STYLE_HEAVY_TANKS, { "ChinaTankGeneral", { {"ChinaTankEmperor", 40}, {"ChinaInfantryHacker", 14}, {"ChinaTankGattling", 10},
-		{"ChinaInfantryTankHunter", 8}, {"ChinaVehicleHelix", 7}, {"ChinaTankDragon", 6}, {"ChinaTankECM", 5}, {"ChinaJetMIG", 5} } } },
-	{ STYLE_MIGS, { "ChinaTankGeneral", { {"ChinaJetMIG", 36}, {"ChinaTankEmperor", 14}, {"ChinaInfantryHacker", 14}, {"ChinaTankGattling", 12},
-		{"ChinaInfantryTankHunter", 11}, {"ChinaTankBattleMaster", 7} } } },
-	{ STYLE_LIGHT_TANKS, { "ChinaTankGeneral", { {"ChinaTankGattling", 31}, {"ChinaInfantryHacker", 14}, {"ChinaTankBattleMaster", 14},
-		{"ChinaJetMIG", 12}, {"ChinaTankEmperor", 11}, {"ChinaInfantryTankHunter", 9} } } },
-
-	{ STYLE_NUKE_CANNONS, { "China", { {"ChinaTankOverlord", 22}, {"ChinaVehicleNukeLauncher", 16}, {"ChinaInfantryHacker", 13},
-		{"ChinaTankGattling", 12}, {"ChinaTankBattleMaster", 10}, {"ChinaInfantryTankHunter", 9}, {"ChinaJetMIG", 8}, {"ChinaVehicleHelix", 4} } } },
-	{ STYLE_INFERNOS, { "China", { {"ChinaTankOverlord", 22}, {"ChinaVehicleInfernoCannon", 18}, {"ChinaInfantryHacker", 13},
-		{"ChinaTankGattling", 12}, {"ChinaTankBattleMaster", 10}, {"ChinaInfantryTankHunter", 9}, {"ChinaJetMIG", 8}, {"ChinaVehicleHelix", 4} } } },
-	{ STYLE_NUKE_CANNONS, { "ChinaNukeGeneral", { {"ChinaTankOverlord", 21}, {"ChinaVehicleNukeLauncher", 18}, {"ChinaInfantryHacker", 13},
-		{"ChinaJetMIG", 12}, {"ChinaTankGattling", 12}, {"ChinaTankBattleMaster", 10}, {"ChinaInfantryTankHunter", 8} } } },
-	{ STYLE_INFERNOS, { "ChinaNukeGeneral", { {"ChinaTankOverlord", 21}, {"ChinaVehicleInfernoCannon", 18}, {"ChinaInfantryHacker", 13},
-		{"ChinaJetMIG", 12}, {"ChinaTankGattling", 12}, {"ChinaTankBattleMaster", 10}, {"ChinaInfantryTankHunter", 8} } } },
-
-	{ STYLE_OUTPOSTS, { "ChinaInfantryGeneral", { {"ChinaVehicleListeningOutpost", 46}, {"ChinaInfantryTankHunter", 12}, {"ChinaVehicleTroopCrawler", 10},
-		{"ChinaVehicleInfernoCannon", 10}, {"ChinaInfantryHacker", 10}, {"ChinaInfantryMiniGunner", 5} } } },
-
-	// The same for USA and GLA, for each general the armies that general wins with online.
-	{ STYLE_HUMVEES, { "America", { {"AmericaVehicleHumvee", 48}, {"AmericaInfantryMissileDefender", 18}, {"AmericaTankAvenger", 8}, {"AmericaJetAurora", 8},
-		{"AmericaVehicleComanche", 5} } } },
-	{ STYLE_COMANCHES, { "America", { {"AmericaVehicleComanche", 46}, {"AmericaInfantryMissileDefender", 15}, {"AmericaVehicleHumvee", 14}, {"AmericaTankAvenger", 8},
-		{"AmericaJetAurora", 8} } } },
-	{ STYLE_AURORAS, { "America", { {"AmericaJetAurora", 44}, {"AmericaInfantryMissileDefender", 15}, {"AmericaVehicleHumvee", 14}, {"AmericaVehicleComanche", 10},
-		{"AmericaTankAvenger", 7} } } },
-	{ STYLE_TANKS, { "America", { {"AmericaTankPaladin", 20}, {"AmericaTankCrusader", 16}, {"AmericaVehicleComanche", 14}, {"AmericaTankAvenger", 12},
-		{"AmericaVehicleTomahawk", 12}, {"AmericaVehicleHumvee", 10}, {"AmericaInfantryMissileDefender", 10} } } },
-	{ STYLE_HUMVEES, { "AmericaAirForceGeneral", { {"AmericaVehicleHumvee", 48}, {"AmericaInfantryMissileDefender", 18}, {"AmericaJetRaptor", 8}, {"AmericaJetAurora", 8},
-		{"AmericaVehicleComanche", 5}, {"AmericaTankAvenger", 4} } } },
-	{ STYLE_COMANCHES, { "AmericaAirForceGeneral", { {"AmericaVehicleComanche", 54}, {"AmericaInfantryMissileDefender", 14}, {"AmericaJetRaptor", 12}, {"AmericaVehicleHumvee", 8},
-		{"AmericaJetAurora", 5} } } },
-	{ STYLE_AURORAS, { "AmericaAirForceGeneral", { {"AmericaJetAurora", 40}, {"AmericaVehicleComanche", 18}, {"AmericaInfantryMissileDefender", 15}, {"AmericaVehicleHumvee", 14},
-		{"AmericaTankAvenger", 5} } } },
-	{ STYLE_RAPTORS, { "AmericaAirForceGeneral", { {"AmericaJetRaptor", 36}, {"AmericaVehicleHumvee", 18}, {"AmericaVehicleComanche", 16}, {"AmericaInfantryMissileDefender", 15},
-		{"AmericaInfantryRanger", 8}, {"AmericaJetAurora", 4} } } },
-	{ STYLE_HUMVEES, { "AmericaLaserGeneral", { {"AmericaVehicleHumvee", 48}, {"AmericaInfantryMissileDefender", 18}, {"AmericaTankAvenger", 8}, {"AmericaJetAurora", 8},
-		{"AmericaVehicleComanche", 5} } } },
-	{ STYLE_TANKS, { "AmericaLaserGeneral", { {"AmericaTankCrusader", 36}, {"AmericaTankAvenger", 16}, {"AmericaVehicleHumvee", 14}, {"AmericaInfantryMissileDefender", 14},
-		{"AmericaVehicleTomahawk", 8}, {"AmericaInfantryPathfinder", 5} } } },
-	{ STYLE_HUMVEES, { "AmericaSuperWeaponGeneral", { {"AmericaVehicleHumvee", 48}, {"AmericaInfantryMissileDefender", 18}, {"AmericaTankAvenger", 8}, {"AmericaJetAurora", 8},
-		{"AmericaVehicleComanche", 5} } } },
-	{ STYLE_AURORAS, { "AmericaSuperWeaponGeneral", { {"AmericaJetAurora", 44}, {"AmericaInfantryMissileDefender", 15}, {"AmericaVehicleHumvee", 14}, {"AmericaVehicleComanche", 10},
-		{"AmericaTankAvenger", 7} } } },
-	{ STYLE_BUGGIES, { "GLA", { {"GLAVehicleRocketBuggy", 46}, {"GLAVehicleQuadCannon", 20}, {"GLAInfantryTunnelDefender", 17}, {"GLATankScorpion", 7},
-		{"GLAVehicleScudLauncher", 5} } } },
-	{ STYLE_QUADS, { "GLA", { {"GLAVehicleQuadCannon", 50}, {"GLAInfantryTunnelDefender", 17}, {"GLAVehicleRocketBuggy", 14}, {"GLATankScorpion", 9},
-		{"GLAVehicleScudLauncher", 4} } } },
-	{ STYLE_TANKS, { "GLA", { {"GLATankScorpion", 42}, {"GLAVehicleQuadCannon", 22}, {"GLAInfantryTunnelDefender", 16}, {"GLAVehicleRocketBuggy", 9},
-		{"GLAVehicleScudLauncher", 4} } } },
-	{ STYLE_SCUDS, { "GLA", { {"GLAVehicleScudLauncher", 30}, {"GLAVehicleQuadCannon", 30}, {"GLAInfantryTunnelDefender", 18}, {"GLATankScorpion", 12} } } },
-	{ STYLE_BUGGIES, { "GLADemolitionGeneral", { {"GLAVehicleRocketBuggy", 46}, {"GLAVehicleQuadCannon", 20}, {"GLAInfantryTunnelDefender", 17}, {"GLATankScorpion", 7},
-		{"GLAVehicleScudLauncher", 5} } } },
-	{ STYLE_QUADS, { "GLADemolitionGeneral", { {"GLAVehicleQuadCannon", 50}, {"GLAInfantryTunnelDefender", 17}, {"GLAVehicleRocketBuggy", 14}, {"GLATankScorpion", 9},
-		{"GLAVehicleScudLauncher", 4} } } },
-	{ STYLE_TANKS, { "GLADemolitionGeneral", { {"GLATankScorpion", 42}, {"GLAVehicleQuadCannon", 22}, {"GLAInfantryTunnelDefender", 16}, {"GLAVehicleRocketBuggy", 9},
-		{"GLAVehicleScudLauncher", 4} } } },
-	{ STYLE_SCUDS, { "GLADemolitionGeneral", { {"GLAVehicleScudLauncher", 32}, {"GLAVehicleQuadCannon", 20}, {"GLAInfantryTunnelDefender", 18}, {"GLAVehicleCombatBike", 16},
-		{"GLATankScorpion", 8} } } },
-	{ STYLE_QUADS, { "GLAStealthGeneral", { {"GLAVehicleQuadCannon", 50}, {"GLAInfantryTunnelDefender", 17}, {"GLAVehicleRocketBuggy", 14} } } },
-	{ STYLE_BUGGIES, { "GLAToxinGeneral", { {"GLAVehicleRocketBuggy", 46}, {"GLAVehicleQuadCannon", 20}, {"GLAInfantryTunnelDefender", 17}, {"GLATankScorpion", 7},
-		{"GLAVehicleScudLauncher", 5} } } },
-	{ STYLE_QUADS, { "GLAToxinGeneral", { {"GLAVehicleQuadCannon", 50}, {"GLAInfantryTunnelDefender", 17}, {"GLAVehicleRocketBuggy", 14}, {"GLATankScorpion", 9},
-		{"GLAVehicleScudLauncher", 4} } } },
-	{ STYLE_TANKS, { "GLAToxinGeneral", { {"GLATankScorpion", 42}, {"GLAVehicleQuadCannon", 22}, {"GLAInfantryTunnelDefender", 16}, {"GLAVehicleRocketBuggy", 9},
-		{"GLAVehicleScudLauncher", 4} } } },
-	{ STYLE_MARAUDERS, { "GLAToxinGeneral", { {"GLAVehicleQuadCannon", 28}, {"GLATankMarauder", 22}, {"GLAVehicleRocketBuggy", 14}, {"GLAInfantryTunnelDefender", 14},
-		{"GLATankScorpion", 11}, {"GLAVehicleScudLauncher", 4} } } },
-};
-
-const GeneralShares *styleShares(const AsciiString &side, Int style)
-{
-	for (const StyleShares &shares : kArmyStyles)
-		if (shares.style == style && side == shares.army.side)
-			return &shares.army;
-	return nullptr;
-}
-
-const GeneralShares *sharesFor(const AsciiString &side, Int style = STYLE_USUAL)
-{
-	if (const GeneralShares *shares = styleShares(side, style))
-		return shares;
-	for (const GeneralShares &general : playsLikeWinners() ? kOnlineArmy : kAllPlayersArmy)
-		if (side == general.side)
-			return &general;
-	return nullptr;
-}
-
-const UnitShare *shareOf(const GeneralShares *general, const AsciiString &name)
-{
-	for (Int i = 0; general && i < MAX_SHARES && general->units[i].unit; ++i)
-		if (endsWith(name, general->units[i].unit))
-			return &general->units[i];
-	return nullptr;
-}
 
 // ---- Air strikes --------------------------------------------------------------------------------
 
@@ -717,7 +484,7 @@ Bool AIPlayer::holdDefenseForFactory(const ThingTemplate *plan) const
 // ---- Army mix -----------------------------------------------------------------------------------
 
 // Our living units of a type, riders included, and those of it in our production queues.
-static Int ownedAndQueued(const Player *player, const ThingTemplate *unit)
+Int MaverickAI::ownedAndQueued(const Player *player, const ThingTemplate *unit)
 {
 	Int count = 0;
 	for (Object *o = TheGameLogic->getFirstObject(); unit && o; o = o->getNextObject())
@@ -818,9 +585,14 @@ Int AIPlayer::armyStyle() const
 		if (forced)
 			return atoi(forced);
 	}
-	// No other army of the Infantry General came close to its Outposts in tests.
+	// Of the Infantry General's other armies only the Helixes came close to its Outposts in tests.
 	if (m_player->getSide() == "ChinaInfantryGeneral")
+	{
+		// Helixes are as good, Troop Crawlers far worse: so against people it is not always the same enemy.
+		if (TheGameLogic->followsAIRules(AI_RULES_MORE_ARMY_STYLES) && facesHuman() && drawForMatch(0, 2) == 1)
+			return STYLE_HELIXES;
 		return TheGameLogic->followsAIRules(AI_RULES_INFANTRY_OUTPOSTS) ? STYLE_OUTPOSTS : STYLE_USUAL;
+	}
 	if (!facesHuman())
 		return STYLE_USUAL;
 	Bool vsGLA = FALSE, vsLaser = FALSE;
@@ -838,7 +610,9 @@ Int AIPlayer::armyStyle() const
 	const Bool airForce = m_player->getSide() == "AmericaAirForceGeneral";
 	for (Int style = STYLE_USUAL + 1; style < STYLE_COUNT; ++style)
 	{
-		const Bool shotDown = vsGLA && (style == STYLE_MIGS || style == STYLE_COMANCHES || style == STYLE_RAPTORS);
+		const Bool shotDown = vsGLA && (style == STYLE_MIGS || style == STYLE_COMANCHES || style == STYLE_RAPTORS || style == STYLE_HELIXES);
+		if (style >= STYLE_BUSES && !TheGameLogic->followsAIRules(AI_RULES_MORE_ARMY_STYLES))
+			break;
 		const Bool wrongJets = airForce && ((style == STYLE_RAPTORS && vsLaser) || (style == STYLE_AURORAS && !vsLaser));
 		if (!shotDown && !wrongJets && styleShares(m_player->getSide(), style))
 			choices[count++] = style;
@@ -849,7 +623,8 @@ Int AIPlayer::armyStyle() const
 // The style's main vehicles and aircraft, which cheaper ones would crowd out.
 Bool AIPlayer::isStyleMainUnit(const ThingTemplate *unit) const
 {
-	const GeneralShares *army = styleShares(m_player->getSide(), armyStyle());
+	const GeneralShares *army = TheGameLogic->followsAIRules(AI_RULES_SAVE_FOR_MAIN_UNITS) ? sharesFor(m_player->getSide(), armyStyle()) :
+	    styleShares(m_player->getSide(), armyStyle());
 	const UnitShare *share = army && !unit->isKindOf(KINDOF_INFANTRY) ? shareOf(army, unit->getName()) : nullptr;
 	return share && share->percent >= 14;
 }
@@ -898,20 +673,21 @@ void AIPlayer::followArmyStyle()
 	m_styleHeldKind = KINDOF_INVALID;
 	m_styleMainUnit = nullptr;
 	const Int style = armyStyle();
-	if (!styleShares(m_player->getSide(), style))
+	const Bool usual = !styleShares(m_player->getSide(), style);
+	if (usual && !TheGameLogic->followsAIRules(AI_RULES_SAVE_FOR_MAIN_UNITS))
 		return;
 	// Under attack USA and GLA still train the style's units, but save for nothing.
 	const Bool attacked = armedValueNear(m_baseCenter, max(300.0f, 1.5f * m_baseRadius), FALSE) > 0;
-	if (attacked && m_player->getSide().startsWith("China"))
+	if (attacked && (usual || m_player->getSide().startsWith("China")))
 		return;
 	const UnsignedInt minute = TheGameLogic->getFrame() / (60u * LOGICFRAMES_PER_SECOND);
 	const auto owns = [this](KindOfType kind) { return m_player->countObjects(MAKE_KINDOF_MASK(kind), KINDOFMASK_NONE); };
 	// Online the Air Force has its Airfield before the War Factory.
 	const Bool airfieldFirst = m_player->getSide() == "AmericaAirForceGeneral" && (style == STYLE_COMANCHES || style == STYLE_RAPTORS) &&
 	    minute >= 1 && owns(KINDOF_FS_AIRFIELD) == 0;
-	if (!airfieldFirst && (owns(KINDOF_FS_WARFACTORY) == 0 || minute < 3))
+	if (!airfieldFirst && (owns(KINDOF_FS_WARFACTORY) == 0 || minute < (usual ? 5u : 3u)))
 		return;
-	const Int airfields = style == STYLE_MIGS || style == STYLE_AURORAS || style == STYLE_RAPTORS ? (minute < 6 ? 1 : 2) : (style == STYLE_COMANCHES ? 1 : 0);
+	const Int airfields = style == STYLE_MIGS || style == STYLE_AURORAS || style == STYLE_RAPTORS ? (minute < 6 ? 1 : 2) : (style == STYLE_COMANCHES || style == STYLE_HELIXES ? 1 : 0);
 	const Bool needsCenter = style == STYLE_NUKE_CANNONS || style == STYLE_AURORAS || style == STYLE_BUGGIES || style == STYLE_SCUDS;
 	const Int centers = needsCenter && minute >= 5 ? 1 : 0;
 	const struct { KindOfType kind; Int goal; Int price; } buildings[3] = {
@@ -1013,19 +789,56 @@ void AIPlayer::noteArmySpending(const Object *unit)
 	}
 }
 
+// What was bought long ago counts less and less, half after three minutes: the mix is that of the army now.
+void AIPlayer::fadeArmySpending()
+{
+	if (!TheGameLogic->followsAIRules(AI_RULES_ARMY_BY_MINUTE) || TheGameLogic->getFrame() % (30u * LOGICFRAMES_PER_SECOND) != 0)
+		return;
+	for (UnitSpend &spend : m_unitSpend)
+		spend.money *= 0.89f;
+}
+
+Real AIPlayer::armyMixSpend() const
+{
+	if (!TheGameLogic->followsAIRules(AI_RULES_ARMY_BY_MINUTE))
+		return m_armySpend;
+	Real sum = 0.0f;
+	for (const UnitSpend &spend : m_unitSpend)
+		sum += spend.money;
+	return sum;
+}
+
+// A unit the winners hardly bought in this part of the match, and none of the heroes, who come once.
+Bool AIPlayer::hasNoShare(const ThingTemplate *unit) const
+{
+	return playsOnlineArmy() && !unit->isKindOf(KINDOF_HERO) && !shareOf(sharesFor(m_player->getSide(), armyStyle()), unit->getName());
+}
+
 // The online share of a unit minus ours, in percentage points: above 0 the online players spend more on it.
 Real AIPlayer::onlineArmyGap(const ThingTemplate *unit) const
 {
 	const UnitShare *share = shareOf(sharesFor(m_player->getSide(), armyStyle()), unit->getName());
-	const Real target = share ? Real(share->percent) : 0.0f;
+	Real target = share ? Real(share->percent) : 0.0f;
+	// The styles' armies are those of the whole match; late in it the winners bought half as many foot soldiers. In a bus
+	// or behind Helixes they are the army itself.
+	if (armyStyle() != STYLE_USUAL && armyStyle() != STYLE_BUSES && armyStyle() != STYLE_HELIXES && unit->isKindOf(KINDOF_INFANTRY) && !unit->isKindOf(KINDOF_MONEY_HACKER) &&
+	    TheGameLogic->followsAIRules(AI_RULES_ARMY_BY_MINUTE) && TheGameLogic->getFrame() >= 900u * LOGICFRAMES_PER_SECOND)
+		target *= 0.5f;
+	// Before minute 5 every army starts half as the usual one does.
+	if (armyStyle() != STYLE_USUAL && TheGameLogic->followsAIRules(AI_RULES_ARMY_BY_MINUTE) && TheGameLogic->getFrame() < 300u * LOGICFRAMES_PER_SECOND)
+	{
+		const UnitShare *early = shareOf(sharesFor(m_player->getSide()), unit->getName());
+		target = 0.5f * (target + (early ? Real(early->percent) : 0.0f));
+	}
 	// The first few units say little about a mix: until $3k the online shares alone decide.
-	if (m_armySpend < 3000.0f)
+	const Real all = armyMixSpend();
+	if (all < 3000.0f)
 		return target;
 	Real money = 0.0f;
 	for (const UnitSpend &spend : m_unitSpend)
 		if (share ? endsWith(spend.name, share->unit) : spend.name == unit->getName())
 			money += spend.money;
-	return target - 100.0f * money / m_armySpend;
+	return target - 100.0f * money / all;
 }
 
 // The gap as score steps: one per 4 points, eight at most either way.
@@ -1039,8 +852,10 @@ Int AIPlayer::onlineArmyPoints(const ThingTemplate *unit) const
 // online share is trained instead, for the default team (the Sentry Drone rule does the same with Humvees).
 Bool AIPlayer::swapForOnlineArmy(const ThingTemplate *asked)
 {
-	if (!asked || !playsOnlineArmy() || m_armySpend < 5000.0f || !asked->isKindOf(KINDOF_CAN_ATTACK) ||
-	    asked->isKindOf(KINDOF_DOZER) || asked->isKindOf(KINDOF_HARVESTER) || onlineArmyGap(asked) > -10.0f)
+	if (!asked || !playsOnlineArmy() || !asked->isKindOf(KINDOF_CAN_ATTACK) || asked->isKindOf(KINDOF_DOZER) || asked->isKindOf(KINDOF_HARVESTER))
+		return FALSE;
+	const Bool byMinute = TheGameLogic->followsAIRules(AI_RULES_ARMY_BY_MINUTE);
+	if (armyMixSpend() < (byMinute ? 3000.0f : 5000.0f) || onlineArmyGap(asked) > (byMinute && hasNoShare(asked) ? -3.0f : -10.0f))
 		return FALSE;
 	const GeneralShares *general = sharesFor(m_player->getSide(), armyStyle());
 	const ThingTemplate *best = nullptr;

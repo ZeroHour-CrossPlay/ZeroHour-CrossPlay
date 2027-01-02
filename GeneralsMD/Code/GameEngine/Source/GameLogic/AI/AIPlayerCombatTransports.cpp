@@ -555,6 +555,13 @@ void AIPlayer::steerCombatTransport(Object *transport, const std::vector<NearbyE
 	}
 	if (deepestInReach < -CALM_GAP)
 	{
+		// Too fast for a formation with the Avengers, it closes up to them when enemy aircraft come.
+		Coord3D cover;
+		if (playerOrders && !hurt && !depot && deepestInAnyReach < -CALM_GAP && avengerCover(pos, &cover))
+		{
+			orderTransport(transport, &cover, nullptr, until);
+			return;
+		}
 		// A lightly hurt one does not break off a fight for the ambulance.
 		if (!hurt && !depot && (deepestInAnyReach >= -CALM_GAP || recentlyHit(transport)))
 			return;

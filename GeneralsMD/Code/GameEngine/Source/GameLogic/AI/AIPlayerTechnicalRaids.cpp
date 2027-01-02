@@ -297,6 +297,8 @@ Object *AIPlayer::demolitionTarget(const Coord3D &from) const
 
 Bool AIPlayer::reservedDemoRaidUnit(ObjectID id) const
 {
+	if (isCycleRaider(id))
+		return TRUE;
 	if (id != INVALID_ID && id == m_raidAbortRide &&
 	    TheGameLogic->followsAIRules(AI_RULES_HIJACK_RETREAT) && TheGameLogic->getFrame() < m_raidAbortUntil)
 		return TRUE;

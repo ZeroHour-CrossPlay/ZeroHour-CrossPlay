@@ -160,6 +160,9 @@ Real maverickThreatReach( const Object *obj, const Coord3D &from );
 Bool maverickFindBestSafeStep( const AIInfluenceMap &inf, const Coord3D &pos, const Coord3D &baseCenter, Real stepDist, Coord3D &outPos );
 Real maverickScoreTarget( const Object *attacker, const Object *enemy );
 Bool maverickIsPureAASupport( const Object *unit );
+// Our living units of a type, riders included, and those of it in our production queues.
+Int ownedAndQueued( const Player *player, const ThingTemplate *unit );
+Real maverickHealthShare( const Object *obj );
 Bool maverickInTeamArray( const Team *team, const Team *const *arr, Int count );
 Bool maverickIsLongRangeSiege( const Object *unit );
 Bool maverickIsArtilleryTemplate( const ThingTemplate *tmpl );

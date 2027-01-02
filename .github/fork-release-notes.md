@@ -11,7 +11,10 @@ Changes in older versions: [CHANGELOG.md](https://github.com/ZeroHour-CrossPlay/
 - Computer players cancel buildings that would be destroyed before they are finished, and get their money back. With USA and China they also sell finished buildings that are about to be destroyed, and with every faction those that an enemy is about to capture.
 - Computer players remember where they lost an attack without doing much damage. They only return there with a clearly stronger army, and units still on the way turn back.
 - The Maverick AI varies more, and Maverick and Rush work with their team:
-  - Against people, Maverick draws one of several armies that top players win with, for example Comanches, Marauders, Overlords or Nuke Cannons.
+  - Against people, Maverick draws one of several armies that top players win with, for example Comanches, Marauders, Battle Buses, Overlords, Helixes or Nuke Cannons.
+  - Maverick buys what winning top players buy early, in the middle and late in a match: later fewer Rangers and Rebels and more Auroras, Comanches and Rocket Buggies. It no longer builds Sentry Drones.
+  - With USA, Maverick builds Avengers for the number of enemy aircraft it has seen. Most of them drive among the tanks, which are as slow. Humvees stay fast, and close up to the Avengers when aircraft come. Late in the match a single Microwave Tank comes along and switches off defenses, preferably healthy ones.
+  - Combat Cycles of Maverick's Demolition General, which come with a Terrorist, drive round the defenses to power plants and lasting income.
   - They answer the beacons of their teammates. Beside enemy defenses they attack with jets, a general's power and ground forces, beside an attacked base they help. They say what they do, and remove the beacon when it is done.
   - The Air Force General's Raptors gather for big strikes on tanks, troop transports and defenses, most of all where the team attacks, and fly home around air defenses.
   - Maverick's Auroras can destroy all air defenses of a place at once.

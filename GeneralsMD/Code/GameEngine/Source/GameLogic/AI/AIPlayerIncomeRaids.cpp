@@ -56,10 +56,10 @@ Real healthShare(const Object *o)
 }
 }
 
-// An income raid, or guarding a supply site.
+// A raid, or guarding a supply site.
 Bool AIPlayer::isOnOwnJob(ObjectID id) const
 {
-	if (isSupplyGuard(id))
+	if (isSupplyGuard(id) || isCycleRaider(id))
 		return TRUE;
 	for (Int i = 0; i < m_incomeRaid.count; ++i)
 		if (m_incomeRaid.members[i] == id)

@@ -77,6 +77,8 @@ Bool AIPlayer::unwantedUnit(const ThingTemplate *unit) const
 			if (const auto *production = o->getProductionUpdateInterface())
 				count += production->countUnitTypeInQueue(unit);
 		}
+		if (microwave && TheGameLogic->followsAIRules(AI_RULES_NO_SPARE_UNITS))
+			return count >= (wantsMicrowaveTank() ? 1 : 0);
 		return count >= (microwave ? 2 : 4);
 	}
 	if (TheGameLogic->followsAIRules(AI_RULES_SENTRY_DRONE_DETECTORS) && strstr(unit->getName().str(), "SentryDrone"))
@@ -96,7 +98,8 @@ Bool AIPlayer::unwantedUnit(const ThingTemplate *unit) const
 			if (const auto *production = o->getProductionUpdateInterface())
 				count += production->countUnitTypeInQueue(unit);
 		}
-		return count >= (stealthEnemy ? 2 : 0);
+		// Top players never build them: Pathfinders and the Humvees' Scout Drones see the same.
+		return count >= (stealthEnemy && !TheGameLogic->followsAIRules(AI_RULES_NO_SPARE_UNITS) ? 2 : 0);
 	}
 	if (smartRules && (bus || (now >= 600u * LOGICFRAMES_PER_SECOND && (technical || terrorist))))
 	{
@@ -110,7 +113,7 @@ Bool AIPlayer::unwantedUnit(const ThingTemplate *unit) const
 			if (const auto *production = o->getProductionUpdateInterface())
 				count += production->countUnitTypeInQueue(unit);
 		}
-		return count >= (bus ? (m_player->getMoney()->countMoney() >= 6000 ? 3 : 2) : technical ? 1 : 5) ||
+		return count >= (bus ? battleBusGoal() : technical ? 1 : 5) ||
 		       (terrorist && !rides);
 	}
 	if (technical && now >= 7 * 60 * LOGICFRAMES_PER_SECOND)
@@ -118,6 +121,8 @@ Bool AIPlayer::unwantedUnit(const ThingTemplate *unit) const
 	// Only the Avenger: rocket soldiers, Humvees and Quad Cannons also fight ground units and stay wanted.
 	if (!strstr(unit->getName().str(), "Avenger"))
 		return FALSE;
+	if (TheGameLogic->followsAIRules(AI_RULES_AVENGERS_WITH_ARMY))
+		return ownedAndQueued(m_player, unit) >= max(1, avengersWanted());
 	Int own = 0, aircraft = 0;
 	const Bool smart = TheGameLogic->followsAIRules(AI_RULES_SMART_SORTIES);
 	Bool airForce = FALSE;

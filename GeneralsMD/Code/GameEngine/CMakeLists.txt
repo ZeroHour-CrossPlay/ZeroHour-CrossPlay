@@ -848,6 +848,9 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/AIPlayerBeacons.cpp
     Source/GameLogic/AI/AIPlayerMassStrike.cpp
     Source/GameLogic/AI/AIPlayerOil.cpp
+    Source/GameLogic/AI/AIArmyShares.h
+    Source/GameLogic/AI/AIPlayerArmyShares.cpp
+    Source/GameLogic/AI/AIPlayerAvengers.cpp
     Source/GameLogic/AI/AIPlayerOnlinePlay.cpp
     Source/GameLogic/AI/AIPlayerUpgrades.cpp
     Source/GameLogic/AI/AIPlayerRaptorSorties.cpp
@@ -872,6 +875,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/AIPlayerCombatTransports.cpp
     Source/GameLogic/AI/AIPlayerHeavyTanks.cpp
     Source/GameLogic/AI/AIPlayerMoneyMode.cpp
+    Source/GameLogic/AI/AIPlayerCycleRaids.cpp
     Source/GameLogic/AI/AIPlayerDoomedBuildings.cpp
     Source/GameLogic/AI/AIPlayerHitAndRun.cpp
     Source/GameLogic/AI/AIPlayerSafeRoutes.cpp
@@ -881,6 +885,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/AIPlayerIdleArmy.cpp
     Source/GameLogic/AI/AIPlayerArmyIntel.cpp
     Source/GameLogic/AI/AIPlayerNuclearTanks.cpp
+    Source/GameLogic/AI/AIPlayerMicrowave.cpp
     Source/GameLogic/AI/AIPlayerMines.cpp
     Source/GameLogic/AI/AIPlayerSupplyAmbush.cpp
     Source/GameLogic/AI/AIPlayerHiddenTunnel.cpp

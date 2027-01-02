@@ -473,6 +473,7 @@ Bool AIPlayer::trainsBesideIncomeHold(const ThingTemplate *unit) const
 		return TRUE;
 	if (m_styleMainUnit && unit != m_styleMainUnit && !unit->isKindOf(KINDOF_INFANTRY) &&
 	    !(isRadarVan(unit) && TheGameLogic->followsAIRules(AI_RULES_STYLE_BUILDS_AT_PRICE)) &&
+	    !(strstr(unit->getName().str(), "TankAvenger") && TheGameLogic->followsAIRules(AI_RULES_AVENGERS_WITH_ARMY)) &&
 	    unit->isKindOf(KINDOF_AIRCRAFT) == m_styleMainUnit->isKindOf(KINDOF_AIRCRAFT))
 		return FALSE;
 	if (m_oilCapturersFirst && unit->isKindOf(KINDOF_INFANTRY) && !isOilCapturerType(unit))
@@ -667,6 +668,11 @@ Bool AIPlayer::trainInIdleFactory(Object *factory)
 	if (free < 1000u)
 		return FALSE;
 	const Bool online = playsOnlineArmy();
+	// GeneralsX @bugfix TigerWare 01/01/2027 Janis: after minute 10, nine of ten Rangers came from here, and no money was left for
+	// an Aurora. Without a War Factory, or with money for two big units left over, they still help.
+	const Bool fewUnits = online && TheGameLogic->followsAIRules(AI_RULES_NO_SPARE_UNITS);
+	const Bool onlyMissing = fewUnits && free < 5000u &&
+	    m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_WARFACTORY), KINDOFMASK_NONE) > 0;
 	const CommandSet *set = TheControlBar->findCommandSet(factory->getCommandSetString());
 	const ThingTemplate *best = nullptr;
 	Real bestScore = -1.0e9f;
@@ -687,8 +693,10 @@ Bool AIPlayer::trainInIdleFactory(Object *factory)
 		if (online)
 		{
 			score = onlineArmyGap(unit);
-			if (unit->isKindOf(KINDOF_AIRCRAFT) && score <= 0.0f)
+			if ((onlyMissing || unit->isKindOf(KINDOF_AIRCRAFT)) && score <= 0.0f)
 				continue;
+			if (fewUnits && !onlyMissing && hasNoShare(unit))
+				score -= 100.0f;
 		}
 		else
 		{
@@ -763,7 +771,9 @@ void AIPlayer::expandWithRichBank(Int idleWar, Int idleBarracks)
 {
 	const UnsignedInt now = TheGameLogic->getFrame();
 	const UnsignedInt cash = m_player->getMoney()->countMoney();
-	if (cash < 15000u || spendableCash() < 8000u || now < 180u * LOGICFRAMES_PER_SECOND ||
+	// Winners have the factories for their money: ours held $10-17k from minute 5 to 10.
+	const Bool sooner = TheGameLogic->followsAIRules(AI_RULES_NO_SPARE_UNITS) && playsOnlineArmy();
+	if (cash < (sooner ? 8000u : 15000u) || spendableCash() < (sooner ? 5000u : 8000u) || now < 180u * LOGICFRAMES_PER_SECOND ||
 	    (now / (2 * LOGICFRAMES_PER_SECOND)) % 3 != 0 ||
 	    armedValueNear(m_baseCenter, max(300.0f, 1.5f * m_baseRadius), FALSE) > 0)
 		return;
@@ -775,7 +785,12 @@ void AIPlayer::expandWithRichBank(Int idleWar, Int idleBarracks)
 		queueDozer();
 	if (wars > 0 && idleWar == 0 && wars < (richer ? 4 : 3))
 		queueRushStructure(KINDOF_FS_WARFACTORY, wars + 1);
-	if (barracks > 0 && idleBarracks == 0 && barracks < (richer ? 3 : 2))
+	const Int airfields = m_player->countObjects(MAKE_KINDOF_MASK(KINDOF_FS_AIRFIELD), KINDOFMASK_NONE);
+	// A full Airfield, four jets each, trains no Aurora.
+	if (sooner && airfields > 0 && airfields < 3 && m_styleMainUnit && m_styleMainUnit->isKindOf(KINDOF_AIRCRAFT) &&
+	    !m_styleMainUnit->getName().endsWith("VehicleComanche") && ownedAndQueued(m_player, m_styleMainUnit) >= 4 * airfields - 1)
+		queueRushStructure(KINDOF_FS_AIRFIELD, airfields + 1);
+	if (barracks > 0 && (!sooner || cash >= 15000u) && idleBarracks == 0 && barracks < (richer ? 3 : 2))
 		queueRushStructure(KINDOF_FS_BARRACKS, barracks + 1);
 	if (TheGlobalData->m_aiTrace)
 		printf("GX_RICH_BUILD %u %d %u %d %d %d %d %d\n", now, m_player->getPlayerIndex(), cash, wars, idleWar, barracks, idleBarracks, builders);

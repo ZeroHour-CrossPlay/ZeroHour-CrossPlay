@@ -611,5 +611,19 @@ enum AIRules
 	AI_RULES_CANCEL_DOOMED_BUILDINGS,
 	// @feature TigerWare 01/01/2027 A building that an enemy is about to capture is sold.
 	AI_RULES_SELL_BEFORE_CAPTURE,
-	AI_RULES_CURRENT = AI_RULES_SELL_BEFORE_CAPTURE
+	// @feature TigerWare 01/01/2027 An idle factory trains what the AI has enough of only with money left over. No Sentry Drones, and
+	// one Microwave Tank late.
+	AI_RULES_NO_SPARE_UNITS,
+	// @feature TigerWare 01/01/2027 The army follows what the winners bought early, in the middle and late in the match.
+	AI_RULES_ARMY_BY_MINUTE,
+	// @feature TigerWare 01/01/2027 Avengers come with the enemy's aircraft and drive among the tanks. Humvees close up to them when aircraft come.
+	AI_RULES_AVENGERS_WITH_ARMY,
+	// @feature TigerWare 01/01/2027 The AI saves for the main vehicles and aircraft of its usual army too.
+	AI_RULES_SAVE_FOR_MAIN_UNITS,
+	// @feature TigerWare 01/01/2027 Against people also armies of Battle Buses or Helixes.
+	AI_RULES_MORE_ARMY_STYLES,
+	// @feature TigerWare 01/01/2027 The Demolition General's Combat Cycles, which come with a Terrorist, drive round the known guns to
+	// power plants and lasting income.
+	AI_RULES_CYCLE_RAIDS,
+	AI_RULES_CURRENT = AI_RULES_CYCLE_RAIDS
 };
