@@ -23,10 +23,11 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 #include "MaverickAI.h"
+#include "GameLogic/AIRecord.h"
 
 using namespace MaverickAI;
 
-static Bool isMicrowaveTank(const ThingTemplate *unit)
+Bool MaverickAI::isMicrowaveTank(const ThingTemplate *unit)
 {
 	return unit->getName().endsWith("TankMicrowave");
 }
@@ -47,18 +48,118 @@ Bool AIPlayer::wantsMicrowaveTank() const
 	return defenses >= 2;
 }
 
+// The soldier nearest to an enemy building who can capture it.
+Object *AIPlayer::capturerNear(const Coord3D &at) const
+{
+	Object *best = nullptr;
+	Real nearest = sqr(750.0f);
+	for (Object *unit = TheGameLogic->getFirstObject(); unit; unit = unit->getNextObject())
+	{
+		const ObjectID id = unit->getID();
+		if (unit->getControllingPlayer() != m_player || unit->isEffectivelyDead() || unit->isContained() || !unit->getAI() || !unit->isKindOf(KINDOF_INFANTRY) ||
+		    !unit->findSpecialPowerModuleInterface(SPECIAL_INFANTRY_CAPTURE_BUILDING) || activeCaptureTarget(unit) != INVALID_ID ||
+		    unit->getAI()->getAIStateType() == AI_ENTER || id == m_capturerID || id == m_scoutID[0] || id == m_scoutID[1] || isOilCapturer(id) ||
+		    (isOnOwnJob(id) && id != m_microwaveCapture.soldier))
+			continue;
+		const Real d = wingDist(*unit->getPosition(), at);
+		if (d < nearest)
+		{
+			nearest = d;
+			best = unit;
+		}
+	}
+	return best;
+}
+
+// The most expensive enemy building beside our stronger army that a soldier can capture, away from working defenses.
+Object *AIPlayer::buildingToCapture(const Coord3D &armyAt) const
+{
+	if (!captureUpgradeDone(m_player))
+		return nullptr;
+	Object *best = nullptr;
+	Real bestValue = 0.0f;
+	for (Object *o = TheGameLogic->getFirstObject(); o; o = o->getNextObject())
+	{
+		const Coord3D &at = *o->getPosition();
+		if (!worthTaking(o, m_player) || !o->isKindOf(KINDOF_CAPTURABLE) || o->isKindOf(KINDOF_IMMUNE_TO_CAPTURE) || o->isEffectivelyDead() ||
+		    wingDist(at, armyAt) > sqr(450.0f) || !maverickKnowsAbout(o, m_player->getPlayerIndex()) || TheGameLogic->isNoRushProtected(o, m_player))
+			continue;
+		const Real value = Real(o->getTemplate()->calcCostToBuild(o->getControllingPlayer())) * (o->getID() == m_microwaveCapture.building ? 1.5f : 1.0f);
+		if (value <= bestValue)
+			continue;
+		Real ours, theirs;
+		localGroundPower(m_player, at, 420.0f, &ours, &theirs);
+		if (2.0f * theirs > ours)
+			continue;
+		Bool covered = FALSE;
+		for (Object *defense = TheGameLogic->getFirstObject(); defense && !covered; defense = defense->getNextObject())
+			covered = isWorkingDefense(defense, m_player) && wingDist(*defense->getPosition(), at) < sqr(maverickGroundReach(defense) + 40.0f);
+		if (covered || !capturerNear(at))
+			continue;
+		best = o;
+		bestValue = value;
+	}
+	return best;
+}
+
+// Its owner can't sell a building that the beam has switched off. The soldier waits for that, and the beam stays on until he is done.
+Bool AIPlayer::captureWithMicrowave(Object *tank, const Object *army)
+{
+	if (!TheGameLogic->followsAIRules(AI_RULES_MICROWAVE_CAPTURES))
+		return FALSE;
+	Object *building = TheGameLogic->findObjectByID(m_microwaveCapture.building);
+	const Object *soldier = TheGameLogic->findObjectByID(m_microwaveCapture.soldier);
+	const Bool capturing = building && soldier && worthTaking(building, m_player) && activeCaptureTarget(soldier) == building->getID();
+	if (!capturing)
+		building = army && wingDist(*tank->getPosition(), *army->getPosition()) <= sqr(500.0f) ? buildingToCapture(*army->getPosition()) : nullptr;
+	AIUpdateInterface *ai = tank->getAI();
+	if (!building)
+	{
+		m_microwaveCapture = MicrowaveCapture();
+		if (const Object *victim = ai->getCurrentVictim(); victim && m_player->getRelationship(victim->getTeam()) != ENEMIES)
+			ai->aiIdle(CMD_FROM_AI);	// captured
+		return FALSE;
+	}
+	m_microwaveCapture.building = building->getID();
+	if (ai->getCurrentVictim() != building && ai->getGoalObject() != building)
+	{
+		ai->aiAttackObject(building, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
+		if (TheGlobalData->m_aiTrace)
+			printf("GX_MICROWAVE_CAPTURE %u %d %d %d %s\n", TheGameLogic->getFrame(), m_player->getPlayerIndex(), int(tank->getID()), int(building->getID()),
+			       building->getTemplate()->getName().str());
+	}
+	if (capturing)
+		return TRUE;
+	Object *capturer = capturerNear(*building->getPosition());
+	m_microwaveCapture.soldier = capturer->getID();
+	if (building->isDisabledByType(DISABLED_SUBDUED) && TheActionManager->canCaptureBuilding(capturer, building, CMD_FROM_AI))
+	{
+		AIRecord::specialPowerAtObject(capturer->findSpecialPowerModuleInterface(SPECIAL_INFANTRY_CAPTURE_BUILDING), building, 0);
+		return TRUE;
+	}
+	const Coord3D spot = maverickComputeOffsetToward(*building->getPosition(), *army->getPosition(), 150.0f);
+	if (wingDist(*capturer->getPosition(), spot) > sqr(60.0f))
+		capturer->getAI()->aiMoveToPosition(&spot, CMD_FROM_AI);
+	return TRUE;
+}
+
 void AIPlayer::doMicrowaveTank()
 {
 	const UnsignedInt now = TheGameLogic->getFrame();
 	const Int me = m_player->getPlayerIndex();
 	if (!TheGameLogic->followsAIRules(AI_RULES_NO_SPARE_UNITS) || !isMaverickAI() || isRushAI() || !m_baseCenterSet ||
-	    TheGameLogic->isInSinglePlayerGame() || !m_player->getSide().startsWith("America") || now < 600u * LOGICFRAMES_PER_SECOND ||
+	    TheGameLogic->isInSinglePlayerGame() || !m_player->getSide().startsWith("America") ||
+	    (now < 600u * LOGICFRAMES_PER_SECOND && !TheGameLogic->followsAIRules(AI_RULES_MICROWAVE_CAPTURES)) ||
 	    (now + 17 * me) % LOGICFRAMES_PER_SECOND != 0)
 		return;
 	Object *tank = nullptr;
 	for (Object *o = TheGameLogic->getFirstObject(); o && !tank; o = o->getNextObject())
 		if (o->getControllingPlayer() == m_player && !o->isEffectivelyDead() && o->getAI() && isMicrowaveTank(o->getTemplate()))
 			tank = o;
+	// A hurt one goes to be repaired.
+	const Bool leaves = tank && (tank->getAI()->getAIStateType() == AI_DOCK || maverickHealthShare(tank) < 0.4f);
+	if (!tank || leaves)
+		m_microwaveCapture = MicrowaveCapture();
 	if (!tank)
 	{
 		if ((now + 17 * me) % (20 * LOGICFRAMES_PER_SECOND) != 0 || !armyAwayFromHome(m_baseCenter) || !wantsMicrowaveTank())
@@ -73,10 +174,12 @@ void AIPlayer::doMicrowaveTank()
 			}
 		return;
 	}
+	if (leaves)
+		return;
 	AIUpdateInterface *ai = tank->getAI();
-	if (ai->getAIStateType() == AI_DOCK || maverickHealthShare(tank) < 0.4f)
-		return;	// on its way to be repaired
 	Object *army = armyAwayFromHome(*tank->getPosition());
+	if (captureWithMicrowave(tank, army))
+		return;
 	if (!army)
 		return;
 	const Coord3D &at = *tank->getPosition();

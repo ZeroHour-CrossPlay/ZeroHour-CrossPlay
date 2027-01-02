@@ -27,32 +27,6 @@ using namespace MaverickAI;
 
 
 // Orders for every unit of every team, from what doTactics saw this pass.
-// GeneralsX @feature ClaudeCode 21/12/2026 Janis: infantry also take enemy buildings worth taking away.
-static Bool captureUpgradeDone(const Player *player)
-{
-	static const UpgradeTemplate *upgrade = TheUpgradeCenter->findUpgrade("Upgrade_InfantryCaptureBuilding");
-	return upgrade && player->hasUpgradeComplete(upgrade);
-}
-
-static Bool worthTaking(const Object *o, Player *player)
-{
-	if (!o->isKindOf(KINDOF_STRUCTURE) || o->isKindOf(KINDOF_TECH_BUILDING) || o->isKindOf(KINDOF_MINE) ||
-	    o->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL) || player->getRelationship(o->getTeam()) != ENEMIES ||
-	    o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) || o->testStatus(OBJECT_STATUS_SOLD))
-		return FALSE;
-	if (o->getContain() && o->getContain()->getContainCount() > 0)
-		return FALSE; // A garrison shoots the capturer, and a full Internet Center or tunnel is not ours to take.
-	const BodyModuleInterface *body = o->getBodyModule();
-	if (body && body->getHealth() < 0.25f * body->getMaxHealth())
-		return FALSE;
-	// GeneralsX @feature ClaudeCode 22/12/2026 Janis: a power plant of our own speeds up GLA production (with no power
-	// at all the engine builds at its slowest), and helps anyone short of power, whatever it cost.
-	if (TheGameLogic->followsAIRules(AI_RULES_STEADY_ECONOMY) && o->isKindOf(KINDOF_FS_POWER) && !o->isKindOf(KINDOF_CASH_GENERATOR) &&
-	    (player->getEnergy()->getProduction() == 0 || !player->getEnergy()->hasSufficientPower()))
-		return TRUE;
-	return o->getTemplate()->calcCostToBuild(o->getControllingPlayer()) >= 1000;
-}
-
 void AIPlayer::commandTeams(const TacticsScan &scan)
 {
 	const UnsignedInt now = scan.now;
@@ -117,7 +91,9 @@ void AIPlayer::commandTeams(const TacticsScan &scan)
 					sqr( o->getPosition()->x - defenses[i]->getPosition()->x ) + sqr( o->getPosition()->y - defenses[i]->getPosition()->y ) < sqr( 900.0f ));
 		}
 	}
-	const auto siegeValue = [&poweredDefenses]( const Object *structure ) {
+	const auto siegeValue = [&poweredDefenses, this]( const Object *structure ) {
+		if (structure->getID() == m_microwaveCapture.building)
+			return 0;
 		const Int owner = structure->getControllingPlayer() ? structure->getControllingPlayer()->getPlayerIndex() : -1;
 		return maverickSiegeValue( structure, owner >= 0 && owner < MAX_PLAYER_COUNT && poweredDefenses[owner] );
 	};
@@ -169,7 +145,7 @@ void AIPlayer::commandTeams(const TacticsScan &scan)
 				Object *unit = objIter.cur();
 				if( unit == nullptr || unit->isEffectivelyDead() || unit->isContained() || !maverickTakesOrders( unit ) )
 					continue;
-				if (isRadarVan(unit->getTemplate()))
+				if (isRadarVan(unit->getTemplate()) || (m_microwaveCapture.building != INVALID_ID && (unit->getID() == m_microwaveCapture.soldier || isMicrowaveTank(unit->getTemplate()))))
 					continue;
 				// From 183 Black Lotus waits stealthed for a mission instead of joining the attack waves.
 				if (TheGameLogic->followsAIRules(AI_RULES_HIT_AND_RUN) &&
@@ -233,6 +209,11 @@ void AIPlayer::commandTeams(const TacticsScan &scan)
 					// GeneralsX @feature ClaudeCode 21/12/2026 Janis: with the capture upgrade done, a valuable enemy
 					// building (worth 1000 or more, not garrisoned, not shielded by defenders) is a target too.
 					const Bool takeBuildings = TheGameLogic->followsAIRules(AI_RULES_CAPTURE_BUILDER_HACKERS) && captureUpgradeDone(m_player);
+					if (victim && victim->getID() == m_microwaveCapture.building)
+					{
+						ai->aiIdle(CMD_FROM_AI);
+						victim = nullptr;
+					}
 					if (unit->findSpecialPowerModuleInterface(SPECIAL_INFANTRY_CAPTURE_BUILDING) &&
 					    (!victim || victim->isKindOf(KINDOF_STRUCTURE)))
 					{
@@ -245,7 +226,7 @@ void AIPlayer::commandTeams(const TacticsScan &scan)
 							    o->isKindOf(KINDOF_IMMUNE_TO_CAPTURE) || m_player->getRelationship(o->getTeam()) == ALLIES ||
 							    !maverickKnowsAbout(o, me) || TheGameLogic->isNoRushProtected(o, m_player)) continue;
 							const Real d = wingDist(*pos, *o->getPosition());
-							if (d >= nearest || isTeammatesOil(o)) continue;
+							if (d >= nearest || isTeammatesOil(o) || o->getID() == m_microwaveCapture.building) continue;
 							if (!captureTargetClaimed(o, unit, m_player)) { tech = o; nearest = d; }
 						}
 						if (tech) victim = tech;

@@ -44,7 +44,7 @@ static Bool clearsGarrison(const ThingTemplate *tmpl)
 			           (wt->getDamageType() == DAMAGE_FLAME && tmpl->isKindOf(KINDOF_VEHICLE))))
 				return TRUE;
 		}
-	return strstr(tmpl->getName().str(), "TankMicrowave") != nullptr;
+	return isMicrowaveTank(tmpl);
 }
 
 // The engine kills the people inside through occupant-killing damage (flash-bangs, Microwave) or shells and missiles

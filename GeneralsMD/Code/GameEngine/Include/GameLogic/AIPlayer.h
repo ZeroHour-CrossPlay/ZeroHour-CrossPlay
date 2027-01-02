@@ -761,6 +761,11 @@ protected:
 	Bool steersLikeHumvee(const Object *bus) const;
 	Bool wantsMicrowaveTank() const;
 	void doMicrowaveTank();
+	Object *capturerNear(const Coord3D &at) const;
+	Object *buildingToCapture(const Coord3D &armyAt) const;
+	Bool captureWithMicrowave(Object *tank, const Object *army);
+	struct MicrowaveCapture { ObjectID building = INVALID_ID; ObjectID soldier = INVALID_ID; };
+	MicrowaveCapture m_microwaveCapture;	///< not saved: the tank switches the building off, the soldier waits for that
 	void doCycleRaids();
 	Object *cycleRaidTarget(Object *cycle, const Coord3D &from, Int cycles, Coord3D *spot, Int *needed);
 	Bool startCycleRaid();

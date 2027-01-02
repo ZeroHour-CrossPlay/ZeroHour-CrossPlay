@@ -44,6 +44,31 @@ Bool MaverickAI::captureTargetClaimed(const Object *target, const Object *except
 	return FALSE;
 }
 
+// @feature TigerWare 21/12/2026 Infantry also take enemy buildings worth taking away.
+Bool MaverickAI::captureUpgradeDone(const Player *player)
+{
+	static const UpgradeTemplate *upgrade = TheUpgradeCenter->findUpgrade("Upgrade_InfantryCaptureBuilding");
+	return upgrade && player->hasUpgradeComplete(upgrade);
+}
+
+Bool MaverickAI::worthTaking(const Object *o, Player *player)
+{
+	if (!o->isKindOf(KINDOF_STRUCTURE) || o->isKindOf(KINDOF_TECH_BUILDING) || o->isKindOf(KINDOF_MINE) ||
+	    o->isKindOf(KINDOF_WALK_ON_TOP_OF_WALL) || player->getRelationship(o->getTeam()) != ENEMIES ||
+	    o->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) || o->testStatus(OBJECT_STATUS_SOLD))
+		return FALSE;
+	if (o->getContain() && o->getContain()->getContainCount() > 0)
+		return FALSE; // A garrison shoots the capturer, and a full Internet Center or tunnel is not ours to take.
+	const BodyModuleInterface *body = o->getBodyModule();
+	if (body && body->getHealth() < 0.25f * body->getMaxHealth())
+		return FALSE;
+	// @feature TigerWare 22/12/2026 A power plant of our own speeds up GLA production (with no power
+	// at all the engine builds at its slowest), and helps anyone short of power, whatever it cost.
+	if (TheGameLogic->followsAIRules(AI_RULES_STEADY_ECONOMY) && o->isKindOf(KINDOF_FS_POWER) && !o->isKindOf(KINDOF_CASH_GENERATOR) &&
+	    (player->getEnergy()->getProduction() == 0 || !player->getEnergy()->hasSufficientPower()))
+		return TRUE;
+	return o->getTemplate()->calcCostToBuild(o->getControllingPlayer()) >= 1000;
+}
 
 Real MaverickAI::wingDist(const Coord3D &a, const Coord3D &b)
 {

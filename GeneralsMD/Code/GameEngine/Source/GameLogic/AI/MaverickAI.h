@@ -82,6 +82,9 @@ inline Bool usefulHijackVehicle(const Object *o)
 	    (!o->isKindOf(KINDOF_HARVESTER) && !o->isKindOf(KINDOF_IMMOBILE));
 }
 ObjectID activeCaptureTarget(const Object *unit);
+Bool isMicrowaveTank(const ThingTemplate *unit);
+Bool captureUpgradeDone(const Player *player);
+Bool worthTaking(const Object *o, Player *player);
 Bool captureTargetClaimed(const Object *target, const Object *except, const Player *player);
 
 struct MaverickCombatAllyInfo
