@@ -19,8 +19,9 @@
 // AIPlayerGarrisonEvade.cpp ////////////////////////////////////////////////////////////////////////
 // @feature TigerWare 31/12/2026 Janis: soldiers leave a building only at the last moment, for what clears it coming at it
 // (Dragon Tank, Toxin Tractor, Microwave Tank) or a flash-bang or toxin shell on its way. The attack ends with nobody
-// inside, and they go back in at once, sooner still when a sniper waits outside. They do so every time, while others
-// of ours nearby go for what drives them out.
+// inside, and they go back in, sooner when a sniper waits outside. Others of ours nearby go for what drives them out.
+// @bugfix TigerWare 01/01/2027 Janis: they popped in and out twice a second. The quickest players online go back
+// into a building after 1.6 seconds and are out again after 1.8; half of them take 11 and 7.
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
@@ -34,6 +35,13 @@ using namespace MaverickAI;
 
 namespace
 {
+// A different delay each time, as a person has.
+UnsignedInt frames(Real least, Real most, ObjectID building)
+{
+	const UnsignedInt spread = UnsignedInt((most - least) * LOGICFRAMES_PER_SECOND);
+	return UnsignedInt(least * LOGICFRAMES_PER_SECOND) + (TheGameLogic->getFrame() * 7u + UnsignedInt(building) * 13u) % spread;
+}
+
 const Weapon *clearingWeapon(const Object *unit)
 {
 	const Int slot = unit ? maverickClearingSlot(unit) : -1;
@@ -97,6 +105,8 @@ void AIPlayer::evadeGarrisonClearers()
 			m_heldBuildings[held++] = INVALID_ID;
 	}
 
+	const Bool paced = TheGameLogic->followsAIRules(AI_RULES_HUMAN_PACED_GARRISONS);
+
 	// Back in, as soon as the attack on the empty building ended.
 	for (GarrisonEvade &evade : m_garrisonEvades)
 	{
@@ -111,7 +121,7 @@ void AIPlayer::evadeGarrisonClearers()
 			const Object *man = TheGameLogic->findObjectByID(evade.men[i]);
 			outside += man && !man->isEffectivelyDead() && !man->isContained();
 		}
-		if (!contain || !outside || now > evade.leftAt + 300u || m_player->getRelationship(b->getTeam()) == ENEMIES)
+		if (!contain || !outside || now > evade.leftAt + (paced ? 450u : 300u) || m_player->getRelationship(b->getTeam()) == ENEMIES)
 		{
 			evade.building = INVALID_ID;
 			continue;
@@ -130,9 +140,11 @@ void AIPlayer::evadeGarrisonClearers()
 			    wingDist(*e->getPosition(), *b->getPosition()) <= sqr(maverickAttackRange(e) + 50.0f));
 			attacked = attacked || (e->getID() == evade.threat && e->getAI() && e->getAI()->getCurrentVictim() == b);
 		}
-		if (shell || (attacked && !sniped && now < evade.leftAt + 60u))
+		if (shell || (attacked && !sniped && now < evade.leftAt + (paced ? 240u : 60u)) ||
+		    (paced && now < (sniped ? evade.leftAt + 45u : evade.backFrom)))
 			continue;
 		evade.returning = TRUE;
+		m_garrisonAlarms[evade.building].calmUntil = now + frames(1.5f, 3.0f, evade.building);
 		for (Int i = 0; i < evade.count; ++i)
 		{
 			Object *man = TheGameLogic->findObjectByID(evade.men[i]);
@@ -175,6 +187,15 @@ void AIPlayer::evadeGarrisonClearers()
 		rememberHit(b, threat->getContainedBy() ? threat->getContainedBy()->getID() : threat->getID());
 		if (others > Int(contain->getContainCount()) + 1)
 			continue;
+		if (paced)
+		{
+			GarrisonAlarm &alarm = m_garrisonAlarms[id];
+			if (now > alarm.last + 2u * LOGICFRAMES_PER_SECOND)
+				alarm.since = now + frames(0.3f, 0.8f, id);	// noticed
+			alarm.last = now;
+			if (now < alarm.since || now < alarm.calmUntil)
+				continue;
+		}
 		GarrisonEvade *evade = nullptr;
 		for (GarrisonEvade &e : m_garrisonEvades)
 			if (e.building == id || (e.building == INVALID_ID && !evade))
@@ -189,6 +210,7 @@ void AIPlayer::evadeGarrisonClearers()
 		evade->building = id;
 		evade->threat = threat->getID();
 		evade->leftAt = now;
+		evade->backFrom = now + frames(1.5f, 2.5f, id);
 		for (Int i = 0; i < evade->count; ++i)
 			TheGameLogic->findObjectByID(evade->men[i])->getAI()->aiExit(b, CMD_FROM_AI);
 		if (TheGlobalData->m_aiTrace)

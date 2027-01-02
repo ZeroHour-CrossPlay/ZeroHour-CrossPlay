@@ -633,5 +633,9 @@ enum AIRules
 	AI_RULES_MANNED_BUNKERS,
 	// @feature TigerWare 01/01/2027 A Microwave Tank switches off a building that one of our soldiers then captures, so its owner can't sell it.
 	AI_RULES_MICROWAVE_CAPTURES,
-	AI_RULES_CURRENT = AI_RULES_MICROWAVE_CAPTURES
+	// @bugfix TigerWare 01/01/2027 A builder that the computer sends away stops building, as a player's does.
+	AI_RULES_BUILDERS_STAY_AT_WORK,
+	// @bugfix TigerWare 01/01/2027 Soldiers leave and enter buildings no faster than good players do.
+	AI_RULES_HUMAN_PACED_GARRISONS,
+	AI_RULES_CURRENT = AI_RULES_HUMAN_PACED_GARRISONS
 };

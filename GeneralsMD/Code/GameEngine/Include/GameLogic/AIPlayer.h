@@ -950,8 +950,10 @@ protected:
 	void evadeGarrisonClearers();
 	struct GarrisonSiege { ObjectID building = INVALID_ID; UnsignedInt since = 0; UnsignedInt last = 0; };
 	GarrisonSiege m_garrisonSieges[4];	///< not saved: garrisons one of our units has been trying to clear
-	struct GarrisonEvade { ObjectID building = INVALID_ID; ObjectID threat = INVALID_ID; ObjectID men[10] = {}; Int count = 0; UnsignedInt leftAt = 0; Bool returning = FALSE; };
+	struct GarrisonEvade { ObjectID building = INVALID_ID; ObjectID threat = INVALID_ID; ObjectID men[10] = {}; Int count = 0; UnsignedInt leftAt = 0; UnsignedInt backFrom = 0; Bool returning = FALSE; };
 	GarrisonEvade m_garrisonEvades[8];	///< not saved: soldiers out of their building for a moment
+	struct GarrisonAlarm { UnsignedInt since = 0; UnsignedInt last = 0; UnsignedInt calmUntil = 0; };
+	std::map<ObjectID, GarrisonAlarm> m_garrisonAlarms;	///< not saved: what was coming at a building, and when its soldiers went back in
 	ObjectID m_heldBuildings[16] = {};	///< not saved: our garrisons that can be cleared
 	void garrisonInfantry();
 	void crewTransports();

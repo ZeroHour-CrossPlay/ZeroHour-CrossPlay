@@ -456,6 +456,18 @@ StateReturnType DozerActionDoActionState::onEnter()
 
 }
 
+// @bugfix TigerWare 01/01/2027 Only a player's order took a builder off its work. One of the computer's drove away from
+// its enemies and the building still went up.
+static Bool isSentAway(const Object *builder, const Object *building)
+{
+	if (!TheGameLogic->followsAIRules(AI_RULES_BUILDERS_STAY_AT_WORK) || TheGameLogic->isInSinglePlayerGame() ||
+	    builder->getControllingPlayer()->getPlayerType() != PLAYER_COMPUTER || !builder->getAI()->isMoving())
+		return FALSE;
+	const Coord3D *goal = builder->getAI()->getGoalPosition();
+	const Real atWork = building->getGeometryInfo().getBoundingCircleRadius() + builder->getGeometryInfo().getBoundingCircleRadius() + 60.0f;
+	return goal && sqr(goal->x - building->getPosition()->x) + sqr(goal->y - building->getPosition()->y) > sqr(atWork);
+}
+
 //-------------------------------------------------------------------------------------------------
 /** Do the action */
 //-------------------------------------------------------------------------------------------------
@@ -495,6 +507,18 @@ StateReturnType DozerActionDoActionState::update()
 			//GS Moved this inside Build, since you are allowed to Repair things that are not your player (canRepairObject handles it)
 			if (dozer->getControllingPlayer() != goalObject->getControllingPlayer())//Yipes, SOmehow I have changed sides in mid build!
 				return STATE_FAILURE;
+
+			if (isSentAway(dozer, goalObject))
+			{
+				if (TheGlobalData->m_aiTrace)
+					printf("GX_BUILDER_LEAVES %u %d %d %d %.0f%% %.0f %.0f %s\n", TheGameLogic->getFrame(), dozer->getControllingPlayer()->getPlayerIndex(),
+					       int(dozer->getID()), int(goalObject->getID()), goalObject->getConstructionPercent(), dozer->getAI()->getGoalPosition()->x, dozer->getAI()->getGoalPosition()->y,
+					       dozer->getAI()->getGoalObject() ? dozer->getAI()->getGoalObject()->getTemplate()->getName().str() : "-");
+				dozerAI->finishBuildingSound();
+				dozerAI->internalTaskComplete(m_task);
+				getMachine()->setGoalObject(nullptr);
+				return STATE_FAILURE;
+			}
 
 			// if we need to select the dock location and move there do so
 			if( dozerAI->getBuildSubTask() == DOZER_SELECT_BUILD_DOCK_LOCATION )

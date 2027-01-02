@@ -144,7 +144,8 @@ void AIPlayer::manEmptyVehicles()
 			}
 			// Heroes, capturers and thieves have their own jobs.
 			if ((!o->getAI()->isIdle() && !(recoverBus && wingDist(*o->getPosition(), *v->getPosition()) < sqr(250.0f))) || o->isKindOf(KINDOF_HERO) || o->isKindOf(KINDOF_REJECT_UNMANNED) || o->getID() == m_capturerID ||
-			    o->getID() == m_hijackerID || isOilCapturer(o->getID()) || o->testStatus(OBJECT_STATUS_IS_USING_ABILITY))
+			    o->getID() == m_hijackerID || isOilCapturer(o->getID()) || o->testStatus(OBJECT_STATUS_IS_USING_ABILITY) ||
+			    (TheGameLogic->followsAIRules(AI_RULES_BUILDERS_STAY_AT_WORK) && o->getAI()->getDozerAIInterface() && o->getAI()->getDozerAIInterface()->isAnyTaskPending()))
 				continue;
 			const Real d = wingDist(*o->getPosition(), *v->getPosition());
 			if (d < nearest && TheActionManager->canEnterObject(o, v, CMD_FROM_AI, CHECK_CAPACITY))
