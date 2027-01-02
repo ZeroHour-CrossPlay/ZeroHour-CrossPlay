@@ -35,6 +35,9 @@ Bool canBeSold(const Object *building)
 {
 	if (building->isKindOf(KINDOF_COMMANDCENTER) && TheGameLogic->getNoRushMinutes())
 		return FALSE;
+	// A Microwave Tank blocks the Sell button.
+	if (building->isDisabledByType(DISABLED_SUBDUED) || building->testScriptStatusBit(OBJECT_STATUS_SCRIPT_UNSELLABLE))
+		return FALSE;
 	const CommandSet *set = TheControlBar->findCommandSet(building->getCommandSetString());
 	for (Int b = 0; set && b < MAX_COMMANDS_PER_SET; ++b)
 		if (const CommandButton *button = set->getCommandButton(b); button && button->getCommandType() == GUI_COMMAND_SELL)

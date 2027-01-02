@@ -279,7 +279,8 @@ void AIPlayer::doRushOpening()
 		for (Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
 		{
 			if (obj->getControllingPlayer() != m_player || !obj->isKindOf(KINDOF_COMMANDCENTER) ||
-				obj->isEffectivelyDead() || obj->testStatus(OBJECT_STATUS_SOLD) || obj->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+				obj->isEffectivelyDead() || obj->testStatus(OBJECT_STATUS_SOLD) || obj->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) ||
+				(TheGameLogic->followsAIRules(AI_RULES_RUSH_SELLS_WHEN_NEAR) && obj->isDisabledByType(DISABLED_SUBDUED)))
 				continue;
 			ProductionUpdateInterface *production = obj->getProductionUpdateInterface();
 			if (!production || production->getProductionCount() > 0)
